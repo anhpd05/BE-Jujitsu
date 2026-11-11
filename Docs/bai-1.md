@@ -56,3 +56,31 @@ Liên hệ với câu hỏi trước: `@nx/webpack/plugin` trong `nx.json` thấ
 > Dùng `nx g @nx/nest:application apps/<tên>`. Generator tạo đủ bộ khung và đăng ký plugin vào `nx.json`. Plugin (ví dụ webpack) tự gắn task `build` và `serve`, nên bạn không phải tự viết.
 
 Trước khi sang bài 2, bạn nhớ commit lại, vì `apps/identity` và các file đã sửa vẫn chưa được commit. Xong thì nhắn "bài 2", mình sẽ đọc bài [Managing dependencies](https://nx.dev/docs/getting-started/tutorials/managing-dependencies) và dạy tiếp trên repo này. Bài đó sẽ thêm dòng thứ 3 trong bảng ở mục 1 (`"@org/contracts": "*"`) cho identity.
+
+---
+
+Bạn hiểu gần đúng. Có 3 chỗ cần chỉnh lại cho chính xác:
+
+**1. `package.json` ở gốc, trường `workspaces`**
+
+- Đúng: trường này khai báo nơi chứa các project như app và lib.
+- Chỉnh: nó chỉ ghi **thư mục chứa project** (`apps/*`, `libs/*`), không ghi tên từng app. Tạo thêm `apps/commerce` thì không phải sửa dòng này.
+- Phân biệt thêm: theo Nx, "workspace" là thư mục có `nx.json`. Còn `workspaces` trong `package.json` là tính năng của npm. Nx dựa vào tính năng đó để tìm project.
+
+**2. Mỗi app hoặc lib có `package.json` riêng**
+
+- Đúng: `"name"` là tên dùng để gọi project (`@org/identity`, `@org/contracts`).
+- Đúng: `"dependencies"` ghi project đó cần dùng gì. Có thể là gói tải từ npm (`@nestjs/common`) hoặc lib trong repo (`@org/contracts`).
+- Chỉnh: **không phải project nào cũng có `webpack.config.js`.** File này chỉ có ở app cần build ra file chạy được, như `apps/identity`. Lib `libs/contracts` không có webpack, vì lib được TypeScript dịch thẳng theo `tsconfig.lib.json` (qua plugin `@nx/js/typescript` trong `nx.json`).
+
+**3. Symlink trong `node_modules`**
+
+- Đúng: phải đủ 4 thứ thì mới import được: `workspaces` + `name` + `dependencies` + `node_modules`.
+- Chỉnh: bạn chỉ **tự viết 3 thứ đầu**. Thứ tư (symlink) do `npm install` tự tạo, bạn không sửa tay.
+- Chỉnh: code dùng chung nên **đặt trong lib, để app import lib**. Không nên để service này import thẳng code của service khác, ví dụ `commerce` import từ `apps/identity`. Repo einvoice của thầy cũng làm vậy: mọi thứ dùng chung đều nằm trong `libs/`.
+
+Tóm lại thành một câu:
+
+> Muốn app dùng code của lib thì cần **(1)** `workspaces` ở `package.json` gốc trỏ tới thư mục chứa lib, **(2)** lib có `"name"`, **(3)** app ghi tên lib vào `"dependencies"`. Sau đó chạy `npm install` để npm tạo symlink, rồi import bằng tên: `import ... from '@org/contracts'`.
+
+Bước 3 (khai `dependencies`) là phần chính của bài 2. Khi bạn đã commit xong, nhắn "bài 2" để học tiếp.
