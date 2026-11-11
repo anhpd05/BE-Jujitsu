@@ -5,6 +5,9 @@
   "references": [
     {
       "path": "./libs/contracts"
+    },
+    {
+      "path": "./apps/identity"
     }
   ],
   "compilerOptions": {}
