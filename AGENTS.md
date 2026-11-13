@@ -1,3 +1,25 @@
+# Quy tắc riêng của repo
+
+Quy tắc nằm trong `rules/`. **Trước khi làm việc thuộc một danh mục dưới đây, đọc file tương ứng và làm theo checklist
+trong đó.** Quy tắc ở `rules/` ưu tiên hơn mặc định của generator Nx và hướng dẫn Nx bên dưới.
+
+| Danh mục | Đọc khi | File |
+|---|---|---|
+| Tạo app | Chạy `nx g @nx/nest:application`, thêm service mới | [rules/tao-app.md](rules/tao-app.md) |
+| Tạo lib | Chạy `nx g @nx/js:library` / `@nx/nest:library`; sửa `package.json` của lib | [rules/tao-lib.md](rules/tao-lib.md) |
+| Import, phụ thuộc | Viết `import` tới `@org/*`; thêm/bỏ `dependencies`; cài thư viện npm | [rules/import-phu-thuoc.md](rules/import-phu-thuoc.md) |
+| Task | Thêm/sửa `"nx".targets`, `targetDefaults`, `dependsOn`, `inputs` | [rules/task.md](rules/task.md) |
+| Trước commit | **Mọi** commit | [rules/truoc-commit.md](rules/truoc-commit.md) |
+| Sự cố | Task, cache, import chạy không như mong đợi | [rules/xu-ly-su-co.md](rules/xu-ly-su-co.md) |
+
+Ba luật hay bị vi phạm nhất:
+
+1. Import lib theo từng file: `@org/<lib>/<file>`, không `@org/<lib>`; lib không có `src/index.ts`.
+2. Service không import code của service khác; dùng chung qua `libs/`, gọi nhau lúc chạy qua TCP hoặc RabbitMQ.
+3. Chạy `npx nx sync:check` và `npx nx run-many -t lint test build typecheck` thành công trước khi commit.
+
+Kiến trúc dự án: `README.md`, `../Docs/README.md`, `../Docs/kien-truc/`.
+
 <!-- nx configuration start-->
 <!-- Leave the start & end comments to automatically receive updates. -->
 

@@ -1,3 +1,9 @@
+# Quy tắc riêng của repo
+
+Quy tắc nằm trong `rules/`, chỉ mục và danh mục ở [AGENTS.md](AGENTS.md). **Trước khi tạo app/lib, sửa import hay
+phụ thuộc, sửa task, hoặc commit: đọc mục "Quy tắc riêng của repo" trong AGENTS.md rồi đọc file `rules/` tương ứng.**
+Quy tắc ở `rules/` ưu tiên hơn mặc định của generator Nx và hướng dẫn Nx bên dưới.
+
 <!-- nx configuration start-->
 <!-- Leave the start & end comments to automatically receive updates. -->
 
