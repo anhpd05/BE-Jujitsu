@@ -12,7 +12,7 @@ Nói gọn: liên kết là cách để **app này import được code của li
 Khi đủ 4 chỗ trên, trong code của identity bạn viết được:
 
 ```ts
-import { contracts } from '@org/contracts';
+import { contracts } from '@org/contracts/contracts'; // theo từng file, xem bai-2.md mục 2
 ```
 
 Node đi theo symlink và đọc code trong `libs/contracts`, không tải gì từ npm.
@@ -81,6 +81,6 @@ Bạn hiểu gần đúng. Có 3 chỗ cần chỉnh lại cho chính xác:
 
 Tóm lại thành một câu:
 
-> Muốn app dùng code của lib thì cần **(1)** `workspaces` ở `package.json` gốc trỏ tới thư mục chứa lib, **(2)** lib có `"name"`, **(3)** app ghi tên lib vào `"dependencies"`. Sau đó chạy `npm install` để npm tạo symlink, rồi import bằng tên: `import ... from '@org/contracts'`.
+> Muốn app dùng code của lib thì cần **(1)** `workspaces` ở `package.json` gốc trỏ tới thư mục chứa lib, **(2)** lib có `"name"`, **(3)** app ghi tên lib vào `"dependencies"`. Sau đó chạy `npm install` để npm tạo symlink, rồi import bằng tên kèm file: `import ... from '@org/contracts/<tên-file>'` (quy ước import theo từng file, xem `bai-2.md` mục 2).
 
 Bước 3 (khai `dependencies`) là phần chính của bài 2. Khi bạn đã commit xong, nhắn "bài 2" để học tiếp.
