@@ -10,7 +10,7 @@ const swcJestConfig = JSON.parse(
 swcJestConfig.swcrc = false;
 
 module.exports = {
-  displayName: '@org/identity',
+  displayName: 'identity',
   preset: '../../jest.preset.js',
   testEnvironment: 'node',
   transform: {

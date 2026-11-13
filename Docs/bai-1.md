@@ -47,7 +47,7 @@ Liên hệ với câu hỏi trước: `@nx/webpack/plugin` trong `nx.json` thấ
 ## 3. Ba điều quan trọng nhất cần nhớ sau bài 1
 
 > **1. Workspace và project**
-> Thư mục có `nx.json` là workspace. Nx tự tìm project qua `package.json` (hoặc `project.json`), và giá trị `"name"` trong đó là tên project, ví dụ `@org/identity`. Không cần đăng ký project ở đâu cả.
+> Thư mục có `nx.json` là workspace. Nx tự tìm project qua `package.json` (hoặc `project.json`). Tên project lấy từ `"nx": { "name": ... }` nếu có (repo này dùng tên ngắn, ví dụ `identity`); không có thì lấy `"name"` của package (ví dụ `@org/contracts`). Không cần đăng ký project ở đâu cả.
 >
 > **2. Liên kết = `workspaces` + `name` + `dependencies` + `npm install`**
 > Đủ 4 thứ đó thì npm tạo symlink, và bạn import lib nội bộ như một gói npm (`@org/contracts`). Nx dùng chính các quan hệ này để biết project nào phụ thuộc project nào.
@@ -69,7 +69,7 @@ Bạn hiểu gần đúng. Có 3 chỗ cần chỉnh lại cho chính xác:
 
 **2. Mỗi app hoặc lib có `package.json` riêng**
 
-- Đúng: `"name"` là tên dùng để gọi project (`@org/identity`, `@org/contracts`).
+- Đúng: `"name"` là tên package, dùng để import (`@org/identity`, `@org/contracts`). Tên project Nx để gọi lệnh thì app trong repo này đặt ngắn ở `"nx": { "name": "identity" }`, nên chạy `npx nx serve identity`; lib chưa đặt `nx.name` thì tên project vẫn là `@org/contracts`.
 - Đúng: `"dependencies"` ghi project đó cần dùng gì. Có thể là gói tải từ npm (`@nestjs/common`) hoặc lib trong repo (`@org/contracts`).
 - Chỉnh: **không phải project nào cũng có `webpack.config.js`.** File này chỉ có ở app cần build ra file chạy được, như `apps/identity`. Lib `libs/contracts` không có webpack, vì lib được TypeScript dịch thẳng theo `tsconfig.lib.json` (qua plugin `@nx/js/typescript` trong `nx.json`).
 
