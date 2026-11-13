@@ -61,11 +61,6 @@
             "buildTarget": "identity:build:production"
           }
         }
-      },
-      "test": {
-        "options": {
-          "passWithNoTests": true
-        }
       }
     }
   },
