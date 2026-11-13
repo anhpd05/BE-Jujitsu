@@ -11,6 +11,30 @@
     },
     {
       "path": "./apps/gateway"
+    },
+    {
+      "path": "./libs/constants"
+    },
+    {
+      "path": "./libs/utils"
+    },
+    {
+      "path": "./libs/configuration"
+    },
+    {
+      "path": "./libs/guards"
+    },
+    {
+      "path": "./libs/decorators"
+    },
+    {
+      "path": "./libs/interceptors"
+    },
+    {
+      "path": "./libs/middlewares"
+    },
+    {
+      "path": "./libs/messaging"
     }
   ],
   "compilerOptions": {}
