@@ -35,6 +35,9 @@
     },
     {
       "path": "./libs/messaging"
+    },
+    {
+      "path": "./apps/competition"
     }
   ],
   "compilerOptions": {}
