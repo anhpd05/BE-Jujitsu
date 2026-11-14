@@ -38,6 +38,12 @@
     },
     {
       "path": "./apps/competition"
+    },
+    {
+      "path": "./apps/scoring"
+    },
+    {
+      "path": "./apps/commerce"
     }
   ],
   "compilerOptions": {}
