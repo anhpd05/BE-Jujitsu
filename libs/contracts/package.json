@@ -12,6 +12,9 @@
       "default": "./dist/lib/*.js"
     }
   },
+  "nx": {
+    "name": "contracts"
+  },
   "dependencies": {
     "tslib": "^2.3.0"
   }

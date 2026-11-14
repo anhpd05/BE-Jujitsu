@@ -69,7 +69,7 @@ Bạn hiểu gần đúng. Có 3 chỗ cần chỉnh lại cho chính xác:
 
 **2. Mỗi app hoặc lib có `package.json` riêng**
 
-- Đúng: `"name"` là tên package, dùng để import (`@org/identity`, `@org/contracts`). Tên project Nx để gọi lệnh thì app trong repo này đặt ngắn ở `"nx": { "name": "identity" }`, nên chạy `npx nx serve identity`; lib chưa đặt `nx.name` thì tên project vẫn là `@org/contracts`.
+- Đúng: `"name"` là tên package, dùng để import (`@org/identity`, `@org/contracts`). Tên project Nx để gọi lệnh thì mọi app và lib trong repo này đều đặt ngắn ở `"nx": { "name": ... }`, nên chạy `npx nx serve identity`, `npx nx build contracts`.
 - Đúng: `"dependencies"` ghi project đó cần dùng gì. Có thể là gói tải từ npm (`@nestjs/common`) hoặc lib trong repo (`@org/contracts`).
 - Chỉnh: **không phải project nào cũng có `webpack.config.js`.** File này chỉ có ở app cần build ra file chạy được, như `apps/identity`. Lib `libs/contracts` không có webpack, vì lib được TypeScript dịch thẳng theo `tsconfig.lib.json` (qua plugin `@nx/js/typescript` trong `nx.json`).
 
