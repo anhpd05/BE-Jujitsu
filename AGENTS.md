@@ -9,6 +9,7 @@ trong đó.** Quy tắc ở `rules/` ưu tiên hơn mặc định của generato
 | Tạo lib | Chạy `nx g @nx/js:library` / `@nx/nest:library`; sửa `package.json` của lib | [rules/tao-lib.md](rules/tao-lib.md) |
 | Import, phụ thuộc | Viết `import` tới `@org/*`; thêm/bỏ `dependencies`; cài thư viện npm | [rules/import-phu-thuoc.md](rules/import-phu-thuoc.md) |
 | Task | Thêm/sửa `"nx".targets`, `targetDefaults`, `dependsOn`, `inputs` | [rules/task.md](rules/task.md) |
+| Hạ tầng, deploy | Sửa `docker-compose.infra.yml`, `.env`; đổi chuỗi kết nối DB; đưa app vào Docker hoặc lên VPS | [rules/ha-tang-docker.md](rules/ha-tang-docker.md) |
 | Trước commit | **Mọi** commit | [rules/truoc-commit.md](rules/truoc-commit.md) |
 | Sự cố | Task, cache, import chạy không như mong đợi | [rules/xu-ly-su-co.md](rules/xu-ly-su-co.md) |
 

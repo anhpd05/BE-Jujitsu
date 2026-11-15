@@ -4,6 +4,16 @@ services:
   mongodb:
     image: mongo:8.0 # luôn ghi rõ version của image để tránh bị lỗi khi image mới ra
     container_name: vijj-mongodb # ghi rõ tên container để dễ quản lý
+    # Replica set 1 node (rs0) để có oplog → dùng được transaction + change stream.
+    # Replica set + bật đăng nhập => bắt buộc keyFile (quyền 400, chủ uid 999).
+    # keyFile sinh lại mỗi lần khởi động: chỉ hợp với 1 node.
+    entrypoint:
+      - bash
+      - -c
+      - |
+        openssl rand -base64 756 > /tmp/mongo-keyfile
+        chmod 400 /tmp/mongo-keyfile && chown 999:999 /tmp/mongo-keyfile
+        exec docker-entrypoint.sh mongod --replSet rs0 --keyFile /tmp/mongo-keyfile --bind_ip_all --wiredTigerCacheSizeGB 0.5
     environment:
       MONGO_INITDB_ROOT_USERNAME: ${MONGO_ROOT_USER}
       MONGO_INITDB_ROOT_PASSWORD: ${MONGO_ROOT_PASSWORD}
@@ -16,5 +26,10 @@ services:
     volumes:
       - mongo_data:/data/db # mapping volume để dữ liệu không bị mất khi container bị xóa
       - ./docker/mongo/init:/docker-entrypoint-initdb.d:ro # script tạo user, chỉ tự chạy khi volume trống
+    healthcheck: # lần đầu tự rs.initiate; chỉ healthy khi node đã ghi được (là primary)
+      test: ["CMD-SHELL", "mongosh -u \"$$MONGO_INITDB_ROOT_USERNAME\" -p \"$$MONGO_INITDB_ROOT_PASSWORD\" --quiet --eval \"try { rs.status() } catch (e) { rs.initiate({ _id: 'rs0', members: [{ _id: 0, host: 'mongodb:27017' }] }) }; quit(db.hello().isWritablePrimary ? 0 : 1)\""]
+      interval: 5s
+      timeout: 10s
+      retries: 30
 volumes:
   mongo_data:
