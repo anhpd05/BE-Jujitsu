@@ -1,0 +1,20 @@
+name: vijj
+
+services:
+  mongodb:
+    image: mongo:8.0 # luôn ghi rõ version của image để tránh bị lỗi khi image mới ra
+    container_name: vijj-mongodb # ghi rõ tên container để dễ quản lý
+    environment:
+      MONGO_INITDB_ROOT_USERNAME: ${MONGO_ROOT_USER}
+      MONGO_INITDB_ROOT_PASSWORD: ${MONGO_ROOT_PASSWORD}
+      # script init đọc 3 biến này để tạo user riêng cho từng service
+      SCORING_DB_PASSWORD: ${SCORING_DB_PASSWORD}
+      COMPETITION_CONTENT_DB_PASSWORD: ${COMPETITION_CONTENT_DB_PASSWORD}
+      COMMERCE_CONTENT_DB_PASSWORD: ${COMMERCE_CONTENT_DB_PASSWORD}
+    ports:
+      - "127.0.0.1:27019:27017" # mapping chính xác only localhost để tránh bị truy cập từ bên ngoài
+    volumes:
+      - mongo_data:/data/db # mapping volume để dữ liệu không bị mất khi container bị xóa
+      - ./docker/mongo/init:/docker-entrypoint-initdb.d:ro # script tạo user, chỉ tự chạy khi volume trống
+volumes:
+  mongo_data:
