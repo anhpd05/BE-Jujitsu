@@ -1,4 +1,9 @@
-# Hạ tầng Docker (MongoDB, PostgreSQL) và chuỗi kết nối khi deploy
+# Hạ tầng Docker (MongoDB, PostgreSQL, Redis) và chuỗi kết nối khi deploy
+
+Mọi container trong `docker-compose.infra.yml` nằm chung network `vijj-nw` (bridge, tên cố định). Container gọi nhau bằng
+**tên service** và **cổng trong container** (`postgresdb:5432`, `mongodb:27017`, `redis-scoring:6379`), không dùng IP
+(đổi khi container tạo lại) và không dùng `localhost` (trong container là chính nó). Compose khác muốn tham gia thì khai
+`networks: { vijj-nw: { external: true } }`. File dev không dùng `internal: true` vì sẽ chặn cổng `127.0.0.1:...`.
 
 ## Vì sao có hai kiểu chuỗi kết nối Mongo
 
@@ -26,15 +31,35 @@ Postgres không có replica set nên chỉ khác host và cổng:
 pgAdmin (`http://localhost:5050`) chạy trong Docker: khi Register Server điền Host `postgresdb` (tên service), Port `5432`, không điền
 `localhost`. pgAdmin chỉ dùng ở máy dev; trên VPS không chạy, hoặc chỉ bind `127.0.0.1` và vào qua SSH tunnel.
 
+## Redis
+
+Mỗi service một container, không mật khẩu. Cổng máy dev là `1637x` (tránh Redis cài sẵn trên máy, thường chiếm `6379`),
+trong mạng Docker đều là `6379`:
+
+| Service | Máy dev (`nx serve`) | Container cùng mạng Docker (local hoặc VPS) | Lưu xuống đĩa |
+|---|---|---|---|
+| `scoring` | `redis://127.0.0.1:16379` | `redis://redis-scoring:6379` | AOF `always`, volume `redis_scoring_data` |
+| `commerce` | `redis://127.0.0.1:16380` | `redis://redis-commerce:6379` | Không (mất khi restart là đúng thiết kế) |
+| `competition` | `redis://127.0.0.1:16381` | `redis://redis-competition:6379` | Không; dự phòng, chưa dùng |
+
+Service chỉ dùng Redis của chính nó. Khi `competition` bắt đầu cần dữ liệu phải còn sau restart: đổi `command` của
+`redis-competition` sang AOF và thêm volume như `redis-scoring`, rồi sửa `Docs/kien-truc/07`.
+
+RedisInsight (`http://localhost:5540`) tự có sẵn 3 kết nối `redis-scoring`, `redis-commerce`, `redis-competition` cổng
+`6379` (khai bằng biến `RI_REDIS_HOST1..3` trong compose), xuất hiện sau khi đồng ý điều khoản ở lần mở đầu. Thêm tay thì
+cũng điền tên service và cổng `6379`, không điền `localhost:1637x`. Chỉ dùng ở máy dev.
+
 ## Checklist khi deploy
 
 - [ ] `MONGO_URL` của từng service đổi sang dạng `@mongodb:27017/...&replicaSet=rs0`; bỏ `directConnection=true`
 - [ ] Cổng `27017` bên trong container, không dùng `27019` (cổng `27019` chỉ là cổng publish ra máy dev)
 - [ ] Đổi tên service `mongodb` thì sửa luôn `host` trong `rs.initiate` của healthcheck và mọi `MONGO_URL`
+- [ ] `REDIS_URL` của từng service đổi `127.0.0.1:<16379|16380|16381>` thành `redis-<service>:6379`
+- [ ] Không publish cổng Redis trên VPS: Redis **cố ý không có mật khẩu** (D13, đánh đổi ở `Docs/kien-truc/08`), lộ cổng là ai cũng đọc ghi được
 - [ ] Trên VPS không publish cổng Mongo ra Internet (bỏ `ports:` hoặc chỉ bind IP nội bộ)
 - [ ] App dùng user riêng của service (`scoring_user`, ...), không dùng `root`; `authSource` là database chứa user đó
 - [ ] `DATABASE_URL` của từng service đổi host `127.0.0.1` thành `postgresdb`
-- [ ] Không publish cổng Postgres và không mở pgAdmin ra Internet hoặc Tailscale
+- [ ] Không publish cổng Postgres; không chạy pgAdmin, RedisInsight trên VPS (hoặc chỉ bind `127.0.0.1` và vào qua SSH tunnel), không mở ra Internet hay Tailscale
 - [ ] VPS dùng bộ mật khẩu riêng, không chép `.env` của máy dev
 
 ## Lỗi hay gặp
@@ -46,3 +71,5 @@ pgAdmin (`http://localhost:5050`) chạy trong Docker: khi Register Server đi�
 | `Authentication failed` | Sai `authSource`, hoặc volume khởi tạo bằng mật khẩu cũ (`MONGO_INITDB_*` và script init chỉ chạy khi volume trống) |
 | `$'\r': command not found` trong log init Postgres | File `.sh` bị đổi sang CRLF; `.gitattributes` ép `*.sh` dùng LF, chạy `git add --renormalize .` |
 | Đổi mật khẩu trong `.env` nhưng đăng nhập Postgres/pgAdmin vẫn đòi mật khẩu cũ | Script init và `PGADMIN_DEFAULT_*` chỉ chạy khi volume trống; đổi bằng lệnh hoặc `down -v` (mất dữ liệu) |
+| `Bind for 127.0.0.1:<cổng> failed` / `Only one usage of each socket address` | Cổng máy dev đã bị chương trình khác chiếm (ví dụ Redis/Postgres cài sẵn trên Windows). Xem bằng `Get-NetTCPConnection -LocalPort <cổng>`; đổi cổng phía máy dev trong `ports:`, giữ cổng trong container |
+| RedisInsight không có sẵn 3 kết nối | Chưa đồng ý điều khoản (EULA) lần đầu; đồng ý rồi tải lại trang |
