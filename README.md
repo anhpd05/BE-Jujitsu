@@ -98,11 +98,17 @@ Sao lưu PostgreSQL và MongoDB hằng ngày lên Cloud Storage.
 Yêu cầu: Node.js 24.11+, npm 10+, Docker.
 
 ```bash
+cp .env.example .env                          # điền mật khẩu (file .env không commit)
+docker compose -f docker-compose.infra.yml up -d --wait   # MongoDB, PostgreSQL, 3 Redis, pgAdmin, RedisInsight
 npm install
 npx nx serve identity                         # build và chạy một service
 npx nx run-many -t serve -p identity gateway  # chạy nhiều service
 npx nx graph                                  # đồ thị phụ thuộc giữa các project
 ```
+
+Hạ tầng dev chỉ mở cổng trên `127.0.0.1`: MongoDB `27019`, PostgreSQL `5432`, Redis `16379`/`16380`/`16381`, pgAdmin
+`http://localhost:5050`, RedisInsight `http://localhost:5540`. Chuỗi kết nối cho máy dev và cho Docker/VPS ở
+[rules/ha-tang-docker.md](rules/ha-tang-docker.md).
 
 Kiểm tra trước khi gửi thay đổi:
 
@@ -118,7 +124,8 @@ Be-Jujitsu/
 ├── apps/      service NestJS (identity, gateway; competition, scoring, commerce đang phát triển)
 ├── libs/      thư viện dùng chung: constants, contracts, configuration, guards, decorators,
 │              interceptors, middlewares, utils, messaging
-├── rules/     quy ước phát triển (tạo app/lib, import, task, kiểm tra trước commit)
+├── rules/     quy ước phát triển (tạo app/lib, import, task, hạ tầng Docker, kiểm tra trước commit)
+├── docker/    script khởi tạo MongoDB, PostgreSQL (chạy khi volume còn trống)
 └── Docs/      tài liệu kỹ thuật về Nx workspace, hình ảnh
 ```
 
