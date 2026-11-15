@@ -31,5 +31,42 @@ services:
       interval: 5s
       timeout: 10s
       retries: 30
+
+  postgresdb:
+    image: postgres:17-trixie # chốt trong handoff; ghi rõ -trixie: đổi alpine <-> Debian trên cùng volume có thể lệch thứ tự sắp xếp chuỗi
+    container_name: vijj-postgresdb
+    environment:
+      POSTGRES_PASSWORD: ${POSTGRES_ROOT_PASSWORD} # superuser tên mặc định "postgres", chỉ dùng để quản trị
+      # script init đọc 3 biến này để tạo user riêng cho từng service
+      IDENTITY_DB_PASSWORD: ${IDENTITY_DB_PASSWORD}
+      COMPETITION_DB_PASSWORD: ${COMPETITION_DB_PASSWORD}
+      COMMERCE_DB_PASSWORD: ${COMMERCE_DB_PASSWORD}
+    ports:
+      - "127.0.0.1:5432:5432" # chỉ máy mình gọi được
+    volumes:
+      - postgres_data:/var/lib/postgresql/data # đúng cho PostgreSQL 17; từ 18 image đổi đường dẫn
+      - ./docker/postgres/init:/docker-entrypoint-initdb.d:ro # script tạo 3 DB + 3 user, chỉ tự chạy khi volume trống
+    healthcheck: # -h 127.0.0.1: không báo sẵn sàng khi máy chủ tạm của bước khởi tạo (chỉ nghe socket) còn chạy
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U postgres -d postgres"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  pgadmin:
+    image: dpage/pgadmin4:9.19 # giao diện web quản trị Postgres, chỉ dùng ở máy dev
+    container_name: vijj-pgadmin
+    environment:
+      PGADMIN_DEFAULT_EMAIL: ${PGADMIN_EMAIL} # tài khoản đăng nhập giao diện, KHÁC tài khoản Postgres
+      PGADMIN_DEFAULT_PASSWORD: ${PGADMIN_PASSWORD} # chỉ có tác dụng lần đầu, khi volume pgadmin_data trống
+    ports:
+      - "127.0.0.1:5050:80" # mở http://localhost:5050
+    volumes:
+      - pgadmin_data:/var/lib/pgadmin # giữ tài khoản và danh sách server đã lưu
+    depends_on:
+      postgresdb:
+        condition: service_healthy
+
 volumes:
   mongo_data:
+  postgres_data:
+  pgadmin_data:
