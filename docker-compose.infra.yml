@@ -4,6 +4,9 @@ name: vijj
 # không dùng IP (IP đổi khi container tạo lại) và không dùng localhost (trong container, localhost là chính nó).
 # Tên cố định để compose khác (vd. chạy app trong Docker) tham gia bằng `networks: vijj-nw: external: true`.
 # Không đặt internal: true ở file dev: mạng internal chặn đường ra máy host, các cổng 127.0.0.1:... sẽ không vào được.
+# DB_BIND_IP (.env) quyết định cổng DB, RabbitMQ, pgAdmin mở trên địa chỉ nào của máy host:
+# - Máy dev: để trống → 127.0.0.1, chỉ chính máy đó vào được.
+# - VPS: IP Tailscale của VPS → chỉ máy trong tailnet vào được, Internet không thấy cổng dù firewall có mở.
 networks:
   vijj-nw:
     name: vijj-nw
@@ -31,7 +34,7 @@ services:
       COMPETITION_CONTENT_DB_PASSWORD: ${COMPETITION_CONTENT_DB_PASSWORD}
       COMMERCE_CONTENT_DB_PASSWORD: ${COMMERCE_CONTENT_DB_PASSWORD}
     ports:
-      - "127.0.0.1:27019:27017" # mapping chính xác only localhost để tránh bị truy cập từ bên ngoài
+      - "${DB_BIND_IP:-127.0.0.1}:27019:27017" # chỉ mở trên DB_BIND_IP (mặc định localhost), không mở ra mọi địa chỉ
     volumes:
       - mongo_data:/data/db # mapping volume để dữ liệu không bị mất khi container bị xóa
       - ./docker/mongo/init:/docker-entrypoint-initdb.d:ro # script tạo user, chỉ tự chạy khi volume trống
@@ -52,7 +55,7 @@ services:
       COMPETITION_DB_PASSWORD: ${COMPETITION_DB_PASSWORD}
       COMMERCE_DB_PASSWORD: ${COMMERCE_DB_PASSWORD}
     ports:
-      - "127.0.0.1:5432:5432" # chỉ máy mình gọi được
+      - "${DB_BIND_IP:-127.0.0.1}:5432:5432" # dev: chỉ máy mình; VPS: chỉ máy trong tailnet
     volumes:
       - postgres_data:/var/lib/postgresql/data # đúng cho PostgreSQL 17; từ 18 image đổi đường dẫn
       - ./docker/postgres/init:/docker-entrypoint-initdb.d:ro # script tạo 3 DB + 3 user, chỉ tự chạy khi volume trống
@@ -64,13 +67,13 @@ services:
       retries: 20
 
   pgadmin:
-    image: dpage/pgadmin4:9.19 # giao diện web quản trị Postgres, chỉ dùng ở máy dev
+    image: dpage/pgadmin4:9.19 # giao diện web quản trị Postgres; trên VPS chỉ vào qua Tailscale
     container_name: vijj-pgadmin
     environment:
       PGADMIN_DEFAULT_EMAIL: ${PGADMIN_EMAIL} # tài khoản đăng nhập giao diện, KHÁC tài khoản Postgres
       PGADMIN_DEFAULT_PASSWORD: ${PGADMIN_PASSWORD} # chỉ có tác dụng lần đầu, khi volume pgadmin_data trống
     ports:
-      - "127.0.0.1:5050:80" # mở http://localhost:5050
+      - "${DB_BIND_IP:-127.0.0.1}:5050:80" # dev: http://localhost:5050; VPS: http://<IP Tailscale>:5050
     volumes:
       - pgadmin_data:/var/lib/pgadmin # giữ tài khoản và danh sách server đã lưu
     networks: [vijj-nw]
@@ -78,7 +81,7 @@ services:
       postgresdb:
         condition: service_healthy
 
-  # Redis: mỗi service một container, không mật khẩu (image mặc định), ranh giới là chỉ bind 127.0.0.1.
+  # Redis: mỗi service một container, không mật khẩu (image mặc định), ranh giới là chỉ bind DB_BIND_IP (dev: 127.0.0.1).
   # maxmemory 64mb + noeviction: đầy thì từ chối lệnh ghi thay vì bị OOMKilled hoặc tự xóa key.
   redis-scoring:
     image: redis:7.4 # chốt trong handoff; tag 7.4 tự nhận bản vá 7.4.x, không nhảy lên 8
@@ -86,7 +89,7 @@ services:
     # AOF ghi xuống đĩa sau MỖI lệnh: bản ghi điều phối mở trận phải còn sau khi restart
     command: ["redis-server", "--appendonly", "yes", "--appendfsync", "always", "--maxmemory", "64mb", "--maxmemory-policy", "noeviction"]
     ports:
-      - "127.0.0.1:16379:6379" # cổng máy dev 16379 (tránh Redis cài sẵn trên máy ở 6379), trong container vẫn 6379
+      - "${DB_BIND_IP:-127.0.0.1}:16379:6379" # cổng máy dev 16379 (tránh Redis cài sẵn trên máy ở 6379), trong container vẫn 6379
     volumes:
       - redis_scoring_data:/data # giữ file AOF
     networks: [vijj-nw]
@@ -102,7 +105,7 @@ services:
     # Không AOF, không snapshot: mất khi restart là chấp nhận được, commerce dựng lại bộ đếm từ commerce_db
     command: ["redis-server", "--appendonly", "no", "--save", "", "--maxmemory", "64mb", "--maxmemory-policy", "noeviction"]
     ports:
-      - "127.0.0.1:16380:6379"
+      - "${DB_BIND_IP:-127.0.0.1}:16380:6379"
     networks: [vijj-nw]
     healthcheck:
       test: ["CMD", "redis-cli", "ping"]
@@ -117,7 +120,7 @@ services:
     # khi dùng cho dữ liệu phải còn sau restart thì đổi sang AOF và thêm volume như redis-scoring.
     command: ["redis-server", "--appendonly", "no", "--save", "", "--maxmemory", "64mb", "--maxmemory-policy", "noeviction"]
     ports:
-      - "127.0.0.1:16381:6379"
+      - "${DB_BIND_IP:-127.0.0.1}:16381:6379"
     networks: [vijj-nw]
     healthcheck:
       test: ["CMD", "redis-cli", "ping"]
@@ -153,9 +156,32 @@ services:
       redis-competition:
         condition: service_healthy
 
+  rabbitmq:
+    image: rabbitmq:4.4-management # chốt trong handoff (D33); bản -management có sẵn trang quản trị web
+    container_name: vijj-rabbitmq
+    hostname: rabbitmq # cố định: RabbitMQ lưu dữ liệu theo tên máy, đổi tên là không thấy queue và tin cũ
+    environment:
+      # User của ứng dụng. Không đặt thì chỉ có guest, mà guest chỉ vào được từ localhost TRONG container.
+      # Chỉ có tác dụng khi volume còn trống (giống MONGO_INITDB_*).
+      RABBITMQ_DEFAULT_USER: ${RABBITMQ_USER}
+      RABBITMQ_DEFAULT_PASS: ${RABBITMQ_PASSWORD}
+    ports:
+      - "${DB_BIND_IP:-127.0.0.1}:5672:5672" # AMQP cho app chạy ngoài Docker (nx serve trên máy dev, hoặc qua Tailscale)
+      - "${DB_BIND_IP:-127.0.0.1}:15672:15672" # trang quản trị: dev http://localhost:15672; VPS http://<IP Tailscale>:15672
+    volumes:
+      - rabbitmq_data:/var/lib/rabbitmq # queue durable và tin persistent nằm ở đây
+      - ./docker/rabbitmq/20-memory.conf:/etc/rabbitmq/conf.d/20-memory.conf:ro # ngưỡng bộ nhớ tuyệt đối 300MiB
+    networks: [vijj-nw]
+    healthcheck: # không docker exec rabbitmq-diagnostics ngay sau lần chạy đầu: dễ tạo .erlang.cookie thuộc root (07)
+      test: ["CMD", "rabbitmq-diagnostics", "-q", "check_port_connectivity"]
+      interval: 10s
+      timeout: 10s
+      retries: 12
+
 volumes:
   mongo_data:
   postgres_data:
   pgadmin_data:
   redis_scoring_data:
   redisinsight_data:
+  rabbitmq_data:

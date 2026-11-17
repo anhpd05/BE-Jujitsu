@@ -13,7 +13,7 @@ CREATE USER competition_user WITH PASSWORD :'competition_pw';
 CREATE USER commerce_user    WITH PASSWORD :'commerce_pw';
 
 CREATE DATABASE identity_db    OWNER identity_user;
-+
+CREATE DATABASE competition_db OWNER competition_user;
 CREATE DATABASE commerce_db    OWNER commerce_user;
 
 -- Chặn quyền kết nối mặc định của PUBLIC để user khác không vào được
