@@ -16,6 +16,7 @@ services:
   mongodb:
     image: mongo:8.0 # luôn ghi rõ version của image để tránh bị lỗi khi image mới ra
     container_name: vijj-mongodb # ghi rõ tên container để dễ quản lý
+    restart: unless-stopped # VPS reboot xong tự bật lại; tắt hẳn bằng docker compose stop/down
     # Replica set 1 node (rs0) để có oplog → dùng được transaction + change stream.
     # Replica set + bật đăng nhập => bắt buộc keyFile (quyền 400, chủ uid 999).
     # keyFile sinh lại mỗi lần khởi động: chỉ hợp với 1 node.
@@ -48,6 +49,7 @@ services:
   postgresdb:
     image: postgres:17-trixie # chốt trong handoff; ghi rõ -trixie: đổi alpine <-> Debian trên cùng volume có thể lệch thứ tự sắp xếp chuỗi
     container_name: vijj-postgresdb
+    restart: unless-stopped # VPS reboot xong tự bật lại; tắt hẳn bằng docker compose stop/down
     environment:
       POSTGRES_PASSWORD: ${POSTGRES_ROOT_PASSWORD} # superuser tên mặc định "postgres", chỉ dùng để quản trị
       # script init đọc 3 biến này để tạo user riêng cho từng service
@@ -69,6 +71,7 @@ services:
   pgadmin:
     image: dpage/pgadmin4:9.19 # giao diện web quản trị Postgres; trên VPS chỉ vào qua Tailscale
     container_name: vijj-pgadmin
+    restart: unless-stopped # VPS reboot xong tự bật lại; tắt hẳn bằng docker compose stop/down
     environment:
       PGADMIN_DEFAULT_EMAIL: ${PGADMIN_EMAIL} # tài khoản đăng nhập giao diện, KHÁC tài khoản Postgres
       PGADMIN_DEFAULT_PASSWORD: ${PGADMIN_PASSWORD} # chỉ có tác dụng lần đầu, khi volume pgadmin_data trống
@@ -86,6 +89,7 @@ services:
   redis-scoring:
     image: redis:7.4 # chốt trong handoff; tag 7.4 tự nhận bản vá 7.4.x, không nhảy lên 8
     container_name: vijj-redis-scoring
+    restart: unless-stopped # VPS reboot xong tự bật lại; tắt hẳn bằng docker compose stop/down
     # AOF ghi xuống đĩa sau MỖI lệnh: bản ghi điều phối mở trận phải còn sau khi restart
     command: ["redis-server", "--appendonly", "yes", "--appendfsync", "always", "--maxmemory", "64mb", "--maxmemory-policy", "noeviction"]
     ports:
@@ -102,6 +106,7 @@ services:
   redis-commerce:
     image: redis:7.4
     container_name: vijj-redis-commerce
+    restart: unless-stopped # VPS reboot xong tự bật lại; tắt hẳn bằng docker compose stop/down
     # Không AOF, không snapshot: mất khi restart là chấp nhận được, commerce dựng lại bộ đếm từ commerce_db
     command: ["redis-server", "--appendonly", "no", "--save", "", "--maxmemory", "64mb", "--maxmemory-policy", "noeviction"]
     ports:
@@ -116,6 +121,7 @@ services:
   redis-competition:
     image: redis:7.4
     container_name: vijj-redis-competition
+    restart: unless-stopped # VPS reboot xong tự bật lại; tắt hẳn bằng docker compose stop/down
     # Dự phòng cho competition, chưa có key nào. Mặc định không lưu đĩa (như commerce);
     # khi dùng cho dữ liệu phải còn sau restart thì đổi sang AOF và thêm volume như redis-scoring.
     command: ["redis-server", "--appendonly", "no", "--save", "", "--maxmemory", "64mb", "--maxmemory-policy", "noeviction"]
@@ -131,6 +137,7 @@ services:
   redis-insight:
     image: redis/redisinsight:3.8 # giao diện web xem dữ liệu Redis, chỉ dùng ở máy dev; ghi rõ bản, không dùng latest
     container_name: vijj-redis-insight
+    restart: unless-stopped # VPS reboot xong tự bật lại; tắt hẳn bằng docker compose stop/down
     environment:
       # Tự thêm sẵn 3 kết nối sau khi bấm đồng ý điều khoản (EULA) ở lần mở đầu tiên.
       # Chạy trong Docker nên host là TÊN SERVICE, cổng 6379 (không phải 1637x).
@@ -159,6 +166,7 @@ services:
   rabbitmq:
     image: rabbitmq:4.4-management # chốt trong handoff (D33); bản -management có sẵn trang quản trị web
     container_name: vijj-rabbitmq
+    restart: unless-stopped # VPS reboot xong tự bật lại; tắt hẳn bằng docker compose stop/down
     hostname: rabbitmq # cố định: RabbitMQ lưu dữ liệu theo tên máy, đổi tên là không thấy queue và tin cũ
     environment:
       # User của ứng dụng. Không đặt thì chỉ có guest, mà guest chỉ vào được từ localhost TRONG container.
