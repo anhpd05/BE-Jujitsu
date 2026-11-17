@@ -51,3 +51,4 @@ test-output
 
 !.env.example
 config.bat
+.env
