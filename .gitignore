@@ -18,6 +18,7 @@ node_modules
 *.sublime-workspace
 
 # IDE - VSCode
+.vscode/*
 !.vscode/settings.json
 !.vscode/tasks.json
 !.vscode/launch.json
@@ -49,6 +50,6 @@ Thumbs.db
 .nx/migrate-runs
 test-output
 
-!.env.example
-config.bat
 .env
+.env.*
+!.env.example
