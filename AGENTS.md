@@ -19,6 +19,29 @@ Ba luật hay bị vi phạm nhất:
 2. Service không import code của service khác; dùng chung qua `libs/`, gọi nhau lúc chạy qua TCP hoặc RabbitMQ.
 3. Chạy `npx nx sync:check` và `npx nx run-many -t lint test build typecheck` thành công trước khi commit.
 
+## Cách viết comment và giải thích
+
+Người đọc là sinh viên mới làm quen microservice: hiểu được ý nghĩa thì đọc code mới hình dung được. Áp dụng cho
+comment trong code và cho mọi lời giải thích với chủ repo.
+
+1. **Comment theo luồng, lời đời thường.** Chỗ nào dữ liệu đi qua nhiều file (env → ConfigService → kết nối DB),
+   đánh số bước ①②③ kèm tên file, mỗi dòng có chú thích ngắn sau `←` nói việc đó làm gì bằng lời thường, không chỉ
+   nhắc lại tên hàm. Ví dụ:
+
+   ```ts
+   TypeOrmModule.forRootAsync({
+     inject: [ConfigService],                       // ← "NestJS ơi, đưa tôi cái tủ" (tủ chứa env đã kiểm)
+     useFactory: (config: ConfigService) =>         // ← NestJS đưa tủ vào tham số `config`
+       identityTypeOrmModuleOptions(
+         config.getOrThrow<string>('DATABASE_URL'), // ← mở tủ, lấy DATABASE_URL đã kiểm
+       ),
+   }),
+   ```
+
+   Comment giải thích **vì sao** và **dữ liệu đi đâu**; không viết lại điều mà tên hàm đã nói rõ.
+2. **Kết thúc phần giải thích bằng "Tóm lại 3 điều".** Sau sơ đồ hoặc giải thích dài, chốt bằng đúng 3 câu ngắn
+   theo thứ tự xảy ra (ví dụ: Kiểm → Lấy → Dùng), mỗi câu nói một việc và ở file nào.
+
 Kiến trúc dự án: `README.md`, `../Docs/README.md`, `../Docs/kien-truc/`.
 
 <!-- nx configuration start-->

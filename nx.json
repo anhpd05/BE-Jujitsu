@@ -53,7 +53,7 @@
       }
     }
   ],
-  "analytics": true,
+  "analytics": false,
   "targetDefaults": {
     "test": {
       "dependsOn": ["^build"]
