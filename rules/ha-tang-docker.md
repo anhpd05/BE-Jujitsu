@@ -37,13 +37,21 @@ pgAdmin chạy trên VPS, mở `http://<IP Tailscale>:5050`. Khi Register Server
 
 ## Redis
 
-Mỗi service một container, không mật khẩu. Cổng publish là `1637x`, trong mạng Docker đều là `6379`:
+Mỗi service một container. `redis-scoring`, `redis-commerce`, `redis-competition` không mật khẩu;
+`redis-identity` có mật khẩu (`REDIS_IDENTITY_PASSWORD` trong `.env`) vì giữ phiên đăng nhập. Cổng publish là `1637x`/`16382`,
+trong mạng Docker đều là `6379`:
 
 | Service | Máy dev (`nx serve`) qua Tailscale | Container cùng mạng Docker trên VPS | Lưu xuống đĩa |
 |---|---|---|---|
 | `scoring` | `redis://<IP Tailscale>:16379` | `redis://redis-scoring:6379` | AOF `always`, volume `redis_scoring_data` |
 | `commerce` | `redis://<IP Tailscale>:16380` | `redis://redis-commerce:6379` | Không (mất khi restart là đúng thiết kế) |
 | `competition` | `redis://<IP Tailscale>:16381` | `redis://redis-competition:6379` | Không; dự phòng, chưa dùng |
+| `identity` | `redis://:<mật-khẩu>@<IP Tailscale>:16382` | `redis://:<mật-khẩu>@redis-identity:6379` | AOF `always`, volume `redis_identity_data`; 512mb, `volatile-ttl` |
+
+Mật khẩu `redis-identity` trên VPS sinh riêng trong `/opt/vijj/.env`, khác mật khẩu máy dev. Test tích hợp của identity
+dùng Redis local thay vì Redis chung:
+`DB_BIND_IP=127.0.0.1 docker compose -f docker-compose.infra.yml up -d redis-identity` → `127.0.0.1:16382`. Biến shell
+ghi đè `DB_BIND_IP` của `.env` (đang là IP Tailscale của VPS, không có trên máy dev nên bind sẽ lỗi).
 
 Service chỉ dùng Redis của chính nó. Khi `competition` bắt đầu cần dữ liệu phải còn sau restart: đổi `command` của
 `redis-competition` sang AOF và thêm volume như `redis-scoring`.
@@ -51,7 +59,8 @@ Service chỉ dùng Redis của chính nó. Khi `competition` bắt đầu cần
 RedisInsight chỉ bind `127.0.0.1:5540` trên VPS: mở qua SSH tunnel (`ssh -L 5540:127.0.0.1:5540 <vps>`) rồi vào
 `http://localhost:5540`. Có sẵn 3 kết nối `redis-scoring`, `redis-commerce`, `redis-competition` cổng `6379` (khai bằng
 biến `RI_REDIS_HOST1..3` trong compose), xuất hiện sau khi đồng ý điều khoản ở lần mở đầu. Thêm tay thì cũng điền tên
-service và cổng `6379`, không điền `<IP Tailscale>:1637x`.
+service và cổng `6379`, không điền `<IP Tailscale>:1637x`. `redis-identity` cố ý không có trong RedisInsight; cần xem thì
+thêm tay ở máy dev.
 
 ## RabbitMQ
 
@@ -86,7 +95,9 @@ channel bị đứt khi còn tin chưa ack) mới tính ([tài liệu quorum que
 - [ ] `MONGO_URL` của từng service đổi sang dạng `@mongodb:27017/...&replicaSet=rs0`; bỏ `directConnection=true`
 - [ ] Cổng `27017` bên trong container, không dùng `27019` (cổng `27019` chỉ là cổng publish cho máy dev)
 - [ ] Đổi tên service `mongodb` thì sửa luôn `host` trong `rs.initiate` của healthcheck và mọi `MONGO_URL`
-- [ ] `REDIS_URL` của từng service đổi `<IP Tailscale>:<16379|16380|16381>` thành `redis-<service>:6379`
+- [ ] `REDIS_URL` của từng service đổi `<IP Tailscale>:<16379|16380|16381|16382>` thành
+  `redis-<service>:6379` (`redis-scoring`, `redis-commerce`, `redis-competition`, `redis-identity`)
+- [ ] `.env` có `REDIS_IDENTITY_PASSWORD` (chỉ chữ và số): thiếu thì `docker compose` dừng ngay cho MỌI service
 - [ ] `DATABASE_URL` của từng service đổi host `<IP Tailscale>` thành `postgresdb`
 - [ ] `RABBITMQ_URL` đổi `<IP Tailscale>:5672` thành `rabbitmq:5672`
 - [ ] Mọi cổng chỉ bind `DB_BIND_IP` (IP Tailscale), không bao giờ `0.0.0.0`: Redis **cố ý không có mật khẩu**, lộ
