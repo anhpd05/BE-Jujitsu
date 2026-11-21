@@ -13,6 +13,9 @@
 #   gateway KHÔNG vào vijj-nw: nó nhận request từ Internet và không cần DB; ở một mạng thì Traefik không chọn nhầm mạng
 # Rollback: đổi :latest của service thành :<mã commit cũ> (tag do ci.yml đẩy lên) rồi Deploy.
 
+# init: true ← tini làm tiến trình số 1, chuyển tín hiệu tắt cho node: deploy gỡ container cũ trong ~1 giây thay vì chờ 30 giây
+# (node là tiến trình số 1 thì bỏ qua SIGTERM, Docker phải chờ hết hạn rồi giết cưỡng bức).
+
 x-healthcheck: &hc
   interval: 15s
   timeout: 5s
@@ -23,6 +26,7 @@ services:
   gateway:
     image: ghcr.io/anhpd05/be-jujitsu-gateway:latest
     restart: unless-stopped
+    init: true
     # Chỉ khai cổng cho Coolify biết (domain api.aixstar.bond trỏ vào 3000); KHÔNG mở cổng ra ngoài VPS
     expose: ['3000']
     environment:
@@ -41,6 +45,7 @@ services:
   identity:
     image: ghcr.io/anhpd05/be-jujitsu-identity:latest
     restart: unless-stopped
+    init: true
     environment:
       PORT: 3001
       # postgresql://identity_user:<mật-khẩu>@postgresdb:5432/identity_db ← điền trong Coolify
@@ -60,6 +65,7 @@ services:
   competition:
     image: ghcr.io/anhpd05/be-jujitsu-competition:latest
     restart: unless-stopped
+    init: true
     environment:
       PORT: 3002
     networks: [default, vijj-nw]
@@ -67,6 +73,7 @@ services:
   commerce:
     image: ghcr.io/anhpd05/be-jujitsu-commerce:latest
     restart: unless-stopped
+    init: true
     environment:
       PORT: 3004
     networks: [default, vijj-nw]
@@ -74,6 +81,7 @@ services:
   scoring:
     image: ghcr.io/anhpd05/be-jujitsu-scoring:latest
     restart: unless-stopped
+    init: true
     environment:
       PORT: 3005
     networks: [default, vijj-nw]
