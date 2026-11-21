@@ -23,6 +23,9 @@
   ],
   "references": [
     {
+      "path": "../../libs/constants/tsconfig.lib.json"
+    },
+    {
       "path": "../../libs/configuration/tsconfig.lib.json"
     }
   ]

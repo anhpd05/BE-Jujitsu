@@ -16,6 +16,9 @@ module.exports = {
   transform: {
     '^.+\\.[tj]s$': ['@swc/jest', swcJestConfig],
   },
+  // jose chỉ có bản ESM; jest 30.3 chạy CommonJS và mặc định không biến đổi node_modules.
+  // Cho riêng jose đi qua @swc/jest (đổi sang CommonJS), các gói khác giữ nguyên.
+  transformIgnorePatterns: ['/node_modules/(?!jose/)'],
   moduleFileExtensions: ['ts', 'js', 'html'],
   coverageDirectory: 'test-output/jest/coverage',
 };
