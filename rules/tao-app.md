@@ -1,6 +1,6 @@
 # Tạo app mới (service NestJS)
 
-Áp dụng khi chạy `nx g @nx/nest:application`. Chạy trong `Be-Jujitsu/`, qua `npx nx`.
+Áp dụng khi chạy `nx g @nx/nest:application`. Chạy trong `BE-Jujitsu/`, qua `npx nx`.
 
 ```bash
 npx nx g @nx/nest:application apps/<tên> --name=<tên> --unitTestRunner=jest --e2eTestRunner=none --dry-run

@@ -20,9 +20,9 @@ Kiểm tra bước 3 trên máy:
 
 ```text
 $ ls -la node_modules/@org/
-constants -> D:\Ki1Nam4\BTL-JuJitsu\Be-Jujitsu\libs\constants
-guards    -> D:\Ki1Nam4\BTL-JuJitsu\Be-Jujitsu\libs\guards
-... (đủ 11 project, kể cả identity và gateway)
+constants -> D:\ClaudeCGV\BTL-vijj\BE-Jujitsu\libs\constants
+guards    -> D:\ClaudeCGV\BTL-vijj\BE-Jujitsu\libs\guards
+... (đủ 14 project: 5 app identity, gateway, scoring, competition, commerce và 9 lib)
 ```
 
 Lib **không được chép, không tải từ npm, không publish** (`"private": true`). `node_modules/@org/<lib>` chỉ là liên kết,
@@ -66,8 +66,8 @@ file thì chỉ nạp đúng file đó và đọc là biết vị trí: `@org/co
 ```text
 $ node -e "require.resolve('@org/configuration')"
 ERR_PACKAGE_PATH_NOT_EXPORTED
-$ node -e "require.resolve('@org/configuration/tcp.config')"
-D:\Ki1Nam4\BTL-JuJitsu\Be-Jujitsu\libs\configuration\dist\lib\tcp.config.js
+$ node -e "require.resolve('@org/configuration/database.env')"
+D:\ClaudeCGV\BTL-vijj\BE-Jujitsu\libs\configuration\dist\lib\database.env.js
 ```
 
 Đã thử thật trên repo (rồi gỡ code thử): `identity` khai `"@org/configuration": "*"`, import
@@ -152,7 +152,7 @@ Không thấy cạnh thì kiểm tra:
 
 Đó là cách nối **khác**, không phải phần bị thiếu:
 
-| | einvoice: `paths` | Be-Jujitsu: npm workspaces |
+| | einvoice: `paths` | BE-Jujitsu: npm workspaces |
 |---|---|---|
 | Ai đổi `@xxx` thành đường dẫn | TypeScript, đọc `paths` lúc biên dịch | npm tạo liên kết; Node và TypeScript tìm như gói npm thường |
 | Lúc chạy | Node không hiểu `paths`, nên webpack gộp code lib vào app | Node tự tìm qua `node_modules`, lib build riêng ra `dist/` |

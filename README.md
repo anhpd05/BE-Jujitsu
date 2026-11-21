@@ -106,6 +106,9 @@ npx nx run-many -t serve -p identity gateway  # chạy nhiều service
 npx nx graph                                  # đồ thị phụ thuộc giữa các project
 ```
 
+Mọi lệnh `npx nx ...` chạy trong thư mục `BE-Jujitsu/` (nơi có `nx.json`), ví dụ `D:\ClaudeCGV\BTL-vijj\BE-Jujitsu`.
+Chạy ở thư mục cha `BTL-vijj/` sẽ báo `The current directory isn't part of an Nx workspace`: `cd BE-Jujitsu` rồi chạy lại.
+
 Hạ tầng dev chỉ mở cổng trên `127.0.0.1`: MongoDB `27019`, PostgreSQL `5432`, Redis `16379`/`16380`/`16381`, RabbitMQ
 `5672`, pgAdmin `http://localhost:5050`, RedisInsight `http://localhost:5540`, quản trị RabbitMQ `http://localhost:15672`.
 Chuỗi kết nối cho máy dev và cho Docker/VPS ở
@@ -121,7 +124,7 @@ npx nx run-many -t lint test build typecheck
 ## Cấu trúc repository
 
 ```text
-Be-Jujitsu/
+BE-Jujitsu/
 ├── apps/      service NestJS (identity, gateway; competition, scoring, commerce đang phát triển)
 ├── libs/      thư viện dùng chung: constants, contracts, configuration, guards, decorators,
 │              interceptors, middlewares, utils, messaging
