@@ -24,6 +24,26 @@ Nhóm 3 người: Quân, Tú, anhpd. Code chung repo này (BE) và `BaseWeb-Juji
   migration vẫn được nếu tiện. Sửa schema xong thì báo nhóm và sửa entity cho khớp.
 - Giữ `synchronize: false`: bật lên thì app của người đang chạy entity cũ có thể xóa cột trên DB chung.
 - DB chung chứa dữ liệu của cả nhóm: không DROP, TRUNCATE hay xóa hàng loạt khi chưa hỏi.
+- Stack DB trên VPS (`/opt/vijj`, compose `docker-compose.infra.yml`): PostgreSQL, MongoDB, RabbitMQ, 4 Redis
+  (`redis-scoring`, `redis-commerce`, `redis-competition`, `redis-identity`). `redis-identity` có mật khẩu riêng của VPS
+  (`REDIS_IDENTITY_PASSWORD` trong `/opt/vijj/.env`), cổng `<IP Tailscale>:16382`; test tích hợp identity dùng Redis
+  local `127.0.0.1:16382`.
+
+## Deploy tự động (CI/CD)
+
+**Push lên `main` = deploy lên VPS thật.** `https://api.aixstar.bond` (mobile, FE gọi) chạy bản mới nhất của `main`.
+
+- Luồng: job `main` (lint, test, build) xanh → job `images` build 5 image lên GHCR → job `deploy` gọi Coolify → Coolify
+  kéo image về chạy. CI đỏ thì không deploy, VPS giữ bản cũ. Chi tiết, khóa, rollback, lỗi hay gặp:
+  [rules/ha-tang-docker.md](rules/ha-tang-docker.md) mục "Deploy BE lên VPS bằng Coolify".
+- File: `Dockerfile` (một file cho 5 service, `--build-arg APP=`), `docker-compose.apps.yml` (Coolify đọc từ git),
+  `.github/workflows/ci.yml` (job `images`, `deploy`).
+- Thêm hoặc đổi biến môi trường của service: thêm `${TÊN:?}` vào `docker-compose.apps.yml` **và** điền giá trị trong
+  Coolify **trước khi** push. Không ghi giá trị thật vào git.
+- Service mới hoặc service đọc thêm DB: thêm vào `docker-compose.apps.yml` (`init: true`, `networks: [default, vijj-nw]`,
+  gọi DB bằng tên service). Thêm app vào `apps/` thì thêm tên vào `matrix.app` của job `images`.
+- Không build image trên VPS, không bật Auto deploy của Coolify, không mở cổng app ra ngoài VPS.
+- Xem log từng service: `https://coolify.aixstar.bond` → `vijj` → `production` → `be-jujitsu`.
 
 ## Quy tắc riêng của repo
 

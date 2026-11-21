@@ -105,6 +105,57 @@ channel bị đứt khi còn tin chưa ack) mới tính ([tài liệu quorum que
 - [ ] App dùng user riêng của service (`scoring_user`, ...), không dùng `root`; `authSource` là database chứa user đó
 - [ ] `.env` chứa mật khẩu DB chung: không commit, không gửi qua kênh công khai
 
+## Deploy BE lên VPS bằng Coolify
+
+Push lên `main` là tự lên VPS, không ai bấm tay. Code hỏng không bao giờ lên server:
+
+```text
+① push main → job "main" (format, lint, test, build, typecheck)      .github/workflows/ci.yml
+               │ đỏ → "images", "deploy" bị skipped → VPS giữ bản cũ
+② job "images": build 5 image từ Dockerfile, đẩy lên GHCR           Dockerfile (--build-arg APP=<service>)
+               ghcr.io/anhpd05/be-jujitsu-<service>:latest  và  :<mã commit>
+③ job "deploy": POST Deploy webhook của Coolify kèm token           secrets COOLIFY_WEBHOOK, COOLIFY_TOKEN
+④ Coolify đọc docker-compose.apps.yml từ GitHub, kéo 5 image :latest, thay container (gián đoạn ~3 giây)
+⑤ https://api.aixstar.bond → coolify-proxy (Traefik, HTTPS Let's Encrypt) → gateway:3000
+```
+
+- Trang quản trị: `https://coolify.aixstar.bond` → Projects `vijj` → `production` → resource `be-jujitsu`: xem log từng
+  service (Logs), lịch sử deploy (Deployments), biến môi trường, domain. Đăng ký đã tắt, admin bật 2FA; thêm thành viên
+  bằng lời mời trong Team.
+- Image build trên GitHub Actions, **không build trên VPS**. Resource dùng Build Pack **Docker Compose** (không phải
+  Dockerfile), **Auto deploy: Manual deployments only**: chỉ job `deploy` hoặc nút Deploy kích hoạt.
+- Nút **Deploy** trên Coolify chỉ chạy lại image `:latest` đang có, không đưa code mới lên. Dùng khi đổi biến môi trường,
+  domain trong Coolify.
+- Container app vào mạng `default` của Coolify (Traefik gọi gateway) và `vijj-nw` (gọi DB bằng tên service, xem đầu
+  file). Gateway không vào `vijj-nw`. Không container app nào publish cổng ra VPS; chỉ Traefik mở 80/443.
+- `init: true` cho mọi service: `node` là tiến trình số 1 thì bỏ qua SIGTERM, Docker chờ 30 giây/container rồi mới
+  giết; có `init` thì gỡ container cũ trong ~1 giây.
+
+**Biến môi trường:** giá trị thật điền trong Coolify → Environment Variables, **không** ghi vào git. Compose chỉ có chỗ
+trống `${TÊN:?}` (bắt buộc). Hiện có `IDENTITY_DATABASE_URL` =
+`postgresql://identity_user:<IDENTITY_DB_PASSWORD trong /opt/vijj/.env>@postgresdb:5432/identity_db`. Thêm biến cho
+service: thêm `${TÊN:?}` vào `docker-compose.apps.yml` **và** điền giá trị trong Coolify **trước khi** push; thiếu thì
+deploy báo `required variable ... is missing a value`. Phase sau của identity cần thêm `REDIS_URL`, đường dẫn khóa JWT
+(gắn file khóa bằng Persistent Storage của Coolify, không đưa vào image), `REFRESH_TOKEN_HMAC_KEY`.
+
+**Rollback:**
+
+- Thường dùng: `git revert <commit hỏng>` rồi push. CI build lại code cũ và tự deploy.
+- Cần đúng image cũ: trong `docker-compose.apps.yml` đổi `:latest` của service thành `:<mã commit đầy đủ>` (xem tag ở
+  repo → Packages), push; xong thì đổi lại `:latest`.
+
+**Khóa và hạn dùng** (ghi lịch đổi trước khi hết hạn):
+
+| Khóa | Nằm ở | Hết hạn thì |
+|---|---|---|
+| `COOLIFY_TOKEN` (chỉ quyền deploy, chỉ resource `be-jujitsu`) | Coolify → Keys & Tokens → API Tokens; dán vào repo → Settings → Secrets and variables → Actions | Job `deploy` đỏ `401`; tạo token mới, cập nhật secret |
+| `COOLIFY_WEBHOOK` (không phải bí mật, chỉ là địa chỉ) | Coolify → resource → Webhooks → Deploy webhook URL; cùng chỗ secret ở trên | — |
+| Deploy Key (read-only) | Coolify → Private Keys; repo → Settings → Deploy keys | Không hết hạn |
+| Token GHCR classic, chỉ `read:packages` | Tài khoản `anhpd05` → Developer settings → Tokens (classic); `/root/.docker/config.json` trên VPS | Deploy trên Coolify báo `denied`; tạo token mới, chạy lại `sudo docker login ghcr.io` bằng `--password-stdin` |
+
+`/data/coolify/source/.env` (chứa `APP_KEY` giải mã dữ liệu Coolify) đã sao lưu ngoài VPS; mất nó thì không khôi phục
+được Coolify khi cài lại.
+
 ## Lỗi hay gặp
 
 | Triệu chứng | Nguyên nhân |
@@ -120,3 +171,8 @@ channel bị đứt khi còn tin chưa ack) mới tính ([tài liệu quorum que
 | Tin lỗi hạ tầng bị giao lại liên tục, không vào DLQ | Consumer gọi `nack(msg, false, true)`; đổi sang `reject(msg, true)` (xem mục RabbitMQ) |
 | `ACCESS_REFUSED` khi kết nối RabbitMQ | Sai user/mật khẩu, hoặc volume tạo bằng mật khẩu cũ (`RABBITMQ_DEFAULT_*` chỉ chạy khi volume trống) |
 | `PRECONDITION_FAILED - inequivalent arg` | Queue đã có với tham số khác; xóa queue rồi khai lại |
+| `docker login ghcr.io` báo `denied: denied` | Dán mật khẩu tài khoản hoặc token fine-grained; GHCR chỉ nhận token **classic** có `read:packages` |
+| Coolify tự chọn Build Pack `Dockerfile` khi tạo resource | Smart Scan thấy file `Dockerfile`; đổi sang **Docker Compose**, location `/docker-compose.apps.yml` |
+| Coolify `Invalid URL: https://https://api...` khi thêm domain | Giao diện có ô Protocol riêng; ô Domain chỉ ghi `api.aixstar.bond` |
+| Deploy: `Removing old containers` mất ~2 phút | Service thiếu `init: true`; container cũ (tạo trước khi thêm) vẫn chậm một lần cuối |
+| `gcloud compute scp` trên Windows báo `unable to identify ~/...` | `pscp` không hiểu `~`; viết `vijj-be:<tên-file>` (tính từ thư mục home) |
