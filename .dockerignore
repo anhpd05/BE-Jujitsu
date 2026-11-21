@@ -1,0 +1,11 @@
+# Không đưa vào build context của Docker: khóa bí mật, biến môi trường, đồ build, phụ thuộc
+keys/
+**/*.pem
+**/.env
+**/.env.*
+!**/.env.example
+**/node_modules/
+**/dist/
+**/out-tsc/
+.nx/
+.git/

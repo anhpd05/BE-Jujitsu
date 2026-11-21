@@ -134,6 +134,30 @@ services:
       timeout: 3s
       retries: 10
 
+  # Redis của identity: phiên đăng nhập, cache hồ sơ, bộ đếm đăng nhập sai. Chỉ identity dùng.
+  # Khác 3 Redis kia: có mật khẩu (chung mạng vijj-nw với mọi service, không để service khác ghi phiên giả),
+  # 512mb + volatile-ttl: đầy thì xóa khóa CÒN ÍT THỜI GIAN SỐNG NHẤT trước (lấy mẫu, gần đúng): khóa khóa-tạm đăng nhập
+  # (≤ 10-15 phút) và cache hồ sơ (≤ 1 giờ) đi trước phiên (≤ 7 ngày). Đầy thật thì chặn dò mật khẩu có thể mất tác dụng:
+  # theo dõi `INFO stats` (evicted_keys). Mọi khóa identity ghi đều phải có TTL, nếu không volatile-ttl không xóa được.
+  redis-identity:
+    image: redis:7.4
+    container_name: vijj-redis-identity
+    restart: unless-stopped
+    environment:
+      REDIS_PASSWORD: ${REDIS_IDENTITY_PASSWORD:?Thiếu REDIS_IDENTITY_PASSWORD trong .env}
+    # AOF ghi sau mỗi lệnh như redis-scoring: restart không làm mọi người bị đăng xuất
+    command: ["sh", "-c", "exec redis-server --requirepass \"$$REDIS_PASSWORD\" --appendonly yes --appendfsync always --maxmemory 512mb --maxmemory-policy volatile-ttl"]
+    ports:
+      - "${DB_BIND_IP:-127.0.0.1}:16382:6379" # cổng máy dev 16382; trong container vẫn 6379
+    volumes:
+      - redis_identity_data:/data # giữ file AOF
+    networks: [vijj-nw]
+    healthcheck:
+      test: ["CMD-SHELL", "redis-cli -a \"$$REDIS_PASSWORD\" --no-auth-warning ping | grep -q PONG"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
   redis-insight:
     image: redis/redisinsight:3.8 # giao diện web xem dữ liệu Redis, chỉ dùng ở máy dev; ghi rõ bản, không dùng latest
     container_name: vijj-redis-insight
@@ -191,5 +215,6 @@ volumes:
   postgres_data:
   pgadmin_data:
   redis_scoring_data:
+  redis_identity_data:
   redisinsight_data:
   rabbitmq_data:

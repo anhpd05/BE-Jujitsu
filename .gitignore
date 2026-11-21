@@ -53,3 +53,7 @@ test-output
 .env
 .env.*
 !.env.example
+
+# Khóa ký JWT của identity: tuyệt đối không commit (sinh bằng scripts/gen-jwt-keys.sh)
+/keys/
+*.pem
