@@ -83,7 +83,7 @@ D:\ClaudeCGV\BTL-vijj\BE-Jujitsu\libs\configuration\dist\lib\database.env.js
 
 Bài Nx gọi kiểu lib này là **buildable library**: export bản build, kèm một điều kiện trỏ về mã nguồn cho editor (bài
 đặt tên điều kiện là `development`, repo này tên là `@org/source`, cơ chế như nhau). Repo dùng buildable vì image Docker
-cần `dist/` của lib (`Docs/kien-truc/07`). Webpack của app để lib buildable **ở ngoài** bundle, nên build app không
+cần `dist/` của lib (`Docs/Architecture/07`). Webpack của app để lib buildable **ở ngoài** bundle, nên build app không
 nặng thêm theo số file của lib.
 
 `dist/` là **bản chụp** lúc build: sửa `src/` thì `dist/` không tự đổi cho tới lần build sau.
@@ -181,7 +181,7 @@ logic hay không".
 
 Bài Nx gọi là *single version policy*: mỗi thư viện ngoài chỉ một phiên bản trong cả monorepo. npm không có "catalog" như
 pnpm, yarn, bun, nên khai mọi thư viện ở `package.json` gốc. Repo này đang đúng: `@nestjs/common ^11.0.0` ở gốc trùng
-bản trong `apps/identity/package.json`. Cài thư viện mới thì cài ở gốc (xem lý do ở `Docs/kien-truc/07`, mục image).
+bản trong `apps/identity/package.json`. Cài thư viện mới thì cài ở gốc (xem lý do ở `Docs/Architecture/07`, mục image).
 
 ## 8. Ba điều cần nhớ sau bài 2
 

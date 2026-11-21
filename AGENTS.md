@@ -42,7 +42,8 @@ comment trong code và cho mọi lời giải thích với chủ repo.
 2. **Kết thúc phần giải thích bằng "Tóm lại 3 điều".** Sau sơ đồ hoặc giải thích dài, chốt bằng đúng 3 câu ngắn
    theo thứ tự xảy ra (ví dụ: Kiểm → Lấy → Dùng), mỗi câu nói một việc và ở file nào.
 
-Kiến trúc dự án: `README.md`, `../Docs/README.md`, `../Docs/kien-truc/`.
+Kiến trúc dự án: `README.md`, [`Docs/Architecture/`](Docs/Architecture/README.md) (mục lục, nhật ký thay đổi). Viết code
+theo khuôn module ở `Docs/Architecture/06-cau-truc-ma-nguon.md`.
 
 <!-- nx configuration start-->
 <!-- Leave the start & end comments to automatically receive updates. -->

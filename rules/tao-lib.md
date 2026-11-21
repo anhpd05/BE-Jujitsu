@@ -74,5 +74,5 @@ describe('TenModule', () => {
 ## Không làm
 
 - [ ] Không tạo lib chứa entity TypeORM hay schema Mongoose dùng chung (trái "mỗi service một kho riêng", R4). Entity nằm
-  trong `src/database` của từng app.
-- [ ] Lib mới chưa có trong bảng `libs/` của `../Docs/kien-truc/06-cau-truc-ma-nguon.md` thì cập nhật bảng đó.
+  trong module dùng nó: `apps/<app>/src/modules/<module>/entities/`.
+- [ ] Lib mới chưa có trong bảng `libs/` của `Docs/Architecture/06-cau-truc-ma-nguon.md` thì cập nhật bảng đó.

@@ -43,7 +43,7 @@ trong mạng Docker đều là `6379`:
 | `competition` | `redis://127.0.0.1:16381` | `redis://redis-competition:6379` | Không; dự phòng, chưa dùng |
 
 Service chỉ dùng Redis của chính nó. Khi `competition` bắt đầu cần dữ liệu phải còn sau restart: đổi `command` của
-`redis-competition` sang AOF và thêm volume như `redis-scoring`, rồi sửa `Docs/kien-truc/07`.
+`redis-competition` sang AOF và thêm volume như `redis-scoring`, rồi sửa `Docs/Architecture/07`.
 
 RedisInsight (`http://localhost:5540`) tự có sẵn 3 kết nối `redis-scoring`, `redis-commerce`, `redis-competition` cổng
 `6379` (khai bằng biến `RI_REDIS_HOST1..3` trong compose), xuất hiện sau khi đồng ý điều khoản ở lần mở đầu. Thêm tay thì
@@ -61,7 +61,7 @@ Một container `rabbitmq:4.4-management`, user ứng dụng lấy từ `RABBITM
 
 Trang quản trị `http://localhost:15672` đăng nhập bằng chính user đó; chỉ dùng ở máy dev.
 
-Queue do **app tự khai** (`assertQueue`), broker không khai sẵn. Theo `Docs/kien-truc/03` mục "Hạ tầng message":
+Queue do **app tự khai** (`assertQueue`), broker không khai sẵn. Theo `Docs/Architecture/03` mục "Hạ tầng message":
 quorum queue durable, tin `persistent: true`, publisher confirm, ack thủ công sau commit. Khai lại một queue đã có
 với tham số khác (vd. đổi `x-delivery-limit`) bị `PRECONDITION_FAILED`: xóa queue ở trang quản trị rồi chạy lại app.
 
@@ -83,7 +83,7 @@ channel bị đứt khi còn tin chưa ack) mới tính ([tài liệu quorum que
 - [ ] Cổng `27017` bên trong container, không dùng `27019` (cổng `27019` chỉ là cổng publish ra máy dev)
 - [ ] Đổi tên service `mongodb` thì sửa luôn `host` trong `rs.initiate` của healthcheck và mọi `MONGO_URL`
 - [ ] `REDIS_URL` của từng service đổi `127.0.0.1:<16379|16380|16381>` thành `redis-<service>:6379`
-- [ ] Không publish cổng Redis trên VPS: Redis **cố ý không có mật khẩu** (D13, đánh đổi ở `Docs/kien-truc/08`), lộ cổng là ai cũng đọc ghi được
+- [ ] Không publish cổng Redis trên VPS: Redis **cố ý không có mật khẩu** (D13, đánh đổi ở `Docs/Architecture/08`), lộ cổng là ai cũng đọc ghi được
 - [ ] Trên VPS không publish cổng Mongo ra Internet (bỏ `ports:` hoặc chỉ bind IP nội bộ)
 - [ ] App dùng user riêng của service (`scoring_user`, ...), không dùng `root`; `authSource` là database chứa user đó
 - [ ] `DATABASE_URL` của từng service đổi host `127.0.0.1` thành `postgresdb`
