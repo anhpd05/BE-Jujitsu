@@ -38,8 +38,8 @@ Generator vẫn sinh kiểu barrel và thiếu khai báo; repo này không dùng
 }
 ```
 
-- [ ] Riêng lib `@nx/nest`: generator **không** khai `@nestjs/common` dù `<tên>.module.ts` import nó, và **không sinh
-  file test nào** (jest báo `0 matches`, `test` lỗi). Thêm vào `libs/<tên>/package.json`:
+- [ ] Riêng lib `@nx/nest`: generator **không** khai `@nestjs/common` dù `<tên>.module.ts` import nó. Thêm vào
+  `libs/<tên>/package.json`:
 
 ```jsonc
 "dependencies": {
@@ -47,28 +47,22 @@ Generator vẫn sinh kiểu barrel và thiếu khai báo; repo này không dùng
   "tslib": "^2.3.0"
 },
 "devDependencies": {
-  "@nestjs/testing": "^11.0.0"   // test bên dưới dùng
+  "@nestjs/testing": "^11.0.0"   // khi viết test có dựng module Nest
 }
 ```
 
-  rồi viết `libs/<tên>/src/lib/<tên>.module.spec.ts`, kiểm module dựng được qua DI của Nest (bắt lỗi provider thiếu phụ
-  thuộc, decorator sai):
+- [ ] Lib mới còn là khung rỗng thì jest báo `0 matches` và `test` lỗi. Xóa file spec mẫu của generator (không viết
+  spec cho module rỗng), rồi bật `passWithNoTests` trong `libs/<tên>/package.json`:
 
-```ts
-import { Test } from '@nestjs/testing';
-import { TenModule } from './<tên>.module';
-
-describe('TenModule', () => {
-  it('được Nest nạp khi một app import', async () => {
-    const moduleRef = await Test.createTestingModule({ imports: [TenModule] }).compile();
-    expect(moduleRef.get(TenModule)).toBeInstanceOf(TenModule);
-    await moduleRef.close();
-  });
-});
+```jsonc
+"nx": {
+  "name": "<tên>",
+  "targets": { "test": { "options": { "passWithNoTests": true } } }
+}
 ```
 
-- [ ] **Không dùng `passWithNoTests`** để qua test: lib nào cũng phải có ít nhất một file `*.spec.ts` chạy thật. Thêm
-  provider, guard, hàm mới vào lib thì viết test cho hành vi đó cạnh file (`*.spec.ts`).
+- [ ] Thêm provider, guard, hàm thật đầu tiên vào lib thì viết test cho hành vi đó cạnh file (`*.spec.ts`) và gỡ
+  `passWithNoTests`.
 - [ ] `npm install`, rồi `npx nx run-many -t lint test build -p <tên>` chạy được.
 
 ## Không làm

@@ -8,8 +8,11 @@ npx nx run-many -t lint test build typecheck      # hoặc chỉ phần bị ả
 npx nx graph --print                              # (khi đổi phụ thuộc) cạnh đúng như mong đợi
 ```
 
-- [ ] Hai lệnh đầu thành công. Không tắt rule lint, không xóa test, không thêm `passWithNoTests` để qua.
+- [ ] Hai lệnh đầu thành công. Không tắt rule lint, không xóa test kiểm hành vi thật để qua.
 - [ ] Code mới (provider, guard, interceptor, hàm trong lib, service nghiệp vụ) có `*.spec.ts` kiểm hành vi đi kèm.
+  Không viết spec cho code mẫu của generator, module rỗng hay code chỉ nối dây.
+- [ ] `passWithNoTests` chỉ dành cho project còn là khung rỗng. Project có code thật đầu tiên thì viết spec và gỡ
+  `passWithNoTests` khỏi `package.json` của project đó.
 - [ ] Không có lib nào còn `src/index.ts` hoặc `exports` `"."`: `git ls-files 'libs/*/src/index.ts'` phải rỗng.
 - [ ] Không commit `dist/`, `node_modules/`, `.nx/cache`, `.env`, `keys/` (đã có trong `.gitignore`).
 - [ ] Không có secret trong diff: `git diff --cached | grep -iE "(api[_-]?key|token|password|secret|credential)"`.
