@@ -23,6 +23,8 @@ services:
   gateway:
     image: ghcr.io/anhpd05/be-jujitsu-gateway:latest
     restart: unless-stopped
+    # Chỉ khai cổng cho Coolify biết (domain api.aixstar.bond trỏ vào 3000); KHÔNG mở cổng ra ngoài VPS
+    expose: ['3000']
     environment:
       PORT: 3000
     healthcheck:
