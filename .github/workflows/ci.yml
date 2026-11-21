@@ -42,7 +42,6 @@ jobs:
   # CD bước 1: build 5 image và đẩy lên GHCR (ghcr.io/anhpd05/be-jujitsu-<service>).
   #   needs: main ← job "main" (lint, test, build...) đỏ thì job này bị bỏ qua, không image nào lên
   #   if         ← chỉ push lên main mới build image; PR chỉ chạy kiểm tra
-  # Bước 2 (job "deploy" gọi webhook Coolify) thêm sau khi Coolify đã có token và webhook.
   images:
     needs: main
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
@@ -76,3 +75,22 @@ jobs:
             ghcr.io/anhpd05/be-jujitsu-${{ matrix.app }}:${{ github.sha }}
           cache-from: type=gha,scope=${{ matrix.app }}
           cache-to: type=gha,mode=max,scope=${{ matrix.app }}
+
+  # CD bước 2: cả 5 image đã lên GHCR mới bảo Coolify deploy (Coolify kéo :latest về chạy).
+  #   needs: images ← 1 trong 5 image lỗi, hoặc job "images" bị bỏ qua (CI đỏ, PR) thì job này cũng bỏ qua
+  #   COOLIFY_WEBHOOK ← Coolify → resource be-jujitsu → Webhooks → Deploy webhook URL
+  #   COOLIFY_TOKEN   ← Coolify → Keys & Tokens → API Tokens, chỉ quyền deploy, có hạn: hết hạn thì job này báo 401
+  # Cách gọi theo tài liệu Coolify: https://coolify.io/docs/applications/sources/github/actions
+  deploy:
+    needs: images
+    runs-on: ubuntu-latest
+    steps:
+      - name: Gọi webhook deploy của Coolify
+        # Secret đưa qua env, không chèn thẳng vào lệnh ← GitHub che giá trị trong log
+        env:
+          COOLIFY_WEBHOOK: ${{ secrets.COOLIFY_WEBHOOK }}
+          COOLIFY_TOKEN: ${{ secrets.COOLIFY_TOKEN }}
+        run: >
+          curl --fail-with-body --show-error --silent --max-time 60
+          --request POST "$COOLIFY_WEBHOOK"
+          --header "Authorization: Bearer $COOLIFY_TOKEN"
