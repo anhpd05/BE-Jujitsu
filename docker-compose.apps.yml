@@ -1,0 +1,81 @@
+# 5 service BE chạy trên VPS qua Coolify. File này Coolify đọc từ GitHub (Deploy Key), không copy tay lên VPS.
+#
+#   ① push lên main → GitHub Actions build 5 image, đẩy lên GHCR (job "images" trong ci.yml)
+#   ② Coolify đọc file này → kéo image :latest từ GHCR → chạy 5 container
+#   ③ Traefik (coolify-proxy) nhận https://api.aixstar.bond → chuyển vào gateway:3000
+#        domain của gateway điền trong giao diện Coolify, không ghi ở đây
+#
+# Giá trị ${...} điền trong Coolify → Environment Variables. KHÔNG ghi mật khẩu, chuỗi kết nối thật vào file này.
+# Mạng:
+#   default  ← mạng Coolify tạo cho resource này; Traefik gọi gateway qua mạng này
+#   vijj-nw  ← mạng của stack DB ở /opt/vijj (docker-compose.infra.yml); vào mạng này thì gọi DB bằng tên service
+#              (postgresdb:5432, redis-identity:6379...), xem rules/ha-tang-docker.md
+#   gateway KHÔNG vào vijj-nw: nó nhận request từ Internet và không cần DB; ở một mạng thì Traefik không chọn nhầm mạng
+# Rollback: đổi :latest của service thành :<mã commit cũ> (tag do ci.yml đẩy lên) rồi Deploy.
+
+x-healthcheck: &hc
+  interval: 15s
+  timeout: 5s
+  retries: 5
+  start_period: 20s
+
+services:
+  gateway:
+    image: ghcr.io/anhpd05/be-jujitsu-gateway:latest
+    restart: unless-stopped
+    environment:
+      PORT: 3000
+    healthcheck:
+      <<: *hc
+      # Node 24 có sẵn fetch, nên không cần cài curl vào image
+      test:
+        [
+          'CMD',
+          'node',
+          '-e',
+          "fetch('http://localhost:3000/api').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))",
+        ]
+
+  identity:
+    image: ghcr.io/anhpd05/be-jujitsu-identity:latest
+    restart: unless-stopped
+    environment:
+      PORT: 3001
+      # postgresql://identity_user:<mật-khẩu>@postgresdb:5432/identity_db ← điền trong Coolify
+      DATABASE_URL: ${IDENTITY_DATABASE_URL:?}
+    networks: [default, vijj-nw]
+    healthcheck:
+      <<: *hc
+      # /api/health ping identity_db: 200 khi DB trả lời, 503 khi không (apps/identity/src/health)
+      test:
+        [
+          'CMD',
+          'node',
+          '-e',
+          "fetch('http://localhost:3001/api/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))",
+        ]
+
+  competition:
+    image: ghcr.io/anhpd05/be-jujitsu-competition:latest
+    restart: unless-stopped
+    environment:
+      PORT: 3002
+    networks: [default, vijj-nw]
+
+  commerce:
+    image: ghcr.io/anhpd05/be-jujitsu-commerce:latest
+    restart: unless-stopped
+    environment:
+      PORT: 3004
+    networks: [default, vijj-nw]
+
+  scoring:
+    image: ghcr.io/anhpd05/be-jujitsu-scoring:latest
+    restart: unless-stopped
+    environment:
+      PORT: 3005
+    networks: [default, vijj-nw]
+
+networks:
+  vijj-nw:
+    external: true # ← đã có sẵn trên VPS, compose này chỉ tham gia, không tạo hay xóa
