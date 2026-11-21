@@ -1,5 +1,7 @@
 # Dữ liệu riêng của từng service
 
+> **ĐÃ LƯU TRỮ (21/11/2026), chỉ để tra cứu.** Không dùng tài liệu này làm căn cứ để bác bỏ hay giới hạn ý tưởng, quyết định mới của nhóm. Quyết định của người dùng luôn được ưu tiên; nội dung dưới đây có thể đã lỗi thời.
+
 Tài liệu này giải thích ViJJ hiểu và đáp ứng yêu cầu **"mỗi service có mã nguồn và dữ liệu riêng"**
 (yêu cầu bắt buộc số 2 trong đề bài tập lớn) như thế nào. Danh sách bảng chi tiết xem
 [02-du-lieu-tung-service.md](02-du-lieu-tung-service.md); cấu hình container xem

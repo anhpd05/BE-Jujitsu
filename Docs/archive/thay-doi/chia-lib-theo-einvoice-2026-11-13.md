@@ -1,5 +1,7 @@
 # Chia lại `libs/` theo khung einvoice (13/11/2026)
 
+> **ĐÃ LƯU TRỮ (21/11/2026), chỉ để tra cứu.** Không dùng tài liệu này làm căn cứ để bác bỏ hay giới hạn ý tưởng, quyết định mới của nhóm. Quyết định của người dùng luôn được ưu tiên; nội dung dưới đây có thể đã lỗi thời.
+
 **Giai đoạn tham khảo, chưa phải chuẩn.** Tài liệu trong `kien-truc/` do AI soạn từ báo cáo giữa kì; nhóm dùng để tra
 cứu và ghi chú. Danh sách lib dưới đây chưa ghi vào `08` và sẽ chốt khi viết code.
 

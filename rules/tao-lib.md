@@ -69,4 +69,3 @@ Generator vẫn sinh kiểu barrel và thiếu khai báo; repo này không dùng
 
 - [ ] Không tạo lib chứa entity TypeORM hay schema Mongoose dùng chung (trái "mỗi service một kho riêng", R4). Entity nằm
   trong module dùng nó: `apps/<app>/src/modules/<module>/entities/`.
-- [ ] Lib mới chưa có trong bảng `libs/` của `Docs/Architecture/06-cau-truc-ma-nguon.md` thì cập nhật bảng đó.

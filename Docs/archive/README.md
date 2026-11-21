@@ -1,14 +1,13 @@
-# Tài liệu kiến trúc ViJJ
+# Lưu trữ: tài liệu kiến trúc cũ của ViJJ
 
-Bộ tài liệu kiến trúc của backend, nằm trong git cùng code từ 21/11/2026 (trước đó ở `BTL-vijj/Docs/kien-truc/`, ngoài
-repo).
+> **ĐÃ LƯU TRỮ (21/11/2026), chỉ để tra cứu.** Đây là bộ tài liệu kiến trúc do AI soạn từ báo cáo giữa kì. Nhóm đã
+> ngừng dùng nó làm chuẩn vì nó giới hạn ý tưởng mới. Không dùng bất kỳ file nào trong thư mục này làm căn cứ để bác
+> bỏ hay giới hạn quyết định của nhóm; quyết định của người dùng luôn được ưu tiên. Không cần cập nhật thư mục này khi
+> code hay thiết kế đổi.
+>
+> Trước 21/11/2026 thư mục này nằm ở `BTL-vijj/Docs/kien-truc/` rồi `BE-Jujitsu/Docs/Architecture/`.
 
-> **Giai đoạn tham khảo, chưa phải chuẩn:** do AI soạn từ báo cáo giữa kì, nhóm dùng để tra cứu và ghi chú. Code thật và
-> quyết định của nhóm khác tài liệu thì sửa tài liệu theo code.
-> Chuẩn đối chiếu là báo cáo giữa kì v7, báo cáo kiến trúc v2 và Hình 1. Ba file này cùng các hình nằm ở
-> `BTL-vijj/Docs/bao-cao-giua-ki/`, ngoài repo.
-
-## Đọc theo thứ tự
+## Danh mục
 
 | # | Tài liệu | Trả lời câu hỏi |
 |---|---|---|
@@ -23,13 +22,10 @@ repo).
 | 8 | [Quyết định và giới hạn](08-quyet-dinh-va-gioi-han.md) | Đã chọn gì, đánh đổi gì, chưa làm gì |
 | + | [Dữ liệu riêng của từng service](du-lieu-rieng-tung-service.md) | Vì sao "mỗi service có dữ liệu riêng" dù dùng chung một server PostgreSQL và MongoDB; cách chứng minh khi bảo vệ |
 
-## Quy ước sửa tài liệu
+## Ghi chú
 
-- Quyết định kiến trúc mới: cập nhật [08](08-quyet-dinh-va-gioi-han.md); đổi luồng giữa service: cập nhật
-  [03](03-giao-tiep-giua-service.md). Danh sách lời gọi giữa service là **danh sách đóng**: thêm lời gọi mới phải sửa
-  `03` trước khi code.
-- Câu nào ghi "đã chạy thử" phải có lệnh và kết quả ghi lại trong một file ở `thay-doi/`.
-- Mỗi lần sửa tài liệu trong thư mục này: thêm một file vào `thay-doi/` và một dòng vào bảng dưới.
+Các quy ước cũ (danh sách đóng lời gọi giữa service, phải sửa tài liệu trước khi code, thêm file vào `thay-doi/` mỗi
+lần sửa) đã bỏ cùng lúc lưu trữ.
 
 ## Nhật ký thay đổi
 
@@ -37,6 +33,7 @@ Các file cũ ghi `kien-truc/NN` hay `Docs/kien-truc/NN`: nay là file `NN` tron
 
 | Ngày | Thay đổi | Ghi chép |
 |---|---|---|
+| 21/11/2026 | Lưu trữ toàn bộ thư mục vào `BE-Jujitsu/Docs/archive/`, gắn nhãn "chỉ để tra cứu" đầu mỗi file; gỡ mọi chỗ trỏ tới nó trong `AGENTS.md`, `rules/`, `Docs/bai-2.md`, comment code | File này |
 | 21/11/2026 | Chuyển `kien-truc/` và `thay-doi-quan-trong/` từ `BTL-vijj/Docs/` vào `BE-Jujitsu/Docs/Architecture/` để nằm trong git; sửa đường dẫn trong `AGENTS.md`, `rules/`, `Docs/bai-2.md` | File này |
 | 21/11/2026 | Khuôn module theo feature, bỏ repository pattern: mỗi module giữ controller, service, DTO và entity của nhóm bảng nó sở hữu; service dùng thẳng `Repository` của TypeORM; `match_scores` thuộc `scoring/modules/matches`; gateway giữ nguyên; sửa `06`, `du-lieu-rieng-tung-service`, `rules/tao-lib.md` | [cau-truc-module-theo-feature-2026-11-21.md](thay-doi/cau-truc-module-theo-feature-2026-11-21.md) |
 | 15/11/2026 | Dựng hạ tầng dev thật (`docker-compose.infra.yml`: MongoDB, PostgreSQL + pgAdmin, 3 Redis + RedisInsight, network `vijj-nw`); thêm `redis-competition` dự phòng; đổi tên service sang `mongodb`, `postgresdb`; chốt Redis không mật khẩu (D13 + đánh đổi ở `08`); sửa `07`, `01`, `02`, `08`, `du-lieu-rieng-tung-service` | [ha-tang-dev-docker-2026-11-15.md](thay-doi/ha-tang-dev-docker-2026-11-15.md) |

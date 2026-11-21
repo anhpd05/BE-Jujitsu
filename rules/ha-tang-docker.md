@@ -1,9 +1,13 @@
-# Hạ tầng Docker (MongoDB, PostgreSQL, Redis, RabbitMQ) và chuỗi kết nối khi deploy
+# Hạ tầng trên VPS (MongoDB, PostgreSQL, Redis, RabbitMQ) và chuỗi kết nối
 
-Mọi container trong `docker-compose.infra.yml` nằm chung network `vijj-nw` (bridge, tên cố định). Container gọi nhau bằng
+`docker-compose.infra.yml` chạy **trên VPS**, cả nhóm dùng chung. Máy dev không chạy compose: `nx serve` kết nối
+thẳng tới VPS qua Tailscale. Trên VPS, `DB_BIND_IP` là IP Tailscale của VPS (`tailscale ip -4`) nên các cổng chỉ mở cho
+máy trong tailnet. Dưới đây `<IP Tailscale>` là IP đó.
+
+Mọi container trong compose nằm chung network `vijj-nw` (bridge, tên cố định). Container gọi nhau bằng
 **tên service** và **cổng trong container** (`postgresdb:5432`, `mongodb:27017`, `redis-scoring:6379`), không dùng IP
 (đổi khi container tạo lại) và không dùng `localhost` (trong container là chính nó). Compose khác muốn tham gia thì khai
-`networks: { vijj-nw: { external: true } }`. File dev không dùng `internal: true` vì sẽ chặn cổng `127.0.0.1:...`.
+`networks: { vijj-nw: { external: true } }`. Không dùng `internal: true` vì sẽ chặn các cổng publish ra tailnet.
 
 ## Vì sao có hai kiểu chuỗi kết nối Mongo
 
@@ -13,8 +17,8 @@ replica set, Mongo tự giới thiệu thành viên là `mongodb:27017` (tên se
 
 | App chạy ở đâu | Hiểu tên `mongodb`? | `MONGO_URL` dùng |
 |---|---|---|
-| Máy dev Windows (`nx serve`, Compass) | Không | `mongodb://<user>:<pass>@127.0.0.1:27019/<db>?authSource=<db>&directConnection=true` |
-| Container cùng mạng Docker (local hoặc VPS) | Có | `mongodb://<user>:<pass>@mongodb:27017/<db>?authSource=<db>&replicaSet=rs0` |
+| Máy dev (`nx serve`, Compass) qua Tailscale | Không | `mongodb://<user>:<pass>@<IP Tailscale>:27019/<db>?authSource=<db>&directConnection=true` |
+| Container cùng mạng Docker trên VPS | Có | `mongodb://<user>:<pass>@mongodb:27017/<db>?authSource=<db>&replicaSet=rs0` |
 
 Khi đưa app vào Docker hoặc lên VPS: **chỉ đổi giá trị `MONGO_URL` trong `.env`, không sửa code.** Code luôn đọc chuỗi
 kết nối từ biến môi trường, không ghi cứng host, cổng hay tham số.
@@ -25,29 +29,29 @@ Postgres không có replica set nên chỉ khác host và cổng:
 
 | App chạy ở đâu | `DATABASE_URL` dùng |
 |---|---|
-| Máy dev Windows (`nx serve`) | `postgresql://<service>_user:<pass>@127.0.0.1:5432/<service>_db` |
-| Container cùng mạng Docker (local hoặc VPS) | `postgresql://<service>_user:<pass>@postgresdb:5432/<service>_db` |
+| Máy dev (`nx serve`) qua Tailscale | `postgresql://<service>_user:<pass>@<IP Tailscale>:5432/<service>_db` |
+| Container cùng mạng Docker trên VPS | `postgresql://<service>_user:<pass>@postgresdb:5432/<service>_db` |
 
-pgAdmin (`http://localhost:5050`) chạy trong Docker: khi Register Server điền Host `postgresdb` (tên service), Port `5432`, không điền
-`localhost`. pgAdmin chỉ dùng ở máy dev; trên VPS không chạy, hoặc chỉ bind `127.0.0.1` và vào qua SSH tunnel.
+pgAdmin chạy trên VPS, mở `http://<IP Tailscale>:5050`. Khi Register Server điền Host `postgresdb` (tên service), Port
+`5432`, không điền `localhost` hay IP Tailscale.
 
 ## Redis
 
-Mỗi service một container, không mật khẩu. Cổng máy dev là `1637x` (tránh Redis cài sẵn trên máy, thường chiếm `6379`),
-trong mạng Docker đều là `6379`:
+Mỗi service một container, không mật khẩu. Cổng publish là `1637x`, trong mạng Docker đều là `6379`:
 
-| Service | Máy dev (`nx serve`) | Container cùng mạng Docker (local hoặc VPS) | Lưu xuống đĩa |
+| Service | Máy dev (`nx serve`) qua Tailscale | Container cùng mạng Docker trên VPS | Lưu xuống đĩa |
 |---|---|---|---|
-| `scoring` | `redis://127.0.0.1:16379` | `redis://redis-scoring:6379` | AOF `always`, volume `redis_scoring_data` |
-| `commerce` | `redis://127.0.0.1:16380` | `redis://redis-commerce:6379` | Không (mất khi restart là đúng thiết kế) |
-| `competition` | `redis://127.0.0.1:16381` | `redis://redis-competition:6379` | Không; dự phòng, chưa dùng |
+| `scoring` | `redis://<IP Tailscale>:16379` | `redis://redis-scoring:6379` | AOF `always`, volume `redis_scoring_data` |
+| `commerce` | `redis://<IP Tailscale>:16380` | `redis://redis-commerce:6379` | Không (mất khi restart là đúng thiết kế) |
+| `competition` | `redis://<IP Tailscale>:16381` | `redis://redis-competition:6379` | Không; dự phòng, chưa dùng |
 
 Service chỉ dùng Redis của chính nó. Khi `competition` bắt đầu cần dữ liệu phải còn sau restart: đổi `command` của
-`redis-competition` sang AOF và thêm volume như `redis-scoring`, rồi sửa `Docs/Architecture/07`.
+`redis-competition` sang AOF và thêm volume như `redis-scoring`.
 
-RedisInsight (`http://localhost:5540`) tự có sẵn 3 kết nối `redis-scoring`, `redis-commerce`, `redis-competition` cổng
-`6379` (khai bằng biến `RI_REDIS_HOST1..3` trong compose), xuất hiện sau khi đồng ý điều khoản ở lần mở đầu. Thêm tay thì
-cũng điền tên service và cổng `6379`, không điền `localhost:1637x`. Chỉ dùng ở máy dev.
+RedisInsight chỉ bind `127.0.0.1:5540` trên VPS: mở qua SSH tunnel (`ssh -L 5540:127.0.0.1:5540 <vps>`) rồi vào
+`http://localhost:5540`. Có sẵn 3 kết nối `redis-scoring`, `redis-commerce`, `redis-competition` cổng `6379` (khai bằng
+biến `RI_REDIS_HOST1..3` trong compose), xuất hiện sau khi đồng ý điều khoản ở lần mở đầu. Thêm tay thì cũng điền tên
+service và cổng `6379`, không điền `<IP Tailscale>:1637x`.
 
 ## RabbitMQ
 
@@ -56,12 +60,12 @@ Một container `rabbitmq:4.4-management`, user ứng dụng lấy từ `RABBITM
 
 | App chạy ở đâu | `RABBITMQ_URL` dùng |
 |---|---|
-| Máy dev Windows (`nx serve`) | `amqp://<user>:<pass>@127.0.0.1:5672` |
-| Container cùng mạng Docker (local hoặc VPS) | `amqp://<user>:<pass>@rabbitmq:5672` |
+| Máy dev (`nx serve`) qua Tailscale | `amqp://<user>:<pass>@<IP Tailscale>:5672` |
+| Container cùng mạng Docker trên VPS | `amqp://<user>:<pass>@rabbitmq:5672` |
 
-Trang quản trị `http://localhost:15672` đăng nhập bằng chính user đó; chỉ dùng ở máy dev.
+Trang quản trị `http://<IP Tailscale>:15672` đăng nhập bằng chính user đó.
 
-Queue do **app tự khai** (`assertQueue`), broker không khai sẵn. Theo `Docs/Architecture/03` mục "Hạ tầng message":
+Queue do **app tự khai** (`assertQueue`), broker không khai sẵn. Quy ước hiện tại:
 quorum queue durable, tin `persistent: true`, publisher confirm, ack thủ công sau commit. Khai lại một queue đã có
 với tham số khác (vd. đổi `x-delivery-limit`) bị `PRECONDITION_FAILED`: xóa queue ở trang quản trị rồi chạy lại app.
 
@@ -77,19 +81,18 @@ với tham số khác (vd. đổi `x-delivery-limit`) bị `PRECONDITION_FAILED`
 Từ RabbitMQ 4.3, `nack` requeue không tăng `delivery-count` nên không tính vào `x-delivery-limit`; chỉ `reject` (hoặc
 channel bị đứt khi còn tin chưa ack) mới tính ([tài liệu quorum queue](https://www.rabbitmq.com/docs/quorum-queues#poison-message-handling)).
 
-## Checklist khi deploy
+## Checklist khi đưa app vào Docker trên VPS
 
 - [ ] `MONGO_URL` của từng service đổi sang dạng `@mongodb:27017/...&replicaSet=rs0`; bỏ `directConnection=true`
-- [ ] Cổng `27017` bên trong container, không dùng `27019` (cổng `27019` chỉ là cổng publish ra máy dev)
+- [ ] Cổng `27017` bên trong container, không dùng `27019` (cổng `27019` chỉ là cổng publish cho máy dev)
 - [ ] Đổi tên service `mongodb` thì sửa luôn `host` trong `rs.initiate` của healthcheck và mọi `MONGO_URL`
-- [ ] `REDIS_URL` của từng service đổi `127.0.0.1:<16379|16380|16381>` thành `redis-<service>:6379`
-- [ ] Không publish cổng Redis trên VPS: Redis **cố ý không có mật khẩu** (D13, đánh đổi ở `Docs/Architecture/08`), lộ cổng là ai cũng đọc ghi được
-- [ ] Trên VPS không publish cổng Mongo ra Internet (bỏ `ports:` hoặc chỉ bind IP nội bộ)
+- [ ] `REDIS_URL` của từng service đổi `<IP Tailscale>:<16379|16380|16381>` thành `redis-<service>:6379`
+- [ ] `DATABASE_URL` của từng service đổi host `<IP Tailscale>` thành `postgresdb`
+- [ ] `RABBITMQ_URL` đổi `<IP Tailscale>:5672` thành `rabbitmq:5672`
+- [ ] Mọi cổng chỉ bind `DB_BIND_IP` (IP Tailscale), không bao giờ `0.0.0.0`: Redis **cố ý không có mật khẩu**, lộ
+  ra Internet là ai cũng đọc ghi được
 - [ ] App dùng user riêng của service (`scoring_user`, ...), không dùng `root`; `authSource` là database chứa user đó
-- [ ] `DATABASE_URL` của từng service đổi host `127.0.0.1` thành `postgresdb`
-- [ ] Không publish cổng Postgres; không chạy pgAdmin, RedisInsight trên VPS (hoặc chỉ bind `127.0.0.1` và vào qua SSH tunnel), không mở ra Internet hay Tailscale
-- [ ] `RABBITMQ_URL` đổi `127.0.0.1:5672` thành `rabbitmq:5672`; không publish `5672`, `15672` trên VPS
-- [ ] VPS dùng bộ mật khẩu riêng, không chép `.env` của máy dev
+- [ ] `.env` chứa mật khẩu DB chung: không commit, không gửi qua kênh công khai
 
 ## Lỗi hay gặp
 
@@ -100,7 +103,8 @@ channel bị đứt khi còn tin chưa ack) mới tính ([tài liệu quorum que
 | `Authentication failed` | Sai `authSource`, hoặc volume khởi tạo bằng mật khẩu cũ (`MONGO_INITDB_*` và script init chỉ chạy khi volume trống) |
 | `$'\r': command not found` trong log init Postgres | File `.sh` bị đổi sang CRLF; `.gitattributes` ép `*.sh` dùng LF, chạy `git add --renormalize .` |
 | Đổi mật khẩu trong `.env` nhưng đăng nhập Postgres/pgAdmin vẫn đòi mật khẩu cũ | Script init và `PGADMIN_DEFAULT_*` chỉ chạy khi volume trống; đổi bằng lệnh hoặc `down -v` (mất dữ liệu) |
-| `Bind for 127.0.0.1:<cổng> failed` / `Only one usage of each socket address` | Cổng máy dev đã bị chương trình khác chiếm (ví dụ Redis/Postgres cài sẵn trên Windows). Xem bằng `Get-NetTCPConnection -LocalPort <cổng>`; đổi cổng phía máy dev trong `ports:`, giữ cổng trong container |
+| `Bind for <IP>:<cổng> failed` / `Only one usage of each socket address` khi chạy compose trên VPS | Cổng đã bị chương trình khác chiếm, hoặc `DB_BIND_IP` sai (Tailscale chưa chạy). Đổi cổng phía ngoài trong `ports:`, giữ cổng trong container |
+| `ETIMEDOUT` / `connect timeout` tới `<IP Tailscale>` khi `nx serve` | Máy dev chưa bật Tailscale hoặc chưa vào tailnet của nhóm |
 | RedisInsight không có sẵn 3 kết nối | Chưa đồng ý điều khoản (EULA) lần đầu; đồng ý rồi tải lại trang |
 | Tin lỗi hạ tầng bị giao lại liên tục, không vào DLQ | Consumer gọi `nack(msg, false, true)`; đổi sang `reject(msg, true)` (xem mục RabbitMQ) |
 | `ACCESS_REFUSED` khi kết nối RabbitMQ | Sai user/mật khẩu, hoặc volume tạo bằng mật khẩu cũ (`RABBITMQ_DEFAULT_*` chỉ chạy khi volume trống) |

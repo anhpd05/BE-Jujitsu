@@ -6,7 +6,7 @@
 const services = [
   { db: 'scoring_db', user: 'scoring_user', pwdEnv: 'SCORING_DB_PASSWORD' },
   { db: 'competition_content_db', user: 'competition_content_user', pwdEnv: 'COMPETITION_CONTENT_DB_PASSWORD' },
-  // Dự phòng: thiết kế hiện tại (Docs/kien-truc/07) commerce chưa dùng Mongo.
+  // Dự phòng: commerce hiện chưa dùng Mongo.
   { db: 'commerce_content_db', user: 'commerce_content_user', pwdEnv: 'COMMERCE_CONTENT_DB_PASSWORD' },
 ];
 

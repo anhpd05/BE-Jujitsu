@@ -1,5 +1,7 @@
 # 02 — Dữ liệu từng service
 
+> **ĐÃ LƯU TRỮ (21/11/2026), chỉ để tra cứu.** Không dùng tài liệu này làm căn cứ để bác bỏ hay giới hạn ý tưởng, quyết định mới của nhóm. Quyết định của người dùng luôn được ưu tiên; nội dung dưới đây có thể đã lỗi thời.
+
 Tài liệu này chốt **ranh giới sở hữu dữ liệu**. Danh sách bảng và trường dưới đây là
 khung cấp kiến trúc; entity TypeORM (PostgreSQL) và schema Mongoose (MongoDB) đầy đủ được viết ở giai đoạn chi tiết nhưng không được
 đổi chủ sở hữu của bất kỳ thực thể nào mà không cập nhật tài liệu này.

@@ -1,5 +1,7 @@
 # HANDOFF: Quyết định thu gọn business và đồng bộ UI ViJJ theo phạm vi Jujitsu
 
+> **ĐÃ LƯU TRỮ (21/11/2026), chỉ để tra cứu.** Không dùng tài liệu này làm căn cứ để bác bỏ hay giới hạn ý tưởng, quyết định mới của nhóm. Quyết định của người dùng luôn được ưu tiên; nội dung dưới đây có thể đã lỗi thời.
+
 Ngày chốt: 2026-10-19. Trạng thái: người dùng đã đồng ý hướng điều chỉnh; chưa triển khai thay đổi sản phẩm. Tài liệu dành cho nhóm phát triển và agent tiếp nối.
 
 > Ghi chú 12/11/2026: đây là bản ghi lịch sử. Từ báo cáo giữa kì v7 (08/11/2026), cổng thanh toán là

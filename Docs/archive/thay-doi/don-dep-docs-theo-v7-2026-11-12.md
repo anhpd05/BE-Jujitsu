@@ -1,5 +1,7 @@
 # Soát và dọn `Docs/` theo báo cáo giữa kì v7 (12/11/2026)
 
+> **ĐÃ LƯU TRỮ (21/11/2026), chỉ để tra cứu.** Không dùng tài liệu này làm căn cứ để bác bỏ hay giới hạn ý tưởng, quyết định mới của nhóm. Quyết định của người dùng luôn được ưu tiên; nội dung dưới đây có thể đã lỗi thời.
+
 Chuẩn đối chiếu: `bao-cao-giua-ki/bao-cao-giua-ki-v7.docx`, `bao-cao-giua-ki/bao-cao-giua-ki-kien-truc-v2.docx` và Hình 1
 (`bao-cao-giua-ki/images/hinh-01-kien-truc-demo.png`). Bộ thư viện và phiên bản chốt ngày 11/11 (D15, D33, cấu hình kho
 trong `07`) mới hơn v7 nên được giữ; v7 không quy định thư viện nên không mâu thuẫn.

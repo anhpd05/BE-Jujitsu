@@ -1,4 +1,4 @@
-// GET /api/health — "identity còn khỏe không?" (Docs/kien-truc/03, mục "Phân biệt lỗi và /health")
+// GET /api/health — "identity còn khỏe không?"
 //
 //   Docker healthcheck / curl
 //        ▼

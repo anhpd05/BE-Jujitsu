@@ -1,5 +1,7 @@
 # Dựng hạ tầng dev bằng Docker và đồng bộ tài liệu (15/11/2026)
 
+> **ĐÃ LƯU TRỮ (21/11/2026), chỉ để tra cứu.** Không dùng tài liệu này làm căn cứ để bác bỏ hay giới hạn ý tưởng, quyết định mới của nhóm. Quyết định của người dùng luôn được ưu tiên; nội dung dưới đây có thể đã lỗi thời.
+
 **Giai đoạn tham khảo, chưa phải chuẩn.** Ghi lại các thay đổi khi dựng `BE-Jujitsu/docker-compose.infra.yml` thật
 và sửa `kien-truc/` cho khớp code.
 

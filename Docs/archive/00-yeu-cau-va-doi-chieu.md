@@ -1,5 +1,7 @@
 # 00 — Yêu cầu đồ án và đối chiếu thiết kế
 
+> **ĐÃ LƯU TRỮ (21/11/2026), chỉ để tra cứu.** Không dùng tài liệu này làm căn cứ để bác bỏ hay giới hạn ý tưởng, quyết định mới của nhóm. Quyết định của người dùng luôn được ưu tiên; nội dung dưới đây có thể đã lỗi thời.
+
 Nguồn yêu cầu: đề bài bài tập lớn (`Docs/bai-tap-lon-yeu-cau-gui-sinh-vien_1.docx`); slide buổi 7 PTIT, mục 18 "Liên hệ đồ án cuối kỳ và tổng kết" giữ làm tham khảo.
 
 > Số service nghiệp vụ tối thiểu theo quy mô nhóm: **nhóm 5 người là 4 service, không tính API Gateway**; có API Gateway, có containerize.

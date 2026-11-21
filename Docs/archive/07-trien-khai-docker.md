@@ -1,5 +1,7 @@
 # 07 — Triển khai Docker
 
+> **ĐÃ LƯU TRỮ (21/11/2026), chỉ để tra cứu.** Không dùng tài liệu này làm căn cứ để bác bỏ hay giới hạn ý tưởng, quyết định mới của nhóm. Quyết định của người dùng luôn được ưu tiên; nội dung dưới đây có thể đã lỗi thời.
+
 Tài liệu này là **thiết kế** cho bản chạy trên VPS. Hạ tầng dev đã chạy thật trong `BE-Jujitsu/docker-compose.infra.yml` (xem mục [Hạ tầng dev](#hạ-tầng-dev-docker-composeinfrayml)); Dockerfile của app và compose đầy đủ chưa có. Nguồn: báo cáo giữa kì mục 2.3, 3.3, 5.6–5.7 và 6.1. Các giới hạn RAM, cỡ máy và thời gian khôi phục là giả định của nhóm (**GĐ**), phải đo lại bằng `docker stats` và load test. Năm khối kho dữ liệu trong khung compose (`mongodb`, `redis-scoring`, `redis-commerce`, `postgresdb`, `rabbitmq`, kèm script tạo user và file cấu hình RabbitMQ) đã chạy nguyên văn cùng lúc ngoài repo trên Docker Desktop: cả 5 lên `healthy` sau khoảng 20 giây, RAM khi rảnh: mongo 439 MiB, rabbitmq 135 MiB, postgres 32 MiB, mỗi Redis khoảng 9 MiB. Cách đóng image app cũng đã chạy thử. Các service app, nginx, certbot và máy ảo Google Cloud thật chưa chạy. Lý do chọn phiên bản là quyết định D33 ở [08](08-quyet-dinh-va-gioi-han.md). Tên service kho dữ liệu đổi từ `postgres`, `mongo` sang `postgresdb`, `mongodb` ngày 15/11/2026 cho khớp code.
 
 ## Danh sách container

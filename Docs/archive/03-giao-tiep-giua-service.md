@@ -1,5 +1,7 @@
 # 03 — Giao tiếp giữa service
 
+> **ĐÃ LƯU TRỮ (21/11/2026), chỉ để tra cứu.** Không dùng tài liệu này làm căn cứ để bác bỏ hay giới hạn ý tưởng, quyết định mới của nhóm. Quyết định của người dùng luôn được ưu tiên; nội dung dưới đây có thể đã lỗi thời.
+
 ## Danh sách đóng
 
 Đây là **toàn bộ** chỗ các service phụ thuộc nhau. Muốn thêm lời gọi mới phải sửa bảng này
