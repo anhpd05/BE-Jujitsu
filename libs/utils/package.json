@@ -13,7 +13,14 @@
     }
   },
   "nx": {
-    "name": "utils"
+    "name": "utils",
+    "targets": {
+      "test": {
+        "options": {
+          "passWithNoTests": true
+        }
+      }
+    }
   },
   "dependencies": {
     "tslib": "^2.3.0"

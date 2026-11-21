@@ -13,7 +13,14 @@
     }
   },
   "nx": {
-    "name": "constants"
+    "name": "constants",
+    "targets": {
+      "test": {
+        "options": {
+          "passWithNoTests": true
+        }
+      }
+    }
   },
   "dependencies": {
     "tslib": "^2.3.0"

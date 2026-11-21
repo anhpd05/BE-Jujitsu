@@ -12,7 +12,14 @@
     }
   },
   "nx": {
-    "name": "messaging"
+    "name": "messaging",
+    "targets": {
+      "test": {
+        "options": {
+          "passWithNoTests": true
+        }
+      }
+    }
   },
   "dependencies": {
     "@nestjs/common": "^11.0.0",

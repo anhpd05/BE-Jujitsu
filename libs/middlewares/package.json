@@ -12,7 +12,14 @@
     }
   },
   "nx": {
-    "name": "middlewares"
+    "name": "middlewares",
+    "targets": {
+      "test": {
+        "options": {
+          "passWithNoTests": true
+        }
+      }
+    }
   },
   "dependencies": {
     "@nestjs/common": "^11.0.0",
