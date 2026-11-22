@@ -6,15 +6,15 @@ Nhóm 3 người: Quân, Tú, anhpd. Code chung repo này (BE) và `BaseWeb-Juji
 
 ## Tech stack
 
-| Phần | Công nghệ |
-|---|---|
-| Monorepo | Nx 24, npm workspaces, TypeScript 6 |
-| Backend | NestJS 11; 5 service: `gateway`, `identity`, `commerce`, `competition`, `scoring` |
-| SQL | PostgreSQL + TypeORM (identity, competition, commerce) |
-| NoSQL | MongoDB + Mongoose (scoring, nội dung của competition/commerce) |
-| Cache, message | Redis, RabbitMQ |
-| Test, lint | Jest, ESLint, Prettier |
-| Frontend | Next.js 16, React 19, Tailwind 4, TanStack Query |
+| Phần           | Công nghệ                                                                         |
+| -------------- | --------------------------------------------------------------------------------- |
+| Monorepo       | Nx 24, npm workspaces, TypeScript 6                                               |
+| Backend        | NestJS 11; 5 service: `gateway`, `identity`, `commerce`, `competition`, `scoring` |
+| SQL            | PostgreSQL + TypeORM (identity, competition, commerce)                            |
+| NoSQL          | MongoDB + Mongoose (scoring, nội dung của competition/commerce)                   |
+| Cache, message | Redis, RabbitMQ                                                                   |
+| Test, lint     | Jest, ESLint, Prettier                                                            |
+| Frontend       | Next.js 16, React 19, Tailwind 4, TanStack Query                                  |
 
 ## Database dùng chung trên VPS
 
@@ -49,15 +49,15 @@ Nhóm 3 người: Quân, Tú, anhpd. Code chung repo này (BE) và `BaseWeb-Juji
 
 Trước khi làm việc thuộc danh mục dưới đây, đọc file `rules/` tương ứng. Quy tắc ở `rules/` ưu tiên hơn mặc định của Nx.
 
-| Danh mục | Đọc khi | File |
-|---|---|---|
-| Tạo app | `nx g @nx/nest:application`, thêm service | [rules/tao-app.md](rules/tao-app.md) |
-| Tạo lib | `nx g @nx/js:library` / `@nx/nest:library`; sửa `package.json` của lib | [rules/tao-lib.md](rules/tao-lib.md) |
-| Import, phụ thuộc | Import `@org/*`; thêm/bỏ dependency; cài npm | [rules/import-phu-thuoc.md](rules/import-phu-thuoc.md) |
-| Task | Sửa `targets`, `targetDefaults`, `dependsOn`, `inputs` | [rules/task.md](rules/task.md) |
-| Hạ tầng, deploy | Sửa `.env`, chuỗi kết nối; deploy lên VPS | [rules/ha-tang-docker.md](rules/ha-tang-docker.md) |
-| Trước commit | **Mọi** commit | [rules/truoc-commit.md](rules/truoc-commit.md) |
-| Sự cố | Task, cache, import chạy sai | [rules/xu-ly-su-co.md](rules/xu-ly-su-co.md) |
+| Danh mục          | Đọc khi                                                                | File                                                   |
+| ----------------- | ---------------------------------------------------------------------- | ------------------------------------------------------ |
+| Tạo app           | `nx g @nx/nest:application`, thêm service                              | [rules/tao-app.md](rules/tao-app.md)                   |
+| Tạo lib           | `nx g @nx/js:library` / `@nx/nest:library`; sửa `package.json` của lib | [rules/tao-lib.md](rules/tao-lib.md)                   |
+| Import, phụ thuộc | Import `@org/*`; thêm/bỏ dependency; cài npm                           | [rules/import-phu-thuoc.md](rules/import-phu-thuoc.md) |
+| Task              | Sửa `targets`, `targetDefaults`, `dependsOn`, `inputs`                 | [rules/task.md](rules/task.md)                         |
+| Hạ tầng, deploy   | Sửa `.env`, chuỗi kết nối; deploy lên VPS                              | [rules/ha-tang-docker.md](rules/ha-tang-docker.md)     |
+| Trước commit      | **Mọi** commit                                                         | [rules/truoc-commit.md](rules/truoc-commit.md)         |
+| Sự cố             | Task, cache, import chạy sai                                           | [rules/xu-ly-su-co.md](rules/xu-ly-su-co.md)           |
 
 Những luật hay bị vi phạm nhất:
 
@@ -70,6 +70,5 @@ Những luật hay bị vi phạm nhất:
 
 Người đọc là sinh viên mới làm quen microservice.
 
-- Comment nói **vì sao** và **dữ liệu đi đâu**, không lặp lại tên hàm.
-- Luồng đi qua nhiều file: đánh số ①②③ kèm tên file, chú thích ngắn sau `←` bằng lời thường.
-- Giải thích dài kết thúc bằng "Tóm lại 3 điều" theo thứ tự xảy ra.
+- Comment tối đa 2–3 dòng, chỉ nói **vì sao** (và dữ liệu đi đâu khi không hiển nhiên), không lặp lại tên hàm.
+- Không vẽ sơ đồ đánh số ①②③, không có đoạn "Tóm lại 3 điều".
