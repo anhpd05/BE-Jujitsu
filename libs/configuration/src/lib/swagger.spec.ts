@@ -12,6 +12,8 @@ class ItemsController {
 
 interface OpenApiDoc {
   servers: unknown;
+  security: unknown;
+  components: { securitySchemes?: Record<string, unknown> };
   paths: Record<string, unknown>;
 }
 
@@ -45,5 +47,14 @@ describe('setupSwagger', () => {
     const { body } = await docsOf('api', 'identity');
     expect(body.servers).toEqual([{ url: '/api/identity' }]);
     expect(Object.keys(body.paths)).toEqual(['/items']);
+  });
+
+  it('mọi route khai cần Bearer token, nên Try it out gửi token đã dán ở Authorize', async () => {
+    const { body } = await docsOf('api/commerce', 'commerce');
+    expect(body.security).toEqual([{ bearer: [] }]);
+    expect(body.components.securitySchemes?.['bearer']).toMatchObject({
+      type: 'http',
+      scheme: 'bearer',
+    });
   });
 });

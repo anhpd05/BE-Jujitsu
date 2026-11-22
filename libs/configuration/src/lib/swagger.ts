@@ -8,7 +8,10 @@ export function setupSwagger(app: INestApplication, service: string): void {
     .setTitle(`ViJJ ${service} API`)
     // "Try it out" gọi qua gateway (/api/<service>/...), giống đường FE gọi thật, dù service đặt prefix nào.
     .addServer(`/api/${service}`)
-    .addBearerAuth() // nút Authorize: dán access token để gọi route cần đăng nhập
+    .addBearerAuth() // nút Authorize: dán access token một lần
+    // Áp cho mọi route, để "Try it out" luôn gửi Authorization mà không phải gắn @ApiBearerAuth từng controller.
+    // Route @Public nhận thừa header thì guard bỏ qua.
+    .addSecurityRequirements('bearer')
     .build();
   const document = SwaggerModule.createDocument(app, config, {
     ignoreGlobalPrefix: true, // prefix đã nằm trong server ở trên, không lặp lại trong từng path
