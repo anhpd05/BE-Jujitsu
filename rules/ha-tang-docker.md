@@ -155,6 +155,10 @@ sudo chown 1000:1000 jwt-*.pem && sudo chmod 400 jwt-private.pem && sudo chmod 4
 Thêm biến cho service: thêm `${TÊN:?}` vào `docker-compose.apps.yml` **và** điền giá trị trong Coolify **trước khi** push;
 thiếu thì deploy báo `required variable ... is missing a value`.
 
+Biến dùng chung cho mọi service nằm ở khối `x-common-env` đầu `docker-compose.apps.yml` (`TZ: Asia/Ho_Chi_Minh` để log hiện
+giờ Việt Nam, `NO_COLOR: '1'` để log trên Coolify không có mã màu). Thêm service mới thì ghi `<<: *common-env` làm dòng đầu
+của `environment`.
+
 **Rollback:**
 
 - Thường dùng: `git revert <commit hỏng>` rồi push. CI build lại code cũ và tự deploy.
