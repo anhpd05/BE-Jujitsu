@@ -22,6 +22,12 @@ x-healthcheck: &hc
   retries: 5
   start_period: 20s
 
+# Biến chung cho cả 5 service: log hiện giờ Việt Nam (mặc định container là UTC) và NestJS không chèn mã màu
+# (trang log của Coolify không hiểu mã màu, in ra rác ";5;3m"). Thời gian lưu DB/Redis không phụ thuộc TZ.
+x-common-env: &common-env
+  TZ: Asia/Ho_Chi_Minh
+  NO_COLOR: '1'
+
 services:
   gateway:
     image: ghcr.io/anhpd05/be-jujitsu-gateway:latest
@@ -30,6 +36,7 @@ services:
     # Chỉ khai cổng cho Coolify biết (domain api.aixstar.bond trỏ vào 3000); KHÔNG mở cổng ra ngoài VPS
     expose: ['3000']
     environment:
+      <<: *common-env
       PORT: 3000
     healthcheck:
       <<: *hc
@@ -47,6 +54,7 @@ services:
     restart: unless-stopped
     init: true
     environment:
+      <<: *common-env
       PORT: 3001
       # postgresql://identity_user:<mật-khẩu>@postgresdb:5432/identity_db ← điền trong Coolify
       DATABASE_URL: ${IDENTITY_DATABASE_URL:?}
@@ -78,6 +86,7 @@ services:
     restart: unless-stopped
     init: true
     environment:
+      <<: *common-env
       PORT: 3002
     networks: [default, vijj-nw]
 
@@ -86,6 +95,7 @@ services:
     restart: unless-stopped
     init: true
     environment:
+      <<: *common-env
       PORT: 3004
     networks: [default, vijj-nw]
 
@@ -94,6 +104,7 @@ services:
     restart: unless-stopped
     init: true
     environment:
+      <<: *common-env
       PORT: 3005
     networks: [default, vijj-nw]
 
