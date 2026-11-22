@@ -4,16 +4,16 @@ Backend microservice của **ViJJ**: nền tảng quản lý, chấm điểm gi�
 
 ![Kiến trúc tổng thể ViJJ](Docs/images/kien-truc-tong-the.png)
 
-*Sơ đồ container của kiến trúc production. Nét liền: gọi đồng bộ; nét đứt: sự kiện bất đồng bộ; nét đậm: sao lưu.*
+_Sơ đồ container của kiến trúc production. Nét liền: gọi đồng bộ; nét đứt: sự kiện bất đồng bộ; nét đậm: sao lưu._
 
 ## Tổng quan
 
 ViJJ phục vụ hai nhóm người dùng trên cùng một nền tảng:
 
-| Phân hệ | Người dùng | Chức năng chính |
-|---|---|---|
-| Vận hành giải đấu (B2B) | Ban tổ chức, trọng tài, giám định, nhân viên | Quản lý giải, vận động viên, sơ đồ nhánh, lịch thi đấu; chấm điểm tại sân; chốt kết quả, xếp hạng |
-| Ứng dụng người hâm mộ (B2C) | Người hâm mộ | Xem lịch, sơ đồ, điểm trực tiếp; mua vé, mua hàng (thanh toán SePay); tin tức, video |
+| Phân hệ                     | Người dùng                                   | Chức năng chính                                                                                   |
+| --------------------------- | -------------------------------------------- | ------------------------------------------------------------------------------------------------- |
+| Vận hành giải đấu (B2B)     | Ban tổ chức, trọng tài, giám định, nhân viên | Quản lý giải, vận động viên, sơ đồ nhánh, lịch thi đấu; chấm điểm tại sân; chốt kết quả, xếp hạng |
+| Ứng dụng người hâm mộ (B2C) | Người hâm mộ                                 | Xem lịch, sơ đồ, điểm trực tiếp; mua vé, mua hàng (thanh toán SePay); tin tức, video              |
 
 Các bài toán kỹ thuật trọng tâm:
 
@@ -25,14 +25,14 @@ Các bài toán kỹ thuật trọng tâm:
 
 ## Năng lực thiết kế
 
-| Chỉ số | Giá trị |
-|---|---|
-| Tài khoản | ~800.000 |
-| Người dùng đồng thời lúc cao điểm | 16.000 |
-| Kết nối xem điểm trực tiếp | 12.000 |
-| Lưu lượng đọc lịch, kết quả | ~1.070 req/s tại nginx; ~210 req/s tới service nhờ cache 5 s |
-| Mở bán vé | ~2.000 req/s tại nginx; tối đa 400 req/s vào service thanh toán |
-| Chấm điểm | 16 thao tác/s mỗi giải (4 thảm × 4 giám định) |
+| Chỉ số                            | Giá trị                                                         |
+| --------------------------------- | --------------------------------------------------------------- |
+| Tài khoản                         | ~800.000                                                        |
+| Người dùng đồng thời lúc cao điểm | 16.000                                                          |
+| Kết nối xem điểm trực tiếp        | 12.000                                                          |
+| Lưu lượng đọc lịch, kết quả       | ~1.070 req/s tại nginx; ~210 req/s tới service nhờ cache 5 s    |
+| Mở bán vé                         | ~2.000 req/s tại nginx; tối đa 400 req/s vào service thanh toán |
+| Chấm điểm                         | 16 thao tác/s mỗi giải (4 thảm × 4 giám định)                   |
 
 Số bản chạy theo mô hình **N+1** (12 instance): `gateway` 2, `identity` 2, `competition` 2, `commerce` 2,
 `scoring` live 3, `scoring` writer 1. Các chỉ số là ước tính thiết kế và được kiểm chứng bằng load test.
@@ -41,24 +41,24 @@ Số bản chạy theo mô hình **N+1** (12 instance): `gateway` 2, `identity` 
 
 Bốn service nghiệp vụ chia theo bounded context, đứng sau nginx và API Gateway. Mỗi service sở hữu kho dữ liệu riêng.
 
-| Service | Cổng | Trách nhiệm | Lưu trữ |
-|---|---|---|---|
-| `gateway` | 3000 | Điểm vào duy nhất của API: xác thực JWT và token thiết bị, rate limit, proxy HTTP/WebSocket, timeout 10 s. Không chứa nghiệp vụ | — |
-| `identity` | 3001 | Tài khoản, vai trò, phân quyền, cấp JWT RS256, công bố JWKS (`/api/.well-known/jwks.json`), giữ phiên đăng nhập, chặn dò mật khẩu | PostgreSQL `identity_db`, Redis `redis-identity` (có mật khẩu) |
-| `competition` | 3002, TCP 4002 | Giải đấu, vận động viên, sơ đồ nhánh, lịch, kết quả chính thức, nội dung | PostgreSQL `competition_db`, MongoDB `competition_content_db` |
-| `scoring` | writer 3005, live 3003, venue (tại sân) | Một codebase, ba vai trò: ghi điểm, phát điểm trực tiếp (Socket.IO), chấm điểm offline tại sân | MongoDB `scoring_db`, Redis |
-| `commerce` | 3004 | Vé, giữ chỗ, đơn hàng, saga thanh toán SePay, hoàn tiền | PostgreSQL `commerce_db`, Redis |
+| Service       | Cổng                                    | Trách nhiệm                                                                                                                       | Lưu trữ                                                        |
+| ------------- | --------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------- |
+| `gateway`     | 3000                                    | Điểm vào duy nhất của API: xác thực JWT và token thiết bị, rate limit, proxy HTTP/WebSocket, timeout 10 s. Không chứa nghiệp vụ   | —                                                              |
+| `identity`    | 3001                                    | Tài khoản, vai trò, phân quyền, cấp JWT RS256, công bố JWKS (`/api/.well-known/jwks.json`), giữ phiên đăng nhập, chặn dò mật khẩu | PostgreSQL `identity_db`, Redis `redis-identity` (có mật khẩu) |
+| `competition` | 3002, TCP 4002                          | Giải đấu, vận động viên, sơ đồ nhánh, lịch, kết quả chính thức, nội dung                                                          | PostgreSQL `competition_db`, MongoDB `competition_content_db`  |
+| `scoring`     | writer 3005, live 3003, venue (tại sân) | Một codebase, ba vai trò: ghi điểm, phát điểm trực tiếp (Socket.IO), chấm điểm offline tại sân                                    | MongoDB `scoring_db`, Redis                                    |
+| `commerce`    | 3004                                    | Vé, giữ chỗ, đơn hàng, saga thanh toán SePay, hoàn tiền                                                                           | PostgreSQL `commerce_db`, Redis                                |
 
 Giao tiếp giữa service là một danh sách đóng:
 
-| Mã | Kiểu | Hướng | Mục đích |
-|---|---|---|---|
-| S1 | TCP, đồng bộ (3 s) | scoring writer → competition | Mở trận, hủy lần mở trận |
-| S2 | TCP, đồng bộ (3 s) | commerce → competition | Truy vấn trạng thái ngày thi đấu |
-| E1 | RabbitMQ | scoring → competition | Trận đã chốt kết quả |
-| E2 | RabbitMQ, transactional outbox | competition → commerce | Ngày thi đấu bị hủy hoặc đổi lịch |
-| V | HTTPS | máy chủ sân → gateway → scoring writer | Đồng bộ thao tác chấm điểm |
-| W1 | Webhook | SePay → gateway → commerce | Thông báo thanh toán (IPN) |
+| Mã  | Kiểu                           | Hướng                                  | Mục đích                          |
+| --- | ------------------------------ | -------------------------------------- | --------------------------------- |
+| S1  | TCP, đồng bộ (3 s)             | scoring writer → competition           | Mở trận, hủy lần mở trận          |
+| S2  | TCP, đồng bộ (3 s)             | commerce → competition                 | Truy vấn trạng thái ngày thi đấu  |
+| E1  | RabbitMQ                       | scoring → competition                  | Trận đã chốt kết quả              |
+| E2  | RabbitMQ, transactional outbox | competition → commerce                 | Ngày thi đấu bị hủy hoặc đổi lịch |
+| V   | HTTPS                          | máy chủ sân → gateway → scoring writer | Đồng bộ thao tác chấm điểm        |
+| W1  | Webhook                        | SePay → gateway → commerce             | Thông báo thanh toán (IPN)        |
 
 Nguyên tắc thiết kế:
 
@@ -68,28 +68,28 @@ Nguyên tắc thiết kế:
 
 ## Tech stack
 
-| Thành phần | Công nghệ |
-|---|---|
-| Runtime, framework | Node.js 24, TypeScript, NestJS 11 |
-| Monorepo | Nx 24, npm workspaces |
-| Cơ sở dữ liệu | PostgreSQL 17 (TypeORM), MongoDB 8 (Mongoose) |
-| Cache, realtime | Redis 7.4, Socket.IO |
-| Message broker | RabbitMQ 4.4 |
-| Giao tiếp đồng bộ | NestJS TCP transport |
-| Xác thực | JWT RS256 + JWKS, refresh token HMAC xoay vòng, phiên giữ trong `redis-identity` |
-| Thanh toán | SePay |
-| Edge | nginx, certbot (HTTPS, cache, rate limit) |
-| Hạ tầng | Docker Compose, Google Cloud (asia-southeast1) |
+| Thành phần         | Công nghệ                                                                        |
+| ------------------ | -------------------------------------------------------------------------------- |
+| Runtime, framework | Node.js 24, TypeScript, NestJS 11                                                |
+| Monorepo           | Nx 24, npm workspaces                                                            |
+| Cơ sở dữ liệu      | PostgreSQL 17 (TypeORM), MongoDB 8 (Mongoose)                                    |
+| Cache, realtime    | Redis 7.4, Socket.IO                                                             |
+| Message broker     | RabbitMQ 4.4                                                                     |
+| Giao tiếp đồng bộ  | NestJS TCP transport                                                             |
+| Xác thực           | JWT RS256 + JWKS, refresh token HMAC xoay vòng, phiên giữ trong `redis-identity` |
+| Thanh toán         | SePay                                                                            |
+| Edge               | nginx, certbot (HTTPS, cache, rate limit)                                        |
+| Hạ tầng            | Docker Compose, Google Cloud (asia-southeast1)                                   |
 
 Client (Web quản trị Next.js, ứng dụng người hâm mộ, ứng dụng chấm điểm) nằm ở repository riêng.
 
 ## Triển khai
 
-| Môi trường | Cấu hình |
-|---|---|
-| Staging | 1 VPS 4 vCPU / 16 GB, mỗi service 1 instance, `docker compose up -d` |
+| Môi trường | Cấu hình                                                                                                   |
+| ---------- | ---------------------------------------------------------------------------------------------------------- |
+| Staging    | 1 VPS 4 vCPU / 16 GB, mỗi service 1 instance, `docker compose up -d`                                       |
 | Production | VPS ứng dụng 8 vCPU / 16 GB và VPS dữ liệu 4 vCPU / 16 GB trong cùng VPC; lớp dữ liệu không mở ra Internet |
-| Tại sân | Máy chủ sân chạy `scoring-venue` và Redis cục bộ, kết nối tablet qua LAN |
+| Tại sân    | Máy chủ sân chạy `scoring-venue` và Redis cục bộ, kết nối tablet qua LAN                                   |
 
 Sao lưu PostgreSQL và MongoDB hằng ngày lên Cloud Storage.
 
@@ -121,6 +121,38 @@ npx nx sync:check
 npx nx run-many -t lint test build typecheck
 ```
 
+## Tài liệu API (Swagger) và gateway
+
+Một trang xem API của cả dự án, có ô chọn service (identity, competition, commerce):
+
+| Chạy ở đâu                                                                    | Địa chỉ                             |
+| ----------------------------------------------------------------------------- | ----------------------------------- |
+| Máy dev (`npx nx run-many -t serve -p gateway identity competition commerce`) | `http://localhost:3000/api/docs`    |
+| VPS                                                                           | `https://api.aixstar.bond/api/docs` |
+
+Bấm **Authorize**, dán access token một lần: "Try it out" của mọi route gửi kèm `Authorization: Bearer <token>`.
+
+Cơ chế:
+
+- Mỗi service gọi `setupSwagger(app, '<service>')` (`libs/configuration/src/lib/swagger.ts`) sau `setGlobalPrefix`. Hàm này
+  quét controller/DTO của chính service và mở `/<prefix>/docs-json`. Thêm route thì tài liệu tự có, không viết thêm
+  decorator Swagger.
+- Gateway chuyển `/api/<service>/**` sang service đó (`apps/gateway/src/proxy/`, thư viện `http-proxy-middleware`), cắt
+  sau 10 giây (504), service không trả lời thì 503, xóa header `x-user-*` của client. Trang `/api/docs` của gateway tải
+  `docs-json` từng service qua chính proxy này.
+- Địa chỉ service: máy dev dùng `http://localhost:<cổng>`; VPS dùng tên container (`IDENTITY_URL=http://identity:3001`…
+  trong `docker-compose.apps.yml`).
+
+Quy ước để tài liệu đủ thông tin (plugin `@nestjs/swagger/plugin` bật trong `webpack.config.js` của từng service):
+
+- DTO là **class** trong file `*.dto.ts` (entity `*.entity.ts`), controller trong `*.controller.ts`; sai đuôi tên thì body
+  hiện trống. Comment `/** ... */` trên route và field thành mô tả.
+- Service đặt prefix `api/<service>` (competition, commerce đã làm). Identity còn prefix `api` nên gateway tạm bỏ
+  `/identity` khỏi path (cờ `stripName` trong `apps/gateway/src/proxy/services.ts`); đổi prefix identity thì xóa cờ.
+- Thêm service mới vào gateway: 1 mục trong `SERVICE_ROUTES`, biến `<SERVICE>_URL` cho gateway trong compose; trong service
+  gọi `setupSwagger`, bật plugin và đặt `"emitDeclarationOnly": false` trong `tsconfig.app.json` (thiếu thì build báo
+  `TypeScript emitted no output`).
+
 ## Cấu trúc repository
 
 ```text
@@ -137,8 +169,8 @@ Thư viện được import theo từng file, ví dụ `import { X } from '@org/
 
 ## Trạng thái
 
-Đang xây dựng nền tảng: workspace Nx với 2 service và 9 thư viện dùng chung đã sẵn sàng, toàn bộ project qua lint,
-test, build, typecheck. Nghiệp vụ của các service đang được phát triển.
+Đang xây dựng nền tảng: identity đã có đăng ký/đăng nhập, JWT RS256 + JWKS, phiên Redis; gateway proxy tới identity,
+competition, commerce và có trang Swagger chung `/api/docs`. Nghiệp vụ của competition, commerce đang được phát triển.
 
 ## Đóng góp
 

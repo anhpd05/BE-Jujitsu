@@ -129,6 +129,10 @@ Push lên `main` là tự lên VPS, không ai bấm tay. Code hỏng không bao 
   domain trong Coolify.
 - Container app vào mạng `default` của Coolify (Traefik gọi gateway) và `vijj-nw` (gọi DB bằng tên service, xem đầu
   file). Gateway không vào `vijj-nw`. Không container app nào publish cổng ra VPS; chỉ Traefik mở 80/443.
+- Gateway gọi service bằng tên service trong mạng `default`: `IDENTITY_URL=http://identity:3001`,
+  `COMPETITION_URL=http://competition:3002`, `COMMERCE_URL=http://commerce:3004` ghi thẳng trong compose (không phải bí mật,
+  không điền Coolify). Healthcheck gateway gọi `/api/health`. Sau deploy kiểm `https://api.aixstar.bond/api/health` và
+  trang `https://api.aixstar.bond/api/docs`.
 - `init: true` cho mọi service: `node` là tiến trình số 1 thì bỏ qua SIGTERM, Docker chờ 30 giây/container rồi mới
   giết; có `init` thì gỡ container cũ trong ~1 giây.
 
