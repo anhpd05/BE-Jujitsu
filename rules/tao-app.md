@@ -13,4 +13,6 @@ npx nx g @nx/nest:application apps/<tên> --name=<tên> --unitTestRunner=jest --
   `gateway` 3000, `identity` 3001, `competition` 3002 (+ TCP 4002),
   scoring live 3003, `commerce` 3004, scoring writer 3005.
 - [ ] Không thêm `--frontendProject`, không tạo e2e (`apps/<tên>-e2e`).
+- [ ] Tạo cây `src/` theo [cau-truc-app.md](cau-truc-app.md); xóa `app.controller.ts`, `app.service.ts` mẫu khi có
+  feature đầu tiên.
 - [ ] Chạy checklist [truoc-commit.md](truoc-commit.md).

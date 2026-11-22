@@ -1,0 +1,30 @@
+# Auth
+
+Đăng ký, đăng nhập, làm mới token, đăng xuất cho fan (app) và admin (CMS); xem, sửa hồ sơ của chính mình; chặn dò mật
+khẩu. Fan nhận refresh token trong body, admin nhận trong cookie HttpOnly `vijj_admin_rt`.
+
+## Dữ liệu sở hữu
+
+- Khóa Redis: `identity:login-fail:*` (TTL `LOGIN_FAIL_WINDOW_SECONDS`), `identity:login-lock:*` (TTL `LOGIN_LOCK_SECONDS`), `identity:profile:<type>:<id>` (TTL `PROFILE_CACHE_TTL_SECONDS`)
+- Không sở hữu bảng: đọc ghi `users`, `admins` qua `UsersRepository`, `AdminsRepository`
+
+## API (prefix `/api`; qua gateway `/api/identity/...`)
+
+| Method     | Path                                                                                          | Ai gọi    |
+| ---------- | --------------------------------------------------------------------------------------------- | --------- |
+| POST       | `/auth/register`, `/auth/login`, `/auth/refresh` (Public); `/auth/logout` (Fan)               | App fan   |
+| GET, PATCH | `/me`                                                                                         | Fan       |
+| POST       | `/admin/auth/login`, `/admin/auth/refresh` (Public, cookie); `/admin/auth/logout` (mọi admin) | CMS       |
+| GET        | `/admin/me`                                                                                   | Mọi admin |
+
+## Phụ thuộc
+
+- Feature trong app: `users`, `admins`, `session` (tạo, xoay, kết thúc phiên; ký access token)
+- Lib: `@org/guards` (`@Public`, `@UserRoute`, `@AdminRoute`), `@org/configuration` (Redis)
+
+## Luật nghiệp vụ chính
+
+- Sai `LOGIN_MAX_FAILURES` lần trong cửa sổ theo (loại tài khoản + email + IP) → khóa tạm, trả 429 + `Retry-After` (Lua ở `login-attempts.script.ts`).
+- Sai email, sai mật khẩu, tài khoản `LOCKED` cùng trả `INVALID_CREDENTIALS`; luôn đúng 1 lần bcrypt để không lộ email có hay không.
+- Làm mới token luôn đọc Postgres (không dùng cache hồ sơ): tài khoản vừa bị khóa không lấy được token mới.
+- Lỗi DB/Redis trả 503 `AUTH_UNAVAILABLE`; sửa hồ sơ xong xóa cache, xóa hỏng thì 503.

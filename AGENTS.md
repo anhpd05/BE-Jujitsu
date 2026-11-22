@@ -52,6 +52,7 @@ Trước khi làm việc thuộc danh mục dưới đây, đọc file `rules/` 
 | Danh mục          | Đọc khi                                                                | File                                                   |
 | ----------------- | ---------------------------------------------------------------------- | ------------------------------------------------------ |
 | Kiến trúc code    | Viết entity, repository, service, controller; hợp đồng app ↔ lib       | [rules/kien-truc-code.md](rules/kien-truc-code.md)     |
+| Cấu trúc app      | Tạo feature, thêm file vào app, tạo app mới                            | [rules/cau-truc-app.md](rules/cau-truc-app.md)         |
 | Tạo app           | `nx g @nx/nest:application`, thêm service                              | [rules/tao-app.md](rules/tao-app.md)                   |
 | Tạo lib           | `nx g @nx/js:library` / `@nx/nest:library`; sửa `package.json` của lib | [rules/tao-lib.md](rules/tao-lib.md)                   |
 | Import, phụ thuộc | Import `@org/*`; thêm/bỏ dependency; cài npm                           | [rules/import-phu-thuoc.md](rules/import-phu-thuoc.md) |
@@ -68,7 +69,8 @@ Những luật hay bị vi phạm nhất:
 4. Hạn chế tạo file `.spec.ts`: chỉ viết khi được yêu cầu hoặc logic dễ sai.
 5. **Cấm code luộm thuộm.** Làm theo [rules/kien-truc-code.md](rules/kien-truc-code.md) (mẫu MMA đã sửa): tách
    controller → service → repository; hợp đồng là `abstract class`, không `interface` + chuỗi/Symbol + `@Inject('...')`;
-   không `any`, không ép kiểu để im lỗi; không hardcode (hằng ở `src/common/constants.ts`); tên theo mục "Đặt tên".
+   không `any`, không ép kiểu để im lỗi; không hardcode (hằng ở `src/common/constants.ts`); tên theo mục "Đặt tên";
+   đặt file theo [rules/cau-truc-app.md](rules/cau-truc-app.md).
 
 ## Comment và giải thích
 
