@@ -1,5 +1,5 @@
 // App dùng: providers: [{ provide: APP_GUARD, useClass: AccessTokenGuard }, { provide: AccessTokenVerifier, useExisting: <class kiểm JWT> }].
-// Mọi route mặc định bị chặn; route phải khai @Public(), @UserRoute() hoặc @AdminRoute().
+// Mọi route mặc định bị chặn; route phải khai @Public(), @UserRoute() hoặc @AdminRoute(...).
 import {
   type CanActivate,
   type ExecutionContext,
@@ -17,12 +17,21 @@ import {
   type AuthUser,
 } from './auth.model';
 
-// Route dành cho ai. Decorator ghi giá trị này lên route, guard đọc lại để quyết định.
-type RouteAccess =
-  { kind: 'public' } | { kind: 'user' } | { kind: 'admin'; anyAdmin: boolean };
+// Nhóm + tên quyền hiện trên CMS, ví dụ { module: 'Fan', name: 'Xem danh sách fan' }.
+export interface IPermissionLabel {
+  module: string;
+  name: string;
+}
+
+// Route dành cho ai. Decorator ghi giá trị này lên route, guard và AdminRouteScanner đọc lại.
+export type RouteAccess =
+  | { kind: 'public' }
+  | { kind: 'user' }
+  | { kind: 'admin'; anyAdmin: true }
+  | { kind: 'admin'; anyAdmin: false; permission: IPermissionLabel };
 
 // Tên metadata mà decorator ghi và guard đọc
-const ROUTE_ACCESS_METADATA = 'routeAccess';
+export const ROUTE_ACCESS_METADATA = 'routeAccess';
 
 export const Public = () =>
   SetMetadata(ROUTE_ACCESS_METADATA, { kind: 'public' } satisfies RouteAccess);
@@ -30,12 +39,16 @@ export const Public = () =>
 export const UserRoute = () =>
   SetMetadata(ROUTE_ACCESS_METADATA, { kind: 'user' } satisfies RouteAccess);
 
-// @AdminRoute() kiểm quyền theo method + path; @AdminRoute('ANY_ADMIN') cho mọi admin (logout, /admin/me).
-export const AdminRoute = (scope?: 'ANY_ADMIN') =>
-  SetMetadata(ROUTE_ACCESS_METADATA, {
-    kind: 'admin',
-    anyAdmin: scope === 'ANY_ADMIN',
-  } satisfies RouteAccess);
+// @AdminRoute({ module: 'Fan', name: 'Xem danh sách fan' }): kiểm quyền theo method + path;
+// AdminRouteScanner tìm ra route này; hiện chỉ identity ghi route của chính nó vào bảng permissions (PermissionSyncService).
+// @AdminRoute('ANY_ADMIN'): mọi admin (logout, /admin/me).
+export const AdminRoute = (access: 'ANY_ADMIN' | IPermissionLabel) => {
+  const routeAccess: RouteAccess =
+    access === 'ANY_ADMIN'
+      ? { kind: 'admin', anyAdmin: true }
+      : { kind: 'admin', anyAdmin: false, permission: access };
+  return SetMetadata(ROUTE_ACCESS_METADATA, routeAccess);
+};
 
 // Tự khai kiểu request để lib không phụ thuộc express.
 interface AuthRequest {

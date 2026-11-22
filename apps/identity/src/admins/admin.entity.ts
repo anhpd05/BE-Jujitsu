@@ -1,4 +1,9 @@
-import type { RoleCode } from '@org/guards/auth.model';
+import {
+  PERMISSION_MODULE_MAX_LENGTH,
+  PERMISSION_NAME_MAX_LENGTH,
+  PERMISSION_PATH_MAX_LENGTH,
+  type RoleCode,
+} from '@org/guards/auth.model';
 import {
   Column,
   CreateDateColumn,
@@ -19,16 +24,16 @@ export class Permission {
   @PrimaryGeneratedColumn()
   id!: number;
 
-  @Column({ length: 32 })
+  @Column({ length: PERMISSION_MODULE_MAX_LENGTH })
   module!: string;
 
   @Column({ length: 10 })
   method!: string;
 
-  @Column({ length: 255 })
+  @Column({ length: PERMISSION_PATH_MAX_LENGTH })
   path!: string;
 
-  @Column({ length: 255 })
+  @Column({ length: PERMISSION_NAME_MAX_LENGTH })
   name!: string;
 }
 

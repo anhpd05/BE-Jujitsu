@@ -25,7 +25,7 @@ class FakeController {
   @UserRoute() me() {
     return 'ok';
   }
-  @AdminRoute() getUser() {
+  @AdminRoute({ module: 'Fan', name: 'Xem fan' }) getUser() {
     return 'ok';
   }
   @AdminRoute('ANY_ADMIN') adminLogout() {

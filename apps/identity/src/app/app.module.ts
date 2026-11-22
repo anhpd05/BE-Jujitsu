@@ -10,6 +10,7 @@ import { AuthModule } from '../auth/auth.module';
 import { validateEnv } from '../config/env.validation';
 import { HealthController } from '../health/health.controller';
 import { MeModule } from '../me/me.module';
+import { PermissionsModule } from '../permissions/permissions.module';
 import { TokenModule } from '../token/token.module';
 import { TokenService } from '../token/token.service';
 
@@ -32,6 +33,7 @@ import { TokenService } from '../token/token.service';
     TokenModule,
     AuthModule,
     MeModule,
+    PermissionsModule,
   ],
   controllers: [HealthController],
   providers: [

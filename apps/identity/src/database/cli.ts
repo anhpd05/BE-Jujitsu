@@ -17,13 +17,6 @@ const ROLES: { code: RoleCode; name: string }[] = [
   { code: 'STAFF', name: 'Nhân viên' },
 ];
 
-// Danh mục quyền (method + path không có /api). Thêm route @AdminRoute() mới thì thêm 1 dòng ở đây rồi chạy lại seed.
-// Đang rỗng: route admin của identity đều là @AdminRoute('ANY_ADMIN').
-const PERMISSION_SEED: Pick<
-  Permission,
-  'module' | 'method' | 'path' | 'name'
->[] = [];
-
 function createDataSource(databaseUrl: string) {
   return new DataSource(
     buildTypeOrmOptions(databaseUrl, {
@@ -58,11 +51,9 @@ async function seedRolesAndSuperAdmin() {
   const dataSource = await createDataSource(env.DATABASE_URL).initialize();
   try {
     await dataSource.transaction(async (manager) => {
-      if (PERMISSION_SEED.length > 0) {
-        await manager.upsert(Permission, PERMISSION_SEED, ['method', 'path']);
-      }
+      // Quyền không seed ở đây: PermissionSyncService tự quét @AdminRoute({ module, name }) mỗi lần identity khởi động.
       await manager.upsert(Role, ROLES, ['code']);
-      console.log(`Quyền: ${PERMISSION_SEED.length}, role: ${ROLES.length}`);
+      console.log(`Role: ${ROLES.length}`);
 
       // Không đụng role_permissions: gán quyền cho role là việc của người quản trị.
       const superAdminRole = await manager.findOneByOrFail(Role, {

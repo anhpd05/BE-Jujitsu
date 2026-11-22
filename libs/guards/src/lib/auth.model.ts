@@ -20,6 +20,21 @@ export interface PermissionClaim {
   path: string;
 }
 
+// Method được phép gắn quyền; khớp CHECK "chk_permissions_method" của bảng permissions.
+export const PERMISSION_METHODS = [
+  'GET',
+  'POST',
+  'PUT',
+  'PATCH',
+  'DELETE',
+] as const;
+export type PermissionMethod = (typeof PERMISSION_METHODS)[number];
+
+// Độ dài tối đa (số ký tự) các cột của bảng permissions: entity identity và AdminRouteScanner dùng chung.
+export const PERMISSION_MODULE_MAX_LENGTH = 32;
+export const PERMISSION_NAME_MAX_LENGTH = 255;
+export const PERMISSION_PATH_MAX_LENGTH = 255;
+
 // Không chứa tên, email, SĐT: ai cầm token cũng đọc được payload.
 export interface AccessTokenPayload {
   sub: string;
