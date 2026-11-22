@@ -74,7 +74,9 @@ Những luật hay bị vi phạm nhất:
 
 Người đọc là sinh viên mới làm quen microservice.
 
-- Comment tối đa 2–3 dòng, chỉ nói **vì sao** (và dữ liệu đi đâu khi không hiển nhiên), không lặp lại tên hàm.
+- Đầu mỗi hàm có 1–2 dòng comment nói **hàm làm gì** bằng lời dễ hiểu: nhận gì, trả gì, khi nào báo lỗi (ví dụ
+  `// Ghi danh sách quyền vào bảng: quyền mới thì thêm, quyền đã có thì cập nhật`). Không chép lại tên hàm.
+- Comment trong thân hàm tối đa 2–3 dòng, chỉ nói **vì sao** (và dữ liệu đi đâu khi không hiển nhiên).
 - Không vẽ sơ đồ đánh số ①②③, không có đoạn "Tóm lại 3 điều".
 
 ## Đặt tên
@@ -87,6 +89,8 @@ Tên phải đọc là hiểu nó làm gì, gắn với logic nghiệp vụ. **C
   `peek`, `tail`, `ok` (trừ biến đếm vòng lặp `i` và tham số callback ngắn như `(p) => p.id`).
 - Hằng: VIẾT_HOA, nói rõ đơn vị nếu là số (`REFRESH_TTL_MS`, `LOGIN_LOCK_SECONDS`). Tên metadata, khóa Redis là chữ có
   nghĩa (`'routeAccess'`, `identity:session:<sid>`), không ký hiệu khó đoán.
+- Interface: tiền tố `I` + PascalCase (`IAuthUser`, `IAdminRoutePermission`, `ISessionOwner`), nhìn tên là biết interface.
+  `type`, `class`, `abstract class` không thêm `I` (`AccessTokenVerifier`, `RouteAccess`).
 - Thư mục, file: mỗi thư mục một việc, tên theo việc đó (`session/`, `login-attempts/`); không gom 2 việc khác nhau
   vào một thư mục.
 - Tên do framework quy định (`onModuleInit`, `canActivate`) giữ nguyên; để thân hàm gọi sang một hàm tên rõ nghĩa.

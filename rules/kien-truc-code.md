@@ -93,3 +93,7 @@ Hợp đồng app ↔ lib làm cùng kiểu, ví dụ `AccessTokenVerifier` (`li
 `identity` (Phase 4–7, tháng 11/2026) chưa có lớp repository riêng: `UsersService`, `AdminsService` đóng vai repository
 (chỉ query, không nghiệp vụ), nghiệp vụ nằm ở `AuthService`, `MeService`. Chấp nhận vì identity không có CRUD chung.
 Thêm bảng hoặc CRUD mới cho identity thì làm theo luật trên.
+
+Repository chỉ có 1–2 lệnh đặc thù, không có CRUD chung (ví dụ `PermissionsRepository.upsertPermissions` của identity):
+viết class `@Injectable` thường, inject thẳng class đó, chưa cần `abstract class` + `BaseRepository`. Khi repository
+bắt đầu có CRUD (tạo, sửa, xóa, tìm, phân trang) thì chuyển sang mẫu ở trên.
