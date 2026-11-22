@@ -76,7 +76,7 @@ services:
     networks: [default, vijj-nw]
     healthcheck:
       <<: *hc
-      # /api/health ping identity_db: 200 khi DB trả lời, 503 khi không (apps/identity/src/health)
+      # /api/health ping identity_db: 200 khi DB trả lời, 503 khi không (apps/identity/src/core/health)
       test:
         [
           'CMD',
