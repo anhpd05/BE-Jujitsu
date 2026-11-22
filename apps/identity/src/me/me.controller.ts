@@ -6,7 +6,7 @@ import {
   Patch,
 } from '@nestjs/common';
 import { AdminRoute, CurrentUser, UserRoute } from '@org/guards/auth.guard';
-import type { AuthUser } from '@org/guards/auth.model';
+import type { IAuthUser } from '@org/guards/auth.model';
 import { UpdateMeDto } from './me.dto';
 import { MeService } from './me.service';
 
@@ -16,13 +16,13 @@ export class MeController {
 
   @UserRoute()
   @Get()
-  getMyProfile(@CurrentUser() user: AuthUser) {
+  getMyProfile(@CurrentUser() user: IAuthUser) {
     return this.me.getUserProfile(user.id);
   }
 
   @UserRoute()
   @Patch()
-  updateMyProfile(@CurrentUser() user: AuthUser, @Body() dto: UpdateMeDto) {
+  updateMyProfile(@CurrentUser() user: IAuthUser, @Body() dto: UpdateMeDto) {
     const changes: { fullName?: string; phone?: string } = {};
     if (dto.full_name !== undefined) changes.fullName = dto.full_name;
     if (dto.phone !== undefined) changes.phone = dto.phone;
@@ -40,7 +40,7 @@ export class AdminMeController {
   // AdminRoute('ANY_ADMIN') cho phép mọi admin (SUPER_ADMIN hoặc admin role khác) vào route này, để FE hiện thông tin profile của chính admin đang đăng nhập.
   @AdminRoute('ANY_ADMIN')
   @Get()
-  getMyProfile(@CurrentUser() user: AuthUser) {
+  getMyProfile(@CurrentUser() user: IAuthUser) {
     return this.me.getAdminProfile(user.id);
   }
 }

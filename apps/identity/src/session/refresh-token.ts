@@ -4,18 +4,18 @@
 import { createHmac, randomBytes, timingSafeEqual } from 'node:crypto';
 import type { AccountType } from '@org/guards/auth.model';
 
-export interface RefreshTokenParts {
+export interface IRefreshTokenParts {
   sid: string;
   gen: number;
   nonce: string;
 }
 
-export interface ParsedRefreshToken extends RefreshTokenParts {
+export interface IParsedRefreshToken extends IRefreshTokenParts {
   signature: string;
 }
 
 // Chủ của phiên. Không nằm trong chuỗi token nhưng được ký kèm: đem token sang phiên của người khác là chữ ký sai.
-export interface SessionOwner {
+export interface ISessionOwner {
   type: AccountType;
   accountId: string;
   expiresAt: number;
@@ -29,8 +29,8 @@ export function createNonce(): string {
 
 function signRefreshToken(
   hmacKey: Buffer,
-  parts: RefreshTokenParts,
-  owner: SessionOwner,
+  parts: IRefreshTokenParts,
+  owner: ISessionOwner,
 ): string {
   const signedText = `identity-rt-v1|${parts.sid}|${parts.gen}|${parts.nonce}|${owner.type}|${owner.accountId}|${owner.expiresAt}`;
   return createHmac('sha256', hmacKey).update(signedText).digest('base64url'); // 43 ký tự
@@ -38,15 +38,15 @@ function signRefreshToken(
 
 export function buildRefreshToken(
   hmacKey: Buffer,
-  parts: RefreshTokenParts,
-  owner: SessionOwner,
+  parts: IRefreshTokenParts,
+  owner: ISessionOwner,
 ): string {
   const signature = signRefreshToken(hmacKey, parts, owner);
   return `${parts.sid}.${parts.gen}.${parts.nonce}.${signature}`;
 }
 
 // Chỉ kiểm định dạng; đúng định dạng chưa có nghĩa token hợp lệ (phải verifyRefreshTokenSignature).
-export function parseRefreshToken(token: string): ParsedRefreshToken | null {
+export function parseRefreshToken(token: string): IParsedRefreshToken | null {
   const parts = token.split('.');
   if (parts.length !== 4) return null;
   const [sid, gen, nonce, signature] = parts;
@@ -59,8 +59,8 @@ export function parseRefreshToken(token: string): ParsedRefreshToken | null {
 
 export function verifyRefreshTokenSignature(
   hmacKey: Buffer,
-  token: ParsedRefreshToken,
-  owner: SessionOwner,
+  token: IParsedRefreshToken,
+  owner: ISessionOwner,
 ): boolean {
   const expected = Buffer.from(signRefreshToken(hmacKey, token, owner));
   const actual = Buffer.from(token.signature);

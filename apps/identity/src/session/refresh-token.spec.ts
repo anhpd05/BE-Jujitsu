@@ -4,11 +4,11 @@ import {
   createNonce,
   parseRefreshToken,
   verifyRefreshTokenSignature,
-  type SessionOwner,
+  type ISessionOwner,
 } from './refresh-token';
 
 const hmacKey = randomBytes(32);
-const owner: SessionOwner = {
+const owner: ISessionOwner = {
   type: 'user',
   accountId: 'us_1',
   expiresAt: 1_800_000_000_000,

@@ -12,7 +12,7 @@ import {
   toPermissionPath,
   type AccessTokenVerifier,
 } from './auth.guard';
-import type { AccessTokenPayload, AuthUser } from './auth.model';
+import type { IAccessTokenPayload, IAuthUser } from './auth.model';
 
 // Controller giả: thân hàm không quan trọng, chỉ cần decorator gắn metadata.
 class FakeController {
@@ -40,30 +40,30 @@ const tokenBase = {
   exp: 0,
   sid: 'ses_1',
 };
-const fan: AccessTokenPayload = { ...tokenBase, sub: 'us_1', type: 'user' };
-const staff: AccessTokenPayload = {
+const fan: IAccessTokenPayload = { ...tokenBase, sub: 'us_1', type: 'user' };
+const staff: IAccessTokenPayload = {
   ...tokenBase,
   sub: 'ad_2',
   type: 'admin',
   roles: ['STAFF'],
   perms: [{ method: 'GET', path: '/admin/users/:id' }],
 };
-const superAdmin: AccessTokenPayload = {
+const superAdmin: IAccessTokenPayload = {
   ...tokenBase,
   sub: 'ad_1',
   type: 'admin',
   roles: ['SUPER_ADMIN'],
 };
 
-interface FakeRequest {
+interface IFakeRequest {
   method: string;
   headers: Record<string, string>;
   route?: { path: string };
-  user?: AuthUser;
+  user?: IAuthUser;
 }
 
 // Tạo guard với bộ kiểm token giả: chỉ token 'good' hợp lệ và trả về `payload`.
-function createGuard(payload?: AccessTokenPayload) {
+function createGuard(payload?: IAccessTokenPayload) {
   const verifyAccessToken = jest.fn(async (accessToken: string) => {
     if (!payload || accessToken !== 'good') throw new Error('bad token');
     return payload;
@@ -74,9 +74,9 @@ function createGuard(payload?: AccessTokenPayload) {
   // Giả lập một request đi vào hàm `handler` của FakeController.
   const callGuard = (
     handler: keyof FakeController,
-    requestOverrides: Partial<FakeRequest> = {},
+    requestOverrides: Partial<IFakeRequest> = {},
   ) => {
-    const request: FakeRequest = {
+    const request: IFakeRequest = {
       method: 'GET',
       headers: { authorization: 'Bearer good' },
       ...requestOverrides,

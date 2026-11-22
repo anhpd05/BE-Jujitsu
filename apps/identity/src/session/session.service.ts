@@ -18,8 +18,8 @@ import {
   createNonce,
   parseRefreshToken,
   verifyRefreshTokenSignature,
-  type ParsedRefreshToken,
-  type SessionOwner,
+  type IParsedRefreshToken,
+  type ISessionOwner,
 } from './refresh-token';
 import {
   CREATE_SESSION_SCRIPT,
@@ -27,7 +27,7 @@ import {
   ROTATE_SESSION_SCRIPT,
 } from './session.scripts';
 
-export interface NewSession {
+export interface INewSession {
   sid: string;
   refreshToken: string;
   expiresAt: number;
@@ -55,7 +55,7 @@ export class SessionService {
   async createSession(
     type: AccountType,
     accountId: string,
-  ): Promise<NewSession> {
+  ): Promise<INewSession> {
     const sid = generateId('ses');
     const nonce = createNonce();
     const expiresAt = await this.redis.eval(CREATE_SESSION_SCRIPT, {
@@ -86,7 +86,7 @@ export class SessionService {
   // (người gửi token rác không được phép làm mất phiên của người khác).
   async findSessionOwner(
     refreshToken: string,
-  ): Promise<{ token: ParsedRefreshToken; owner: SessionOwner } | null> {
+  ): Promise<{ token: IParsedRefreshToken; owner: ISessionOwner } | null> {
     const token = parseRefreshToken(refreshToken);
     if (!token) return null;
     const [accountId, type, expiresAt] = await this.redis.hmGet(
@@ -95,7 +95,7 @@ export class SessionService {
     );
     const accountType = ACCOUNT_TYPES.find((t) => t === type);
     if (!accountId || !accountType || !expiresAt) return null;
-    const owner: SessionOwner = {
+    const owner: ISessionOwner = {
       type: accountType,
       accountId,
       expiresAt: Number(expiresAt),
@@ -108,8 +108,8 @@ export class SessionService {
   // mode 'DENY' = tài khoản đã bị khóa: xóa phiên thay vì đổi token (Q1).
   // Không tự thử lại khi lỗi mạng: lỗi Redis nổi lên thành 503 ở AuthService.
   async rotateRefreshToken(
-    token: ParsedRefreshToken,
-    owner: SessionOwner,
+    token: IParsedRefreshToken,
+    owner: ISessionOwner,
     mode: 'OK' | 'DENY',
   ): Promise<RotateRefreshTokenResult> {
     const reply = await this.redis.eval(ROTATE_SESSION_SCRIPT, {

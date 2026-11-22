@@ -9,9 +9,9 @@ import {
   JWT_ISSUER,
   ROLE_CODES,
   SUPER_ADMIN,
-  type AccessTokenPayload,
+  type IAccessTokenPayload,
   type AccountType,
-  type PermissionClaim,
+  type IPermissionClaim,
   type RoleCode,
 } from '@org/guards/auth.model';
 import {
@@ -26,12 +26,12 @@ import {
 } from 'jose';
 import { ACCESS_TOKEN_TTL_SECONDS } from '../common/constants';
 
-export interface AccessTokenInput {
+export interface IAccessTokenInput {
   sub: string;
   type: AccountType;
   sid: string;
   roles?: RoleCode[];
-  perms?: PermissionClaim[];
+  perms?: IPermissionClaim[];
 }
 
 // Chỉ identity giữ khóa bí mật để ký; service khác lấy khóa công khai qua /api/.well-known/jwks.json để kiểm.
@@ -75,7 +75,7 @@ export class TokenService implements OnModuleInit, AccessTokenVerifier {
   }
 
   // Hàm này chỉ ký, không kiểm: service khác kiểm chữ ký bằng khóa công khai.
-  signAccessToken(input: AccessTokenInput): Promise<string> {
+  signAccessToken(input: IAccessTokenInput): Promise<string> {
     const claims: Record<string, unknown> = {
       type: input.type,
       sid: input.sid,
@@ -96,7 +96,7 @@ export class TokenService implements OnModuleInit, AccessTokenVerifier {
   }
 
   // Kiểm bằng khóa công khai (giống service khác), chỉ khác là identity đọc sẵn từ file, không tải qua JWKS.
-  async verifyAccessToken(token: string): Promise<AccessTokenPayload> {
+  async verifyAccessToken(token: string): Promise<IAccessTokenPayload> {
     const { payload, protectedHeader } = await jwtVerify(
       token,
       this.publicKey,
@@ -125,7 +125,7 @@ export class TokenService implements OnModuleInit, AccessTokenVerifier {
       throw new Error('perms không hợp lệ');
     }
     // Các trường trên vừa kiểm xong; jose chỉ biết payload là JWTPayload chung.
-    const checked = payload as unknown as AccessTokenPayload;
+    const checked = payload as unknown as IAccessTokenPayload;
     return checked;
   }
 
@@ -149,7 +149,7 @@ export class TokenService implements OnModuleInit, AccessTokenVerifier {
   }
 }
 
-function isPermissionList(value: unknown): value is PermissionClaim[] {
+function isPermissionList(value: unknown): value is IPermissionClaim[] {
   return (
     Array.isArray(value) &&
     value.every(

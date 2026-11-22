@@ -7,7 +7,7 @@ import {
   UnauthorizedException,
   type OnModuleInit,
 } from '@nestjs/common';
-import type { AccountType, AuthUser } from '@org/guards/auth.model';
+import type { AccountType, IAuthUser } from '@org/guards/auth.model';
 import * as bcrypt from 'bcrypt';
 import type { Admin } from '../admins/admin.entity';
 import { AdminsService } from '../admins/admins.service';
@@ -27,7 +27,7 @@ export class LoginLockedError extends Error {
   }
 }
 
-export interface IssuedTokens {
+export interface IIssuedTokens {
   accessToken: string;
   refreshToken: string;
   refreshExpiresAt: number;
@@ -75,20 +75,20 @@ export class AuthService implements OnModuleInit {
     email: string,
     password: string,
     ip: string,
-  ): Promise<IssuedTokens> {
+  ): Promise<IIssuedTokens> {
     return this.mapInfraErrorTo503(() =>
       this.loginWithPassword(type, email, password, ip),
     );
   }
 
   // Q1: làm mới luôn đọc Postgres (không cache) để tài khoản vừa bị khóa không lấy được token mới.
-  refresh(type: AccountType, refreshToken: string): Promise<IssuedTokens> {
+  refresh(type: AccountType, refreshToken: string): Promise<IIssuedTokens> {
     return this.mapInfraErrorTo503(() =>
       this.refreshWithToken(type, refreshToken),
     );
   }
 
-  logout(user: AuthUser): Promise<void> {
+  logout(user: IAuthUser): Promise<void> {
     return this.mapInfraErrorTo503(() =>
       this.sessions.endSession(user.type, user.id, user.sid),
     );
@@ -120,7 +120,7 @@ export class AuthService implements OnModuleInit {
     rawEmail: string,
     password: string,
     ip: string,
-  ): Promise<IssuedTokens> {
+  ): Promise<IIssuedTokens> {
     const email = normalizeEmail(rawEmail);
     // Bước 1: đang bị khóa thì từ chối luôn, không truy vấn DB, không tốn bcrypt.
     const lockMs = await this.loginAttempts.getLockRemainingMs(type, email, ip);
@@ -170,7 +170,7 @@ export class AuthService implements OnModuleInit {
   private async refreshWithToken(
     type: AccountType,
     refreshToken: string,
-  ): Promise<IssuedTokens> {
+  ): Promise<IIssuedTokens> {
     // Bước 1: tra phiên + kiểm chữ ký token; token fan gửi vào endpoint admin (hoặc ngược lại) bị từ chối.
     const session = await this.sessions.findSessionOwner(refreshToken);
     if (!session || session.owner.type !== type) {

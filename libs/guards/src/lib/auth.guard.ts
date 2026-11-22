@@ -13,8 +13,8 @@ import { Reflector } from '@nestjs/core';
 import {
   API_PREFIX,
   SUPER_ADMIN,
-  type AccessTokenPayload,
-  type AuthUser,
+  type IAccessTokenPayload,
+  type IAuthUser,
 } from './auth.model';
 
 // Nhóm + tên quyền hiện trên CMS, ví dụ { module: 'Fan', name: 'Xem danh sách fan' }.
@@ -51,23 +51,23 @@ export const AdminRoute = (access: 'ANY_ADMIN' | IPermissionLabel) => {
 };
 
 // Tự khai kiểu request để lib không phụ thuộc express.
-interface AuthRequest {
+interface IAuthRequest {
   method: string;
   headers: Record<string, string | string[] | undefined>;
   route?: { path: string };
-  user?: AuthUser;
+  user?: IAuthUser;
 }
 
-// Lấy người dùng guard đã gắn vào request: get(@CurrentUser() user: AuthUser).
+// Lấy người dùng guard đã gắn vào request: get(@CurrentUser() user: IAuthUser).
 export const CurrentUser = createParamDecorator(
   (_data: unknown, ctx: ExecutionContext) =>
-    ctx.switchToHttp().getRequest<AuthRequest>().user,
+    ctx.switchToHttp().getRequest<IAuthRequest>().user,
 );
 
 // Việc kiểm chữ ký JWT do app tự làm: identity kiểm bằng khóa của nó, service khác kiểm bằng khóa tải qua JWKS.
 // App viết một class `implements AccessTokenVerifier` rồi đăng ký { provide: AccessTokenVerifier, useExisting: ClassĐó }.
 export abstract class AccessTokenVerifier {
-  abstract verifyAccessToken(accessToken: string): Promise<AccessTokenPayload>;
+  abstract verifyAccessToken(accessToken: string): Promise<IAccessTokenPayload>;
 }
 
 // '/api/admin/users/:id' → '/admin/users/:id', để quyền trong DB không phụ thuộc global prefix.
@@ -96,10 +96,10 @@ export class AccessTokenGuard implements CanActivate {
     if (access.kind === 'public') return true;
 
     // Bước 2: kiểm access token, gắn người dùng vào request
-    const request = context.switchToHttp().getRequest<AuthRequest>();
+    const request = context.switchToHttp().getRequest<IAuthRequest>();
     const user = await this.verifyBearerToken(request.headers.authorization);
 
-    // gán data sau khi token hợp lệ để controller hoặc service dùng: get(@CurrentUser() user: AuthUser).
+    // gán data sau khi token hợp lệ để controller hoặc service dùng: get(@CurrentUser() user: IAuthUser).
     request.user = user;
 
     // Bước 3: đúng loại tài khoản (fan không vào route admin và ngược lại)
@@ -117,17 +117,17 @@ export class AccessTokenGuard implements CanActivate {
     return true;
   }
 
-  // "Bearer eyJ..." → AuthUser. Mọi lỗi đều trả cùng một 401, không cho client biết sai ở đâu.
+  // "Bearer eyJ..." → IAuthUser. Mọi lỗi đều trả cùng một 401, không cho client biết sai ở đâu.
   private async verifyBearerToken(
     authorizationHeader: string | string[] | undefined,
-  ): Promise<AuthUser> {
+  ): Promise<IAuthUser> {
     const match =
       typeof authorizationHeader === 'string'
         ? /^Bearer (\S+)$/.exec(authorizationHeader)
         : null;
     if (!match) throw new UnauthorizedException('UNAUTHORIZED');
 
-    let payload: AccessTokenPayload;
+    let payload: IAccessTokenPayload;
     try {
       payload = await this.accessTokenVerifier.verifyAccessToken(match[1]);
     } catch {

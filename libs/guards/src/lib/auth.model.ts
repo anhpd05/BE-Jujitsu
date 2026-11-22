@@ -15,7 +15,7 @@ export const JWT_AUDIENCE = 'vijj-api';
 export const API_PREFIX = 'api';
 
 // Một quyền = method + mẫu route không có "/api", ví dụ { method: 'GET', path: '/admin/users/:id' }.
-export interface PermissionClaim {
+export interface IPermissionClaim {
   method: string;
   path: string;
 }
@@ -36,12 +36,12 @@ export const PERMISSION_NAME_MAX_LENGTH = 255;
 export const PERMISSION_PATH_MAX_LENGTH = 255;
 
 // Không chứa tên, email, SĐT: ai cầm token cũng đọc được payload.
-export interface AccessTokenPayload {
+export interface IAccessTokenPayload {
   sub: string;
   type: AccountType;
   sid: string;
   roles?: RoleCode[];
-  perms?: PermissionClaim[];
+  perms?: IPermissionClaim[];
   iss: string;
   aud: string | string[];
   iat: number;
@@ -49,10 +49,10 @@ export interface AccessTokenPayload {
 }
 
 // Thứ guard gắn vào req.user sau khi token hợp lệ.
-export interface AuthUser {
+export interface IAuthUser {
   id: string;
   type: AccountType;
   sid: string;
   roles: RoleCode[];
-  perms: PermissionClaim[];
+  perms: IPermissionClaim[];
 }

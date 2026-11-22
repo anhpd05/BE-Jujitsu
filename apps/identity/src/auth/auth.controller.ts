@@ -17,7 +17,7 @@ import {
   Public,
   UserRoute,
 } from '@org/guards/auth.guard';
-import type { AuthUser } from '@org/guards/auth.model';
+import type { IAuthUser } from '@org/guards/auth.model';
 import type { Request, Response } from 'express';
 import {
   ACCESS_TOKEN_TTL_SECONDS,
@@ -28,11 +28,11 @@ import { LoginDto, RefreshDto, RegisterDto } from './auth.dto';
 import {
   AuthService,
   LoginLockedError,
-  type IssuedTokens,
+  type IIssuedTokens,
 } from './auth.service';
 
 // Phần body chung của login/refresh (fan và admin).
-function toAccessTokenResponse(tokens: IssuedTokens) {
+function toAccessTokenResponse(tokens: IIssuedTokens) {
   return {
     access_token: tokens.accessToken,
     token_type: 'Bearer',
@@ -43,8 +43,8 @@ function toAccessTokenResponse(tokens: IssuedTokens) {
 // Chạy đăng nhập; bị khóa vì sai nhiều lần thì trả 429 kèm Retry-After (số giây phải chờ).
 async function loginOrRespond429(
   res: Response,
-  login: () => Promise<IssuedTokens>,
-): Promise<IssuedTokens> {
+  login: () => Promise<IIssuedTokens>,
+): Promise<IIssuedTokens> {
   try {
     return await login();
   } catch (err) {
@@ -54,7 +54,7 @@ async function loginOrRespond429(
   }
 }
 
-function setAdminRefreshCookie(res: Response, tokens: IssuedTokens) {
+function setAdminRefreshCookie(res: Response, tokens: IIssuedTokens) {
   res.cookie(ADMIN_REFRESH_COOKIE, tokens.refreshToken, {
     ...ADMIN_REFRESH_COOKIE_OPTIONS,
     maxAge: tokens.refreshExpiresAt - Date.now(), // cookie hết hạn cùng lúc với phiên
@@ -111,7 +111,7 @@ export class AuthController {
   @UserRoute()
   @Post('logout')
   @HttpCode(204)
-  async logout(@CurrentUser() user: AuthUser) {
+  async logout(@CurrentUser() user: IAuthUser) {
     await this.auth.logout(user);
   }
 }
@@ -165,7 +165,7 @@ export class AdminAuthController {
   @Post('logout')
   @HttpCode(204)
   async logout(
-    @CurrentUser() user: AuthUser,
+    @CurrentUser() user: IAuthUser,
     @Res({ passthrough: true }) res: Response,
   ) {
     await this.auth.logout(user);
