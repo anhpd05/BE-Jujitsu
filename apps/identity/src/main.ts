@@ -1,6 +1,7 @@
 import { Logger, ValidationPipe } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { NestFactory } from '@nestjs/core';
+import { setupSwagger } from '@org/configuration/swagger';
 import { API_PREFIX } from '@org/guards/auth.model';
 import cookieParser from 'cookie-parser';
 import { AppModule } from './app/app.module';
@@ -29,6 +30,7 @@ async function bootstrap() {
 
   // Guard bỏ đúng tiền tố này khi so quyền (toPermissionPath), nên dùng chung một hằng.
   app.setGlobalPrefix(API_PREFIX);
+  setupSwagger(app, 'identity');
   const port = app.get(ConfigService).getOrThrow<number>('PORT');
   await app.listen(port);
 

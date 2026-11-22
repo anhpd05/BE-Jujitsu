@@ -5,12 +5,15 @@
 
 import { Logger } from '@nestjs/common';
 import { NestFactory } from '@nestjs/core';
+import { setupSwagger } from '@org/configuration/swagger';
 import { AppModule } from './app/app.module';
 
 async function bootstrap() {
   const app = await NestFactory.create(AppModule);
-  const globalPrefix = 'api';
+  // Prefix có tên service: gateway chuyển nguyên path, quyền admin trong JWT tự mang tên service nên không trùng.
+  const globalPrefix = 'api/commerce';
   app.setGlobalPrefix(globalPrefix);
+  setupSwagger(app, 'commerce');
   const port = process.env.PORT || 3004;
   await app.listen(port);
   // Set when Nx waits for this server to be ready

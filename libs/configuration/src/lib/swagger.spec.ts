@@ -1,0 +1,49 @@
+import { Controller, Get, type INestApplication } from '@nestjs/common';
+import { Test } from '@nestjs/testing';
+import { setupSwagger } from './swagger';
+
+@Controller('items')
+class ItemsController {
+  @Get()
+  list() {
+    return [];
+  }
+}
+
+interface OpenApiDoc {
+  servers: unknown;
+  paths: Record<string, unknown>;
+}
+
+async function docsOf(prefix: string, service: string) {
+  const moduleRef = await Test.createTestingModule({
+    controllers: [ItemsController],
+  }).compile();
+  const app: INestApplication = moduleRef.createNestApplication({
+    logger: false,
+  });
+  app.setGlobalPrefix(prefix);
+  setupSwagger(app, service);
+  await app.listen(0, '127.0.0.1');
+  try {
+    const res = await fetch(`${await app.getUrl()}/${prefix}/docs-json`);
+    return { status: res.status, body: (await res.json()) as OpenApiDoc };
+  } finally {
+    await app.close();
+  }
+}
+
+describe('setupSwagger', () => {
+  it('mở docs-json dưới prefix của service, Try it out gọi qua /api/<service>', async () => {
+    const { status, body } = await docsOf('api/competition', 'competition');
+    expect(status).toBe(200);
+    expect(body.servers).toEqual([{ url: '/api/competition' }]);
+    expect(Object.keys(body.paths)).toEqual(['/items']);
+  });
+
+  it('service còn prefix "api" vẫn ra cùng đường gọi qua gateway', async () => {
+    const { body } = await docsOf('api', 'identity');
+    expect(body.servers).toEqual([{ url: '/api/identity' }]);
+    expect(Object.keys(body.paths)).toEqual(['/items']);
+  });
+});

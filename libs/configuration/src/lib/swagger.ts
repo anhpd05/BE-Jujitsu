@@ -1,0 +1,17 @@
+// Mỗi service tự sinh tài liệu từ controller/DTO của chính nó; gateway chỉ gom các file JSON lên một trang /api/docs.
+import type { INestApplication } from '@nestjs/common';
+import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger';
+
+// Gọi sau app.setGlobalPrefix(...). Mở /<prefix>/docs (giao diện) và /<prefix>/docs-json (file gateway tải về).
+export function setupSwagger(app: INestApplication, service: string): void {
+  const config = new DocumentBuilder()
+    .setTitle(`ViJJ ${service} API`)
+    // "Try it out" gọi qua gateway (/api/<service>/...), giống đường FE gọi thật, dù service đặt prefix nào.
+    .addServer(`/api/${service}`)
+    .addBearerAuth() // nút Authorize: dán access token để gọi route cần đăng nhập
+    .build();
+  const document = SwaggerModule.createDocument(app, config, {
+    ignoreGlobalPrefix: true, // prefix đã nằm trong server ở trên, không lặp lại trong từng path
+  });
+  SwaggerModule.setup('docs', app, document, { useGlobalPrefix: true });
+}
