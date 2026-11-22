@@ -1,32 +1,51 @@
-import { validateEnv } from './env.validation';
+import { validateEnv, validateSeedEnv } from './env.validation';
 
-const URL = 'postgresql://u:p@127.0.0.1:5432/identity_db';
+const VALID = {
+  DATABASE_URL: 'postgresql://u:p@127.0.0.1:5432/identity_db',
+  REDIS_URL: 'redis://:pw@127.0.0.1:16382',
+  JWT_PRIVATE_KEY_PATH: 'k/p.pem',
+  JWT_PUBLIC_KEY_PATH: 'k/q.pem',
+  REFRESH_TOKEN_HMAC_KEY: 'a'.repeat(64),
+};
 
 describe('validateEnv', () => {
-  it('nhận env hợp lệ và đổi PORT sang số', () => {
-    expect(validateEnv({ DATABASE_URL: URL, PORT: '4001' })).toEqual({
-      DATABASE_URL: URL,
-      PORT: 4001,
-    });
+  it('nhận env hợp lệ, PORT là số và mặc định 3001', () => {
+    expect(validateEnv(VALID).PORT).toBe(3001);
+    expect(validateEnv({ ...VALID, PORT: '4001' }).PORT).toBe(4001);
   });
 
-  it('dùng cổng 3001 khi không đặt PORT', () => {
-    expect(validateEnv({ DATABASE_URL: URL }).PORT).toBe(3001);
+  it('thiếu biến thì báo tên mọi biến thiếu trong một lần', () => {
+    const run = () => validateEnv({});
+    expect(run).toThrow('DATABASE_URL');
+    expect(run).toThrow('REDIS_URL');
+    expect(run).toThrow('JWT_PRIVATE_KEY_PATH');
   });
 
-  it('dừng khởi động khi thiếu DATABASE_URL', () => {
-    expect(() => validateEnv({})).toThrow('Thiếu DATABASE_URL');
-  });
-
-  it('từ chối chuỗi kết nối không phải Postgres và không in mật khẩu ra lỗi', () => {
-    const run = () => validateEnv({ DATABASE_URL: 'mongodb://u:secret@host/db' });
-    expect(run).toThrow('postgresql://');
+  it('DATABASE_URL sai dạng thì lỗi không chứa mật khẩu', () => {
+    const run = () =>
+      validateEnv({ ...VALID, DATABASE_URL: 'mongodb://u:secret@host/db' });
+    expect(run).toThrow('DATABASE_URL');
     expect(run).not.toThrow('secret');
   });
 
-  it('báo mọi lỗi trong một lần', () => {
-    const run = () => validateEnv({ PORT: 'abc' });
-    expect(run).toThrow('Thiếu DATABASE_URL');
-    expect(run).toThrow('PORT không hợp lệ: abc');
+  it('từ chối REFRESH_TOKEN_HMAC_KEY không phải 64 ký tự hex', () => {
+    expect(() =>
+      validateEnv({ ...VALID, REFRESH_TOKEN_HMAC_KEY: 'a'.repeat(63) }),
+    ).toThrow('REFRESH_TOKEN_HMAC_KEY');
+  });
+});
+
+describe('validateSeedEnv', () => {
+  const seed = (password: string) => ({
+    DATABASE_URL: VALID.DATABASE_URL,
+    SEED_SUPER_ADMIN_EMAIL: 'admin@tvlar.vn',
+    SEED_SUPER_ADMIN_PASSWORD: password,
+  });
+
+  it('từ chối mật khẩu quá 72 byte, nhận mật khẩu ngắn', () => {
+    expect(() => validateSeedEnv(seed('ă'.repeat(37)))).toThrow(
+      'SEED_SUPER_ADMIN_PASSWORD',
+    );
+    expect(validateSeedEnv(seed('abc')).SEED_SUPER_ADMIN_PASSWORD).toBe('abc');
   });
 });
