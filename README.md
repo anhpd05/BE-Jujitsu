@@ -44,7 +44,7 @@ Bốn service nghiệp vụ chia theo bounded context, đứng sau nginx và API
 | Service | Cổng | Trách nhiệm | Lưu trữ |
 |---|---|---|---|
 | `gateway` | 3000 | Điểm vào duy nhất của API: xác thực JWT và token thiết bị, rate limit, proxy HTTP/WebSocket, timeout 10 s. Không chứa nghiệp vụ | — |
-| `identity` | 3001 | Tài khoản, vai trò, phân quyền, cấp JWT RS256 | PostgreSQL `identity_db` |
+| `identity` | 3001 | Tài khoản, vai trò, phân quyền, cấp JWT RS256, công bố JWKS (`/api/.well-known/jwks.json`), giữ phiên đăng nhập, chặn dò mật khẩu | PostgreSQL `identity_db`, Redis `redis-identity` (có mật khẩu) |
 | `competition` | 3002, TCP 4002 | Giải đấu, vận động viên, sơ đồ nhánh, lịch, kết quả chính thức, nội dung | PostgreSQL `competition_db`, MongoDB `competition_content_db` |
 | `scoring` | writer 3005, live 3003, venue (tại sân) | Một codebase, ba vai trò: ghi điểm, phát điểm trực tiếp (Socket.IO), chấm điểm offline tại sân | MongoDB `scoring_db`, Redis |
 | `commerce` | 3004 | Vé, giữ chỗ, đơn hàng, saga thanh toán SePay, hoàn tiền | PostgreSQL `commerce_db`, Redis |
@@ -76,7 +76,7 @@ Nguyên tắc thiết kế:
 | Cache, realtime | Redis 7.4, Socket.IO |
 | Message broker | RabbitMQ 4.4 |
 | Giao tiếp đồng bộ | NestJS TCP transport |
-| Xác thực | JWT RS256, refresh token xoay vòng |
+| Xác thực | JWT RS256 + JWKS, refresh token HMAC xoay vòng, phiên giữ trong `redis-identity` |
 | Thanh toán | SePay |
 | Edge | nginx, certbot (HTTPS, cache, rate limit) |
 | Hạ tầng | Docker Compose, Google Cloud (asia-southeast1) |
@@ -99,7 +99,7 @@ Yêu cầu: Node.js 24.11+, npm 10+, Docker.
 
 ```bash
 cp .env.example .env                          # điền mật khẩu (file .env không commit)
-docker compose -f docker-compose.infra.yml up -d --wait   # MongoDB, PostgreSQL, 3 Redis, RabbitMQ, pgAdmin, RedisInsight
+docker compose -f docker-compose.infra.yml up -d --wait   # MongoDB, PostgreSQL, 4 Redis, RabbitMQ, pgAdmin, RedisInsight
 npm install
 npx nx serve identity                         # build và chạy một service
 npx nx run-many -t serve -p identity gateway  # chạy nhiều service
@@ -109,7 +109,7 @@ npx nx graph                                  # đồ thị phụ thuộc giữa
 Mọi lệnh `npx nx ...` chạy trong thư mục `BE-Jujitsu/` (nơi có `nx.json`), ví dụ `D:\ClaudeCGV\BTL-vijj\BE-Jujitsu`.
 Chạy ở thư mục cha `BTL-vijj/` sẽ báo `The current directory isn't part of an Nx workspace`: `cd BE-Jujitsu` rồi chạy lại.
 
-Hạ tầng dev chỉ mở cổng trên `127.0.0.1`: MongoDB `27019`, PostgreSQL `5432`, Redis `16379`/`16380`/`16381`, RabbitMQ
+Hạ tầng dev chỉ mở cổng trên `127.0.0.1`: MongoDB `27019`, PostgreSQL `5432`, Redis `16379`/`16380`/`16381`/`16382` (`16382` là `redis-identity`, có mật khẩu), RabbitMQ
 `5672`, pgAdmin `http://localhost:5050`, RedisInsight `http://localhost:5540`, quản trị RabbitMQ `http://localhost:15672`.
 Chuỗi kết nối cho máy dev và cho Docker/VPS ở
 [rules/ha-tang-docker.md](rules/ha-tang-docker.md).
