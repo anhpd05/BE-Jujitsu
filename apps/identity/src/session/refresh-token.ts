@@ -23,10 +23,12 @@ export interface ISessionOwner {
 
 const MAX_GEN = 4294967295; // giới hạn định dạng: đời là số nguyên 32 bit không dấu
 
+// Sinh chuỗi ngẫu nhiên (nonce) mới cho refresh token, dùng 1 lần cho mỗi đời token.
 export function createNonce(): string {
   return randomBytes(16).toString('base64url'); // 22 ký tự
 }
 
+// Tính chữ ký HMAC (base64url) cho token từ các phần của token và chủ phiên; cùng đầu vào + cùng khóa luôn ra cùng chữ ký.
 function signRefreshToken(
   hmacKey: Buffer,
   parts: IRefreshTokenParts,
@@ -36,6 +38,7 @@ function signRefreshToken(
   return createHmac('sha256', hmacKey).update(signedText).digest('base64url'); // 43 ký tự
 }
 
+// Ghép sid, đời, nonce và chữ ký thành chuỗi refresh token gửi cho client.
 export function buildRefreshToken(
   hmacKey: Buffer,
   parts: IRefreshTokenParts,
@@ -57,6 +60,7 @@ export function parseRefreshToken(token: string): IParsedRefreshToken | null {
   return { sid, gen: Number(gen), nonce, signature };
 }
 
+// Kiểm chữ ký của token đã parse có khớp với khóa và chủ phiên không; trả true/false, không ném lỗi.
 export function verifyRefreshTokenSignature(
   hmacKey: Buffer,
   token: IParsedRefreshToken,

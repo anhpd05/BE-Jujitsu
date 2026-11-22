@@ -15,6 +15,7 @@ describe('validateEnv', () => {
   });
 
   it('thiếu biến thì báo tên mọi biến thiếu trong một lần', () => {
+    // Gọi validateEnv với env rỗng, để cả 3 lần expect cùng kiểm một lỗi.
     const validateEmptyEnv = () => validateEnv({});
     expect(validateEmptyEnv).toThrow('DATABASE_URL');
     expect(validateEmptyEnv).toThrow('REDIS_URL');
@@ -22,6 +23,7 @@ describe('validateEnv', () => {
   });
 
   it('DATABASE_URL sai dạng thì lỗi không chứa mật khẩu', () => {
+    // Gọi validateEnv với DATABASE_URL kiểu mongodb:// (có mật khẩu "secret").
     const validateMongoUrl = () =>
       validateEnv({ ...VALID, DATABASE_URL: 'mongodb://u:secret@host/db' });
     expect(validateMongoUrl).toThrow('DATABASE_URL');
@@ -36,6 +38,7 @@ describe('validateEnv', () => {
 });
 
 describe('validateSeedEnv', () => {
+  // Dựng env seed hợp lệ, chỉ đổi mật khẩu theo `password`.
   const seed = (password: string) => ({
     DATABASE_URL: VALID.DATABASE_URL,
     SEED_SUPER_ADMIN_EMAIL: 'admin@tvlar.vn',

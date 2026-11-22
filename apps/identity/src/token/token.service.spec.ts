@@ -31,6 +31,7 @@ async function writeKeyPairFiles(name: string) {
   return { privatePath, publicPath, privateKey: pair.privateKey };
 }
 
+// Tạo TokenService với ConfigService giả trả đường dẫn 2 file khóa đã cho.
 function createTokenService(privatePath: string, publicPath: string) {
   const env: Record<string, string> = {
     JWT_PRIVATE_KEY_PATH: privatePath,

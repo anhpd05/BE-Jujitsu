@@ -45,11 +45,13 @@ export class TokenService implements OnModuleInit, AccessTokenVerifier {
 
   constructor(private readonly config: ConfigService) {}
 
+  // Nạp khóa ký JWT lúc app khởi động.
   // NestJS tự gọi hàm tên onModuleInit lúc khởi động. Khóa hỏng thì app dừng ngay, không đợi tới request đầu tiên.
   async onModuleInit() {
     await this.loadSigningKeys();
   }
 
+  // Đọc 2 file khóa PEM, tạo kid + JWKS công khai, rồi ký thử một token để kiểm cặp khóa khớp nhau; sai thì ném lỗi.
   private async loadSigningKeys() {
     const privatePem = await this.readKeyFile('JWT_PRIVATE_KEY_PATH');
     const publicPem = await this.readKeyFile('JWT_PUBLIC_KEY_PATH');
@@ -74,6 +76,7 @@ export class TokenService implements OnModuleInit, AccessTokenVerifier {
     });
   }
 
+  // Ký access token (JWT) từ id, loại tài khoản, sid, roles, perms và trả chuỗi token.
   // Hàm này chỉ ký, không kiểm: service khác kiểm chữ ký bằng khóa công khai.
   signAccessToken(input: IAccessTokenInput): Promise<string> {
     const claims: Record<string, unknown> = {
@@ -134,6 +137,7 @@ export class TokenService implements OnModuleInit, AccessTokenVerifier {
     return { keys: [this.publicJwk] };
   }
 
+  // Đọc nội dung file khóa theo tên biến cấu hình (JWT_PRIVATE_KEY_PATH...); không đọc được thì ném lỗi chỉ có mã lỗi.
   private async readKeyFile(name: string): Promise<string> {
     const path = this.config.getOrThrow<string>(name);
     try {
@@ -149,6 +153,7 @@ export class TokenService implements OnModuleInit, AccessTokenVerifier {
   }
 }
 
+// Kiểm giá trị có đúng dạng danh sách quyền ({ method, path } đều là chuỗi) không; trả true/false.
 function isPermissionList(value: unknown): value is IPermissionClaim[] {
   return (
     Array.isArray(value) &&

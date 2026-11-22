@@ -28,6 +28,7 @@ const activeUser = {
   passwordHash: `hash:${PASSWORD}`,
 } as User;
 
+// Dựng một Admin giả với role `code` và đúng một quyền GET /admin/users/:id.
 function adminWithRole(code: 'SUPER_ADMIN' | 'ADMIN'): Admin {
   return {
     id: 'ad_1',

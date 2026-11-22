@@ -53,6 +53,7 @@ class SeedEnv extends DbEnv {
   SEED_SUPER_ADMIN_PASSWORD!: string;
 }
 
+// Chuyển env thô thành object của class `Cls` và kiểm tra; sai thì ném một lỗi liệt kê mọi biến sai.
 function validate<T extends object>(
   Cls: new () => T,
   raw: Record<string, unknown>,
@@ -67,7 +68,9 @@ function validate<T extends object>(
   return env;
 }
 
+// Kiểm env cho app chạy; trả env đã ép kiểu (PORT là số), sai thì ném lỗi.
 export const validateEnv = (raw: Record<string, unknown>) =>
   validate(AppEnv, raw);
+// Kiểm env cho lệnh seed; trả env hợp lệ, sai thì ném lỗi.
 export const validateSeedEnv = (raw: Record<string, unknown>) =>
   validate(SeedEnv, raw);

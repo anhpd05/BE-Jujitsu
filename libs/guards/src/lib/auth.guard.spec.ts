@@ -16,18 +16,23 @@ import type { IAccessTokenPayload, IAuthUser } from './auth.model';
 
 // Controller giả: thân hàm không quan trọng, chỉ cần decorator gắn metadata.
 class FakeController {
+  // Route công khai: gắn @Public().
   @Public() health() {
     return 'ok';
   }
+  // Route không khai decorator nào: guard phải chặn.
   noDecorator() {
     return 'ok';
   }
+  // Route cho người dùng: gắn @UserRoute().
   @UserRoute() me() {
     return 'ok';
   }
+  // Route admin cần quyền GET /admin/users/:id: gắn @AdminRoute với nhãn quyền.
   @AdminRoute({ module: 'Fan', name: 'Xem fan' }) getUser() {
     return 'ok';
   }
+  // Route cho mọi admin: gắn @AdminRoute('ANY_ADMIN').
   @AdminRoute('ANY_ADMIN') adminLogout() {
     return 'ok';
   }

@@ -17,6 +17,7 @@ const ROLES: { code: RoleCode; name: string }[] = [
   { code: 'STAFF', name: 'Nhân viên' },
 ];
 
+// Tạo DataSource (kết nối TypeORM) tới `databaseUrl`, chỉ nạp entity và migration của identity.
 function createDataSource(databaseUrl: string) {
   return new DataSource(
     buildTypeOrmOptions(databaseUrl, {
@@ -26,6 +27,7 @@ function createDataSource(databaseUrl: string) {
   );
 }
 
+// Chạy các migration chưa áp lên DB (DATABASE_URL), in số migration đã áp và số bảng; thiếu DATABASE_URL thì lỗi.
 async function runMigrations() {
   const databaseUrl = process.env.DATABASE_URL;
   if (!databaseUrl) throw new Error('Thiếu DATABASE_URL');
@@ -46,6 +48,7 @@ async function runMigrations() {
   }
 }
 
+// Seed 3 role và một SUPER_ADMIN nếu chưa có; chạy trong 1 transaction, env seed sai thì lỗi.
 async function seedRolesAndSuperAdmin() {
   const env = validateSeedEnv(process.env);
   const dataSource = await createDataSource(env.DATABASE_URL).initialize();

@@ -5,6 +5,7 @@ import type { MigrationInterface, QueryRunner } from 'typeorm';
 export class InitIdentity1763700000000 implements MigrationInterface {
   name = 'InitIdentity1763700000000';
 
+  // Tạo 5 bảng (roles, permissions, role_permissions, users, admins) cùng ràng buộc và index.
   async up(q: QueryRunner): Promise<void> {
     await q.query(`CREATE TABLE "roles" ("id" SERIAL NOT NULL, "code" varchar(32) NOT NULL, "name" varchar(100) NOT NULL,
       CONSTRAINT "PK_roles" PRIMARY KEY ("id"))`);
@@ -45,6 +46,7 @@ export class InitIdentity1763700000000 implements MigrationInterface {
     );
   }
 
+  // Không revert được: luôn ném lỗi, muốn sửa schema thì viết migration mới.
   async down(): Promise<void> {
     throw new Error('Không hỗ trợ revert: viết migration mới để sửa schema');
   }

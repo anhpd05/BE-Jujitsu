@@ -5,6 +5,7 @@ import { API_PREFIX } from '@org/guards/auth.model';
 import cookieParser from 'cookie-parser';
 import { AppModule } from './app/app.module';
 
+// Khởi động server: dựng app, bật validation và cookie, rồi nghe cổng PORT; lỗi nào cũng ném ra cho .catch xử lý.
 async function bootstrap() {
   // abortOnError: false — mặc định Nest tự log rồi thoát khi dựng module lỗi, nên .catch bên dưới
   // không chạy. Tắt đi để env sai, DB không lên, cổng bị chiếm đều về cùng một chỗ.

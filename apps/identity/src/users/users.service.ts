@@ -12,6 +12,7 @@ export class UsersService {
     @InjectRepository(User) private readonly repo: Repository<User>,
   ) {}
 
+  // Tìm fan theo email (kèm passwordHash); không thấy thì trả null.
   // Chỉ hàm này lấy passwordHash (cột select:false). Email đã chuẩn hóa chữ thường trước khi gọi.
   // So lower(email) để Postgres dùng được index uq_users_email_ci (index tạo trên lower(email)).
   findByEmailWithPassword(email: string) {
@@ -22,10 +23,12 @@ export class UsersService {
       .getOne();
   }
 
+  // Tìm fan theo id; không thấy thì trả null.
   findById(id: string) {
     return this.repo.findOneBy({ id });
   }
 
+  // Tạo fan mới với id sinh tự động, trả bản ghi đã lưu; email trùng thì lỗi 409.
   async createUser(data: {
     email: string;
     passwordHash: string;
@@ -46,6 +49,7 @@ export class UsersService {
     }
   }
 
+  // Cập nhật full_name/phone của fan trong DB.
   // Chỉ truyền trường có giá trị: TypeORM 1.x báo lỗi khi gặp undefined.
   async updateProfile(
     id: string,
@@ -55,6 +59,7 @@ export class UsersService {
   }
 }
 
+// Kiểm lỗi có phải do trùng unique index của Postgres không.
 function isUniqueViolation(err: unknown): boolean {
   if (!(err instanceof QueryFailedError)) return false;
   const driverError: unknown = err.driverError;

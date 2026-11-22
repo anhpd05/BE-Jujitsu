@@ -54,6 +54,7 @@ async function loginOrRespond429(
   }
 }
 
+// Ghi refresh token vào cookie HttpOnly của response; cookie sống đúng bằng thời gian của phiên.
 function setAdminRefreshCookie(res: Response, tokens: IIssuedTokens) {
   res.cookie(ADMIN_REFRESH_COOKIE, tokens.refreshToken, {
     ...ADMIN_REFRESH_COOKIE_OPTIONS,
@@ -61,6 +62,7 @@ function setAdminRefreshCookie(res: Response, tokens: IIssuedTokens) {
   });
 }
 
+// Xóa cookie refresh token của admin trên trình duyệt.
 function clearAdminRefreshCookie(res: Response) {
   res.clearCookie(ADMIN_REFRESH_COOKIE, ADMIN_REFRESH_COOKIE_OPTIONS);
 }
@@ -70,12 +72,14 @@ function clearAdminRefreshCookie(res: Response) {
 export class AuthController {
   constructor(private readonly auth: AuthService) {}
 
+  // Đăng ký tài khoản fan mới, trả id, email, full_name, phone; email đã có thì lỗi 409.
   @Public()
   @Post('register')
   register(@Body() dto: RegisterDto) {
     return this.auth.register(dto);
   }
 
+  // Đăng nhập fan: trả access token và refresh token trong body; sai thông tin thì 401, bị khóa thì 429.
   @Public()
   @Post('login')
   @HttpCode(200)
@@ -95,6 +99,7 @@ export class AuthController {
     };
   }
 
+  // Đổi refresh token fan lấy cặp token mới (trong body); token sai, hết hạn hoặc tài khoản bị khóa thì 401.
   @Public()
   @Post('refresh')
   @HttpCode(200)
@@ -108,6 +113,7 @@ export class AuthController {
     };
   }
 
+  // Đăng xuất fan: kết thúc phiên (session) hiện tại, trả 204 không có body.
   @UserRoute()
   @Post('logout')
   @HttpCode(204)
@@ -121,6 +127,7 @@ export class AuthController {
 export class AdminAuthController {
   constructor(private readonly auth: AuthService) {}
 
+  // Đăng nhập admin: access token trong body, refresh token đặt vào cookie HttpOnly; lỗi 401/429 giống app fan.
   @Public()
   @Post('login')
   @HttpCode(200)
@@ -137,6 +144,7 @@ export class AdminAuthController {
     return toAccessTokenResponse(tokens);
   }
 
+  // Đổi refresh token trong cookie lấy token mới; thiếu cookie hoặc token sai thì 401 và xóa cookie.
   @Public()
   @Post('refresh')
   @HttpCode(200)
@@ -161,6 +169,7 @@ export class AdminAuthController {
     }
   }
 
+  // Đăng xuất admin: kết thúc phiên hiện tại và xóa cookie refresh token, trả 204.
   @AdminRoute('ANY_ADMIN')
   @Post('logout')
   @HttpCode(204)

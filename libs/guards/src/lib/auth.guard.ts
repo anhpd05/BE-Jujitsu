@@ -33,9 +33,11 @@ export type RouteAccess =
 // Tên metadata mà decorator ghi và guard đọc
 export const ROUTE_ACCESS_METADATA = 'routeAccess';
 
+// Đánh dấu route công khai: không cần đăng nhập, guard cho qua luôn mà không kiểm token.
 export const Public = () =>
   SetMetadata(ROUTE_ACCESS_METADATA, { kind: 'public' } satisfies RouteAccess);
 
+// Đánh dấu route cho người dùng (fan) đã đăng nhập: chỉ cần token hợp lệ và type = 'user', không kiểm quyền.
 export const UserRoute = () =>
   SetMetadata(ROUTE_ACCESS_METADATA, { kind: 'user' } satisfies RouteAccess);
 
@@ -67,11 +69,13 @@ export const CurrentUser = createParamDecorator(
 // Việc kiểm chữ ký JWT do app tự làm: identity kiểm bằng khóa của nó, service khác kiểm bằng khóa tải qua JWKS.
 // App viết một class `implements AccessTokenVerifier` rồi đăng ký { provide: AccessTokenVerifier, useExisting: ClassĐó }.
 export abstract class AccessTokenVerifier {
+  // Kiểm chữ ký và hạn của access token, trả payload nếu hợp lệ; token sai thì ném lỗi (guard đổi thành 401).
   abstract verifyAccessToken(accessToken: string): Promise<IAccessTokenPayload>;
 }
 
 // '/api/admin/users/:id' → '/admin/users/:id', để quyền trong DB không phụ thuộc global prefix.
 const API_PREFIX_PATTERN = new RegExp(`^/${API_PREFIX}(?=/|$)`);
+// Bỏ tiền tố '/api' ở đầu path của route (path chỉ có '/api' thì trả '/'), các path khác giữ nguyên.
 export function toPermissionPath(routePath: string): string {
   return routePath.replace(API_PREFIX_PATTERN, '') || '/';
 }

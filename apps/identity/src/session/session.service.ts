@@ -52,6 +52,7 @@ export class SessionService {
     );
   }
 
+  // Tạo phiên đăng nhập mới trong Redis; trả sid, refresh token đời 0 và thời điểm hết hạn. Redis trả sai dạng thì ném lỗi.
   async createSession(
     type: AccountType,
     accountId: string,
@@ -105,6 +106,7 @@ export class SessionService {
       : null;
   }
 
+  // Đổi refresh token cũ lấy token đời mới; trả ROTATED/GRACE kèm token, hoặc REUSE/DENIED/INVALID nếu không đổi được.
   // mode 'DENY' = tài khoản đã bị khóa: xóa phiên thay vì đổi token (Q1).
   // Không tự thử lại khi lỗi mạng: lỗi Redis nổi lên thành 503 ở AuthService.
   async rotateRefreshToken(
@@ -148,6 +150,7 @@ export class SessionService {
     throw unexpectedRedisReplyError();
   }
 
+  // Xóa phiên khỏi Redis khi đăng xuất, kể cả mục trong danh sách phiên của tài khoản.
   async endSession(
     type: AccountType,
     accountId: string,

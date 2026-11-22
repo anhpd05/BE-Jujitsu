@@ -37,11 +37,12 @@ export const ADMIN_REFRESH_COOKIE_OPTIONS: CookieOptions = {
 
 // Tên khóa Redis. Mọi khóa đều có TTL vì redis-identity dùng volatile-ttl.
 export const SESSION_KEY_PREFIX = 'identity:session:';
+// Mỗi hàm bên dưới nhận id và trả tên khóa Redis tương ứng (chỉ ghép chuỗi, không gọi Redis).
 export const REDIS_KEYS = {
-  session: (sid: string) => SESSION_KEY_PREFIX + sid, // key lưu session (JWT + refresh token) của một phiên đăng nhập
+  session: (sid: string) => SESSION_KEY_PREFIX + sid, // key lưu thông tin một phiên đăng nhập (chủ phiên, đời và nonce của refresh token)
   accountSessions: (type: AccountType, accountId: string) =>
     `identity:account-sessions:${type}:${accountId}`, // key lưu danh sách sessionId của một tài khoản (để đẩy ra khi đăng nhập quá số phiên)
   loginFail: (tail: string) => `identity:login-fail:${tail}`, // key lưu số lần đăng nhập thất bại trong cửa sổ LOGIN_FAIL_WINDOW_SECONDS
-  loginLock: (tail: string) => `identity:login-lock:${tail}`, // key lưu thời điểm khóa đăng nhập (để chặn đăng nhập trong LOGIN_LOCK_SECONDS)
+  loginLock: (tail: string) => `identity:login-lock:${tail}`, // key đánh dấu đang bị khóa đăng nhập (tự hết sau LOGIN_LOCK_SECONDS)
   profile: (type: AccountType, id: string) => `identity:profile:${type}:${id}`, // key lưu hồ sơ /me của một tài khoản (có cache)
 };

@@ -19,6 +19,7 @@ const describeWithRedis = isLocalRedis ? describe : describe.skip;
 let redis: RedisClient;
 let loginAttempts: LoginAttemptsService;
 
+// Xóa mọi khóa identity:* trong database test để mỗi test bắt đầu từ trạng thái sạch.
 async function deleteIdentityKeys() {
   for await (const keys of redis.scanIterator({ MATCH: 'identity:*' })) {
     if (keys.length > 0) await redis.del(keys);

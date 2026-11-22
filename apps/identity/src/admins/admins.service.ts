@@ -10,6 +10,7 @@ export class AdminsService {
     @InjectRepository(Admin) private readonly repo: Repository<Admin>,
   ) {}
 
+  // Tìm admin theo email (kèm role, quyền và passwordHash); không thấy thì trả null.
   // Chỉ hàm này lấy passwordHash (cột select:false). So lower(email) để dùng được index uq_admins_email_ci.
   findByEmailWithPassword(email: string) {
     return this.queryWithRoleAndPermissions()
@@ -18,12 +19,14 @@ export class AdminsService {
       .getOne();
   }
 
+  // Tìm admin theo id (kèm role và quyền); không thấy thì trả null.
   findByIdWithPermissions(id: string) {
     return this.queryWithRoleAndPermissions()
       .where('admin.id = :id', { id })
       .getOne();
   }
 
+  // Dựng sẵn câu truy vấn Admin nối với role và danh sách quyền; hàm gọi thêm điều kiện where.
   private queryWithRoleAndPermissions() {
     return this.repo
       .createQueryBuilder('admin')

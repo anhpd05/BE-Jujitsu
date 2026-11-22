@@ -11,6 +11,7 @@ import {
 } from 'class-validator';
 import { normalizeEmail } from '../common/utils';
 
+// Decorator kiểm chuỗi dài tối đa `max` byte (UTF-8); vượt thì báo lỗi validation.
 // bcrypt chỉ dùng 72 BYTE đầu: mật khẩu dài hơn thì phần đuôi bị bỏ qua âm thầm, nên chặn ngay lúc đăng ký.
 function MaxUtf8Bytes(max: number) {
   return (target: object, propertyName: string) =>
@@ -26,6 +27,7 @@ function MaxUtf8Bytes(max: number) {
     });
 }
 
+// Chuẩn hóa email trong DTO (bỏ khoảng trắng, chữ thường); giá trị không phải chuỗi giữ nguyên để validator báo lỗi.
 const normalizeEmailField = ({ value }: { value: unknown }) =>
   typeof value === 'string' ? normalizeEmail(value) : value;
 

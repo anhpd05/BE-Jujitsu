@@ -14,6 +14,7 @@ export class HealthController {
     private readonly db: TypeOrmHealthIndicator,
   ) {}
 
+  // Kiểm tra identity còn sống: ping DB, trả trạng thái ok hoặc lỗi 503 nếu DB không trả lời.
   // Docker healthcheck gọi không kèm token.
   @Public()
   @Get()

@@ -27,6 +27,7 @@ export class MeService {
     private readonly admins: AdminsService,
   ) {}
 
+  // Lấy hồ sơ fan theo id (từ cache hoặc DB); không có thì lỗi 404.
   getUserProfile(userId: string) {
     return this.getFromCacheOrLoad('user', userId, async () => {
       const user = await this.users.findById(userId);
@@ -41,6 +42,7 @@ export class MeService {
     });
   }
 
+  // Lấy hồ sơ admin theo id (từ cache hoặc DB); không có thì lỗi 404.
   // permissions đầy đủ (id, module, method, path, name) để FE dựng menu; guard thì dùng perms trong JWT.
   // SUPER_ADMIN trả [] vì được qua mọi kiểm quyền (FE dựa vào role).
   getAdminProfile(adminId: string) {
@@ -67,6 +69,7 @@ export class MeService {
     });
   }
 
+  // Ghi thay đổi hồ sơ fan vào DB, xóa cache rồi trả hồ sơ mới; xóa cache hỏng thì lỗi 503.
   async updateUserProfile(
     userId: string,
     changes: { fullName?: string; phone?: string },

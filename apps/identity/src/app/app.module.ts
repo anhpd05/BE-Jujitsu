@@ -24,6 +24,7 @@ import { TokenService } from '../token/token.service';
     }),
     TypeOrmModule.forRootAsync({
       inject: [ConfigService],
+      // Tạo cấu hình kết nối Postgres từ biến DATABASE_URL.
       useFactory: (config: ConfigService) =>
         buildTypeOrmModuleOptions(config.getOrThrow<string>('DATABASE_URL')),
     }),

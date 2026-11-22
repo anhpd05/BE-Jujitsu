@@ -14,12 +14,14 @@ import { MeService } from './me.service';
 export class MeController {
   constructor(private readonly me: MeService) {}
 
+  // Trả hồ sơ của fan đang đăng nhập.
   @UserRoute()
   @Get()
   getMyProfile(@CurrentUser() user: IAuthUser) {
     return this.me.getUserProfile(user.id);
   }
 
+  // Sửa full_name và/hoặc phone của fan đang đăng nhập, trả hồ sơ mới; không gửi trường nào thì lỗi 400.
   @UserRoute()
   @Patch()
   updateMyProfile(@CurrentUser() user: IAuthUser, @Body() dto: UpdateMeDto) {
@@ -37,6 +39,7 @@ export class MeController {
 export class AdminMeController {
   constructor(private readonly me: MeService) {}
 
+  // Trả hồ sơ (kèm role và quyền) của admin đang đăng nhập.
   // AdminRoute('ANY_ADMIN') cho phép mọi admin (SUPER_ADMIN hoặc admin role khác) vào route này, để FE hiện thông tin profile của chính admin đang đăng nhập.
   @AdminRoute('ANY_ADMIN')
   @Get()

@@ -10,6 +10,7 @@ export function normalizeEmail(email: string): string {
   return email.trim().toLowerCase();
 }
 
+// Tạo đối tượng Error báo Redis trả về kết quả sai dạng; chỉ tạo lỗi, người gọi tự ném.
 // Script Lua trả về kiểu không như đã viết (sai script hoặc sai phiên bản Redis).
 export function unexpectedRedisReplyError(): Error {
   return new Error('Redis trả kết quả không đúng dạng');

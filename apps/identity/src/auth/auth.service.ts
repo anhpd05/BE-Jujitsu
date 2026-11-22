@@ -50,11 +50,13 @@ export class AuthService implements OnModuleInit {
     private readonly tokens: TokenService,
   ) {}
 
+  // Lúc khởi động: tạo sẵn hash giả dùng khi email không tồn tại.
   // NestJS tự gọi hàm tên onModuleInit lúc khởi động.
   async onModuleInit() {
     await this.createDummyPasswordHash();
   }
 
+  // Tạo tài khoản fan: băm mật khẩu bằng bcrypt rồi lưu; trả id, email, full_name, phone (email trùng thì lỗi 409).
   async register(dto: RegisterDto) {
     const user = await this.users.createUser({
       email: dto.email,
@@ -70,6 +72,7 @@ export class AuthService implements OnModuleInit {
     };
   }
 
+  // Đăng nhập bằng email + mật khẩu cho fan hoặc admin; trả access/refresh token, lỗi DB/Redis đổi thành 503.
   login(
     type: AccountType,
     email: string,
@@ -81,6 +84,7 @@ export class AuthService implements OnModuleInit {
     );
   }
 
+  // Đổi refresh token cũ lấy cặp token mới cho fan hoặc admin; token không dùng được thì 401.
   // Q1: làm mới luôn đọc Postgres (không cache) để tài khoản vừa bị khóa không lấy được token mới.
   refresh(type: AccountType, refreshToken: string): Promise<IIssuedTokens> {
     return this.mapInfraErrorTo503(() =>
@@ -88,12 +92,14 @@ export class AuthService implements OnModuleInit {
     );
   }
 
+  // Kết thúc phiên (session) của người dùng đang đăng nhập.
   logout(user: IAuthUser): Promise<void> {
     return this.mapInfraErrorTo503(() =>
       this.sessions.endSession(user.type, user.id, user.sid),
     );
   }
 
+  // Băm một chuỗi ngẫu nhiên và lưu lại làm hash giả cho lần so mật khẩu của email không tồn tại.
   private async createDummyPasswordHash() {
     this.dummyPasswordHash = await bcrypt.hash(
       randomBytes(16).toString('hex'),
@@ -101,8 +107,8 @@ export class AuthService implements OnModuleInit {
     );
   }
 
-  // DB/Redis lỗi → 503 để client biết thử lại sau, không phải 401 (tưởng bị đăng xuất) hay 500 (tưởng lỗi code).
-  // Lỗi nghiệp vụ (401, 429...) giữ nguyên. Log stack để còn tìm nguyên nhân; lỗi này không chứa mật khẩu/token.
+  // Chạy `work`; lỗi nghiệp vụ (401, 429...) giữ nguyên, lỗi DB/Redis đổi thành 503 để client biết thử lại sau.
+  // Không trả 401 (tưởng bị đăng xuất) hay 500 (tưởng lỗi code). Log stack để tìm nguyên nhân; lỗi này không chứa mật khẩu/token.
   private async mapInfraErrorTo503<T>(work: () => Promise<T>): Promise<T> {
     try {
       return await work();
@@ -115,6 +121,7 @@ export class AuthService implements OnModuleInit {
     }
   }
 
+  // Các bước đăng nhập: kiểm khóa, so mật khẩu, đếm lần sai, tạo phiên; trả token hoặc ném 401/429.
   private async loginWithPassword(
     type: AccountType,
     rawEmail: string,
@@ -167,6 +174,7 @@ export class AuthService implements OnModuleInit {
     };
   }
 
+  // Các bước làm mới token: kiểm refresh token, đọc tài khoản từ DB, đổi token, ký access token mới; sai thì 401.
   private async refreshWithToken(
     type: AccountType,
     refreshToken: string,
@@ -201,6 +209,7 @@ export class AuthService implements OnModuleInit {
     };
   }
 
+  // Tìm fan hoặc admin theo email (kèm passwordHash); không thấy thì trả null.
   private async findAccountByEmail(
     type: AccountType,
     email: string,
@@ -213,6 +222,7 @@ export class AuthService implements OnModuleInit {
     return row ? { type, row } : null;
   }
 
+  // Tìm fan hoặc admin theo id (admin kèm role + quyền); không thấy thì trả null.
   private async findAccountById(
     type: AccountType,
     id: string,
@@ -225,6 +235,7 @@ export class AuthService implements OnModuleInit {
     return row ? { type, row } : null;
   }
 
+  // Ký access token: fan chỉ có id + sid, admin có thêm role và danh sách quyền.
   private createAccessToken(account: Account, sid: string): Promise<string> {
     if (account.type === 'user') {
       return this.tokens.signAccessToken({
@@ -244,6 +255,7 @@ export class AuthService implements OnModuleInit {
   }
 }
 
+// Tạo lỗi 401 INVALID_REFRESH_TOKEN dùng chung cho mọi trường hợp refresh token không dùng được.
 function invalidRefreshTokenError() {
   return new UnauthorizedException('INVALID_REFRESH_TOKEN');
 }

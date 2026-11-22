@@ -7,6 +7,7 @@ import { TokenService } from './token.service';
 export class JwksController {
   constructor(private readonly tokens: TokenService) {}
 
+  // Trả danh sách khóa công khai (JWKS) để service khác tải về kiểm access token.
   @Public()
   @Get('jwks.json')
   @Header('Cache-Control', 'public, max-age=60, must-revalidate')
