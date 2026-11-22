@@ -49,8 +49,8 @@ function sendServiceUnreachable(
 export function createServiceProxy(route: IServiceRoute): RequestHandler {
   return createProxyMiddleware({
     target: process.env[route.urlEnv] ?? route.devUrl,
-    pathFilter: (path) => isServicePath(route, path),
-    pathRewrite: (path) => toUpstreamPath(route, path),
+    pathFilter: (path) => isServicePath(route, path), // chỉ proxy request /api/<service>/**, không proxy /api/identityx
+    pathRewrite: (path) => toUpstreamPath(route, path), // bỏ tên service nếu service còn cờ stripName
     proxyTimeout: PROXY_TIMEOUT_MS,
     on: {
       // Client không được tự khai danh tính: service chỉ tin JWT, không tin header x-user-* (contract identity, mục 6).
