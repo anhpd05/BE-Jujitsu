@@ -61,6 +61,24 @@
             "buildTarget": "identity:build:production"
           }
         }
+      },
+      "migrate": {
+        "executor": "nx:run-commands",
+        "dependsOn": [
+          "build"
+        ],
+        "options": {
+          "command": "node apps/identity/dist/cli.js migrate"
+        }
+      },
+      "seed": {
+        "executor": "nx:run-commands",
+        "dependsOn": [
+          "build"
+        ],
+        "options": {
+          "command": "node apps/identity/dist/cli.js seed"
+        }
       }
     }
   },
@@ -72,7 +90,7 @@
     "@nestjs/terminus": "11.1.1",
     "@nestjs/typeorm": "^11.0.3",
     "@org/configuration": "*",
-    "@org/constants": "*",
+    "@org/guards": "*",
     "bcrypt": "^6.0.0",
     "class-transformer": "^0.5.1",
     "class-validator": "^0.15.1",

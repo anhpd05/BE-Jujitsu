@@ -1,6 +1,7 @@
 import { Logger, ValidationPipe } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { NestFactory } from '@nestjs/core';
+import { API_PREFIX } from '@org/guards/auth.model';
 import cookieParser from 'cookie-parser';
 import { AppModule } from './app/app.module';
 
@@ -25,8 +26,8 @@ async function bootstrap() {
     }),
   );
 
-  const globalPrefix = 'api';
-  app.setGlobalPrefix(globalPrefix);
+  // Guard bỏ đúng tiền tố này khi so quyền (toPermissionPath), nên dùng chung một hằng.
+  app.setGlobalPrefix(API_PREFIX);
   const port = app.get(ConfigService).getOrThrow<number>('PORT');
   await app.listen(port);
 
@@ -43,7 +44,7 @@ async function bootstrap() {
     }
   }
   Logger.log(
-    `🚀 Application is running on: http://localhost:${port}/${globalPrefix}`,
+    `🚀 Application is running on: http://localhost:${port}/${API_PREFIX}`,
   );
 }
 

@@ -54,10 +54,13 @@ services:
       REDIS_URL: ${IDENTITY_REDIS_URL:?}
       # 64 ký tự hex, sinh riêng cho VPS (openssl rand -hex 32) ← điền trong Coolify
       REFRESH_TOKEN_HMAC_KEY: ${IDENTITY_REFRESH_TOKEN_HMAC_KEY:?}
-      # Đường dẫn trong container, không bí mật. File khóa gắn vào bằng Persistent Storage của Coolify (không nằm trong image),
-      # user node (uid 1000) phải đọc được. Từ Phase 6 app mới đọc file; trước đó chỉ kiểm biến có giá trị.
+      # Đường dẫn trong container, không bí mật. App đọc 2 file này lúc khởi động; thiếu file thì container thoát ngay.
       JWT_PRIVATE_KEY_PATH: /run/keys/jwt-private.pem
       JWT_PUBLIC_KEY_PATH: /run/keys/jwt-public.pem
+    # Cặp khóa sinh riêng cho VPS ở /opt/vijj/keys/identity (không nằm trong git/image); user node (uid 1000) phải đọc được.
+    # Thư mục chưa có thì Docker tự tạo thư mục rỗng → app báo "Không đọc được JWT_PRIVATE_KEY_PATH: ENOENT".
+    volumes:
+      - /opt/vijj/keys/identity:/run/keys:ro
     networks: [default, vijj-nw]
     healthcheck:
       <<: *hc

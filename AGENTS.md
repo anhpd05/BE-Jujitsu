@@ -51,6 +51,7 @@ Trước khi làm việc thuộc danh mục dưới đây, đọc file `rules/` 
 
 | Danh mục          | Đọc khi                                                                | File                                                   |
 | ----------------- | ---------------------------------------------------------------------- | ------------------------------------------------------ |
+| Kiến trúc code    | Viết entity, repository, service, controller; hợp đồng app ↔ lib       | [rules/kien-truc-code.md](rules/kien-truc-code.md)     |
 | Tạo app           | `nx g @nx/nest:application`, thêm service                              | [rules/tao-app.md](rules/tao-app.md)                   |
 | Tạo lib           | `nx g @nx/js:library` / `@nx/nest:library`; sửa `package.json` của lib | [rules/tao-lib.md](rules/tao-lib.md)                   |
 | Import, phụ thuộc | Import `@org/*`; thêm/bỏ dependency; cài npm                           | [rules/import-phu-thuoc.md](rules/import-phu-thuoc.md) |
@@ -65,6 +66,9 @@ Những luật hay bị vi phạm nhất:
 2. Service không import code của service khác; dùng chung qua `libs/`, gọi nhau lúc chạy qua TCP hoặc RabbitMQ.
 3. `npx nx sync:check` và `npx nx run-many -t lint test build typecheck` phải pass trước khi commit.
 4. Hạn chế tạo file `.spec.ts`: chỉ viết khi được yêu cầu hoặc logic dễ sai.
+5. **Cấm code luộm thuộm.** Làm theo [rules/kien-truc-code.md](rules/kien-truc-code.md) (mẫu MMA đã sửa): tách
+   controller → service → repository; hợp đồng là `abstract class`, không `interface` + chuỗi/Symbol + `@Inject('...')`;
+   không `any`, không ép kiểu để im lỗi; không hardcode (hằng ở `src/common/constants.ts`); tên theo mục "Đặt tên".
 
 ## Comment và giải thích
 
@@ -72,3 +76,18 @@ Người đọc là sinh viên mới làm quen microservice.
 
 - Comment tối đa 2–3 dòng, chỉ nói **vì sao** (và dữ liệu đi đâu khi không hiển nhiên), không lặp lại tên hàm.
 - Không vẽ sơ đồ đánh số ①②③, không có đoạn "Tóm lại 3 điều".
+
+## Đặt tên
+
+Tên phải đọc là hiểu nó làm gì, gắn với logic nghiệp vụ. **Cấm đặt tên vớ vẩn**: viết tắt, mơ hồ, chung chung.
+
+- Hàm: động từ + đối tượng, nói đúng việc làm. `findByEmailWithPassword`, `rotateRefreshToken`, `getFromCacheOrLoad`;
+  không `peekOwner`, `signFor`, `cached`, `run`, `handle`, `process`, `doX`, `checkAndX`.
+- Biến, tham số: danh từ đầy đủ. `refreshToken`, `sessionOwner`, `lockRemainingMs`; không `t`, `res2`, `tmp`, `data`,
+  `peek`, `tail`, `ok` (trừ biến đếm vòng lặp `i` và tham số callback ngắn như `(p) => p.id`).
+- Hằng: VIẾT_HOA, nói rõ đơn vị nếu là số (`REFRESH_TTL_MS`, `LOGIN_LOCK_SECONDS`). Tên metadata, khóa Redis là chữ có
+  nghĩa (`'routeAccess'`, `identity:session:<sid>`), không ký hiệu khó đoán.
+- Thư mục, file: mỗi thư mục một việc, tên theo việc đó (`session/`, `login-attempts/`); không gom 2 việc khác nhau
+  vào một thư mục.
+- Tên do framework quy định (`onModuleInit`, `canActivate`) giữ nguyên; để thân hàm gọi sang một hàm tên rõ nghĩa.
+- Test: helper đặt tên theo việc (`createGuard`, `buildTestToken`, `createAuthServiceWithMocks`), không `setup`, `forge`.

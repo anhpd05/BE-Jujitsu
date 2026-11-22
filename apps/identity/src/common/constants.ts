@@ -1,0 +1,47 @@
+// Cấu hình cố định của identity ở một chỗ: muốn đổi thời hạn, giới hạn, tên cookie, tên khóa Redis thì sửa ở đây.
+// Giá trị bí mật hoặc khác nhau theo môi trường (DB, Redis, khóa) không để ở đây mà ở biến môi trường.
+import type { CookieOptions } from 'express';
+import type { AccountType } from '@org/guards/auth.model';
+
+// Mật khẩu
+export const BCRYPT_COST = 12; // 2^12 vòng băm, khoảng 0,25 giây mỗi lần
+export const BCRYPT_MAX_BYTES = 72; // bcrypt chỉ dùng 72 byte đầu
+
+// Token và phiên đăng nhập
+export const ACCESS_TOKEN_TTL_SECONDS = 15 * 60;
+export const REFRESH_TTL_MS = 7 * 24 * 60 * 60 * 1000; // tính từ lúc đăng nhập, xoay token không kéo dài
+export const MAX_SESSIONS_PER_ACCOUNT = 5; // đăng nhập máy thứ 6 thì phiên cũ nhất bị đẩy ra (Q2)
+// Token cũ vừa bị đổi vẫn nhận lại token mới trong khoảng này (2 tab gọi làm mới cùng lúc không bị đăng xuất) (R6)
+export const REFRESH_GRACE_MS = 15 * 1000;
+
+// Chặn dò mật khẩu (Q3): sai LOGIN_MAX_FAILURES lần trong cửa sổ → khóa LOGIN_LOCK_SECONDS
+export const LOGIN_MAX_FAILURES = 5;
+export const LOGIN_FAIL_WINDOW_SECONDS = 15 * 60;
+export const LOGIN_LOCK_SECONDS = 10 * 60;
+
+// Cache hồ sơ /me
+export const PROFILE_CACHE_TTL_SECONDS = 60 * 60;
+
+// Healthcheck: DB treo thì /health trả 503 sau thời gian này, không treo theo
+export const DB_PING_TIMEOUT_MS = 1500;
+
+// Cookie chứa refresh token của admin CMS (Q4).
+// path là đường dẫn trình duyệt thấy qua gateway (/api/identity/...), không phải đường dẫn trong identity.
+export const ADMIN_REFRESH_COOKIE = 'vijj_admin_rt';
+export const ADMIN_REFRESH_COOKIE_OPTIONS: CookieOptions = {
+  httpOnly: true, // JavaScript trên trang không đọc được
+  secure: true, // chỉ gửi qua HTTPS
+  sameSite: 'strict', // trang web khác không gửi kèm được (chống CSRF)
+  path: '/api/identity/admin/auth',
+};
+
+// Tên khóa Redis. Mọi khóa đều có TTL vì redis-identity dùng volatile-ttl.
+export const SESSION_KEY_PREFIX = 'identity:session:';
+export const REDIS_KEYS = {
+  session: (sid: string) => SESSION_KEY_PREFIX + sid, // key lưu session (JWT + refresh token) của một phiên đăng nhập
+  accountSessions: (type: AccountType, accountId: string) =>
+    `identity:account-sessions:${type}:${accountId}`, // key lưu danh sách sessionId của một tài khoản (để đẩy ra khi đăng nhập quá số phiên)
+  loginFail: (tail: string) => `identity:login-fail:${tail}`, // key lưu số lần đăng nhập thất bại trong cửa sổ LOGIN_FAIL_WINDOW_SECONDS
+  loginLock: (tail: string) => `identity:login-lock:${tail}`, // key lưu thời điểm khóa đăng nhập (để chặn đăng nhập trong LOGIN_LOCK_SECONDS)
+  profile: (type: AccountType, id: string) => `identity:profile:${type}:${id}`, // key lưu hồ sơ /me của một tài khoản (có cache)
+};

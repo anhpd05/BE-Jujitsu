@@ -23,7 +23,7 @@
   ],
   "references": [
     {
-      "path": "../../libs/constants/tsconfig.lib.json"
+      "path": "../../libs/guards/tsconfig.lib.json"
     },
     {
       "path": "../../libs/configuration/tsconfig.lib.json"

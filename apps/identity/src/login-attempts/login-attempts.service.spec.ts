@@ -1,0 +1,84 @@
+// Test chạy với Redis thật, chỉ khi REDIS_URL trỏ máy local. Dùng database 14 (session dùng 15)
+// để 2 file test chạy song song không xóa khóa của nhau.
+import {
+  connectRedis,
+  type RedisClient,
+} from '@org/configuration/redis.module';
+import {
+  LOGIN_LOCK_SECONDS,
+  LOGIN_MAX_FAILURES,
+  REDIS_KEYS,
+} from '../common/constants';
+import { LoginAttemptsService } from './login-attempts.service';
+
+const TEST_REDIS_DB = 14;
+const redisUrl = process.env.REDIS_URL ?? '';
+const isLocalRedis = /@(127\.0\.0\.1|localhost):/.test(redisUrl);
+const describeWithRedis = isLocalRedis ? describe : describe.skip;
+
+let redis: RedisClient;
+let loginAttempts: LoginAttemptsService;
+
+async function deleteIdentityKeys() {
+  for await (const keys of redis.scanIterator({ MATCH: 'identity:*' })) {
+    if (keys.length > 0) await redis.del(keys);
+  }
+}
+
+describeWithRedis(
+  `LoginAttemptsService (Redis thật, db ${TEST_REDIS_DB})`,
+  () => {
+    beforeAll(async () => {
+      const url = new URL(redisUrl);
+      url.pathname = `/${TEST_REDIS_DB}`;
+      redis = await connectRedis(url.toString());
+      loginAttempts = new LoginAttemptsService(redis);
+    });
+
+    beforeEach(deleteIdentityKeys);
+
+    afterAll(async () => {
+      await deleteIdentityKeys();
+      await redis.close();
+    });
+
+    it('sai dưới ngưỡng trả 0, lần chạm ngưỡng bị khóa; đăng nhập đúng khi đang khóa vẫn bị khóa', async () => {
+      const args = ['user', 'a@x.com', '::1'] as const;
+      const keySuffix = 'user:a%40x.com:%3A%3A1';
+      for (let i = 0; i < LOGIN_MAX_FAILURES - 1; i++) {
+        expect(await loginAttempts.recordFailedLogin(...args)).toBe(0);
+      }
+      expect(await redis.pTTL(REDIS_KEYS.loginFail(keySuffix))).toBeGreaterThan(
+        0,
+      );
+      expect(await loginAttempts.recordFailedLogin(...args)).toBe(
+        LOGIN_LOCK_SECONDS * 1000,
+      );
+      expect(
+        await loginAttempts.recordSuccessfulLogin(...args),
+      ).toBeGreaterThan(0);
+      expect(await loginAttempts.getLockRemainingMs(...args)).toBeGreaterThan(
+        0,
+      );
+      expect(await redis.pTTL(REDIS_KEYS.loginLock(keySuffix))).toBeGreaterThan(
+        0,
+      );
+    });
+
+    it('sai đồng thời vượt ngưỡng: đúng (ngưỡng - 1) lần trả 0, các lần còn lại báo khóa', async () => {
+      const results = await Promise.all(
+        Array.from({ length: LOGIN_MAX_FAILURES + 1 }, () =>
+          loginAttempts.recordFailedLogin('admin', 'b@x.com', '1.2.3.4'),
+        ),
+      );
+      expect(results.filter((ms) => ms === 0)).toHaveLength(
+        LOGIN_MAX_FAILURES - 1,
+      );
+      const locked = results.filter((ms) => ms > 0);
+      expect(locked).toHaveLength(2);
+      locked.forEach((ms) =>
+        expect(ms).toBeLessThanOrEqual(LOGIN_LOCK_SECONDS * 1000),
+      );
+    });
+  },
+);

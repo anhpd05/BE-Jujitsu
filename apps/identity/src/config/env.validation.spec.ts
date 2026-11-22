@@ -15,17 +15,17 @@ describe('validateEnv', () => {
   });
 
   it('thiếu biến thì báo tên mọi biến thiếu trong một lần', () => {
-    const run = () => validateEnv({});
-    expect(run).toThrow('DATABASE_URL');
-    expect(run).toThrow('REDIS_URL');
-    expect(run).toThrow('JWT_PRIVATE_KEY_PATH');
+    const validateEmptyEnv = () => validateEnv({});
+    expect(validateEmptyEnv).toThrow('DATABASE_URL');
+    expect(validateEmptyEnv).toThrow('REDIS_URL');
+    expect(validateEmptyEnv).toThrow('JWT_PRIVATE_KEY_PATH');
   });
 
   it('DATABASE_URL sai dạng thì lỗi không chứa mật khẩu', () => {
-    const run = () =>
+    const validateMongoUrl = () =>
       validateEnv({ ...VALID, DATABASE_URL: 'mongodb://u:secret@host/db' });
-    expect(run).toThrow('DATABASE_URL');
-    expect(run).not.toThrow('secret');
+    expect(validateMongoUrl).toThrow('DATABASE_URL');
+    expect(validateMongoUrl).not.toThrow('secret');
   });
 
   it('từ chối REFRESH_TOKEN_HMAC_KEY không phải 64 ký tự hex', () => {

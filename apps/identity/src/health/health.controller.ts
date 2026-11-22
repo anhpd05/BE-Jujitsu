@@ -1,12 +1,11 @@
 import { Controller, Get } from '@nestjs/common';
+import { Public } from '@org/guards/auth.guard';
 import {
   HealthCheck,
   HealthCheckService,
   TypeOrmHealthIndicator,
 } from '@nestjs/terminus';
-
-// DB treo thì /health trả 503 sau 1,5s chứ không treo theo.
-const DB_PING_TIMEOUT_MS = 1500;
+import { DB_PING_TIMEOUT_MS } from '../common/constants';
 
 @Controller('health')
 export class HealthController {
@@ -15,6 +14,8 @@ export class HealthController {
     private readonly db: TypeOrmHealthIndicator,
   ) {}
 
+  // Docker healthcheck gọi không kèm token.
+  @Public()
   @Get()
   @HealthCheck()
   check() {

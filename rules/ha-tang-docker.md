@@ -142,7 +142,16 @@ trống `${TÊN:?}` (bắt buộc). Biến của identity cần điền trong Co
 | `IDENTITY_REFRESH_TOKEN_HMAC_KEY` | 64 ký tự hex sinh riêng cho VPS (`openssl rand -hex 32`), khác khóa máy dev                          |
 
 Đường dẫn khóa JWT ghi thẳng trong compose (`/run/keys/jwt-private.pem`, `/run/keys/jwt-public.pem`); cặp khóa sinh riêng
-cho VPS, gắn vào container bằng Persistent Storage của Coolify (không đưa vào image), user `node` (uid 1000) phải đọc được.
+cho VPS ở `/opt/vijj/keys/identity/` (bind mount read-only vào `/run/keys`, không đưa vào image), user `node` (uid 1000)
+phải đọc được. Sinh một lần trên VPS trước khi push code identity đọc khóa:
+
+```bash
+sudo mkdir -p /opt/vijj/keys/identity && cd /opt/vijj/keys/identity
+sudo openssl genpkey -algorithm RSA -pkeyopt rsa_keygen_bits:2048 -out jwt-private.pem
+sudo openssl pkey -in jwt-private.pem -pubout -out jwt-public.pem
+sudo chown 1000:1000 jwt-*.pem && sudo chmod 400 jwt-private.pem && sudo chmod 444 jwt-public.pem
+```
+
 Thêm biến cho service: thêm `${TÊN:?}` vào `docker-compose.apps.yml` **và** điền giá trị trong Coolify **trước khi** push;
 thiếu thì deploy báo `required variable ... is missing a value`.
 
