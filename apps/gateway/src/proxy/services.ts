@@ -1,6 +1,6 @@
 // Bảng service đứng sau gateway: request /api/<name>/** được chuyển tới service đó.
 // devUrl dùng khi chạy nx serve trên máy dev; trên VPS docker-compose.apps.yml truyền URL theo tên service.
-export interface ServiceRoute {
+export interface IServiceRoute {
   name: string;
   urlEnv: string;
   devUrl: string;
@@ -9,7 +9,7 @@ export interface ServiceRoute {
   stripName?: boolean;
 }
 
-export const SERVICE_ROUTES: readonly ServiceRoute[] = [
+export const SERVICE_ROUTES: readonly IServiceRoute[] = [
   {
     name: 'identity',
     urlEnv: 'IDENTITY_URL',
@@ -28,16 +28,16 @@ export const SERVICE_ROUTES: readonly ServiceRoute[] = [
   },
 ];
 
-// So theo cả đoạn path: /api/identity/x thuộc identity, /api/identityx thì không.
-export function belongsTo(route: ServiceRoute, path: string): boolean {
+// Cho biết path có thuộc service này không. So cả đoạn: /api/identity/x thuộc identity, /api/identityx thì không.
+export function isServicePath(route: IServiceRoute, path: string): boolean {
   const base = `/api/${route.name}`;
   return (
     path === base || path.startsWith(`${base}/`) || path.startsWith(`${base}?`)
   );
 }
 
-// Path service nhận được. Giữ nguyên path, trừ service còn cờ stripName.
-export function upstreamPath(route: ServiceRoute, path: string): string {
+// Trả path mà service nhận: giữ nguyên, trừ service còn cờ stripName thì bỏ tên service.
+export function toUpstreamPath(route: IServiceRoute, path: string): string {
   return route.stripName
     ? `/api${path.slice(`/api/${route.name}`.length)}`
     : path;

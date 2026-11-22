@@ -5,6 +5,7 @@ import { AppModule } from './app/app.module';
 import { createServiceProxy } from './proxy/proxy';
 import { SERVICE_ROUTES } from './proxy/services';
 
+// Khởi động gateway: gắn proxy tới các service, mở /api/health và trang /api/docs, rồi nghe cổng PORT.
 async function bootstrap() {
   // bodyParser: false ← gateway không đọc body; Nest đọc trước thì proxy không còn body để chuyển, POST bị treo.
   const app = await NestFactory.create(AppModule, {

@@ -10,14 +10,15 @@ class ItemsController {
   }
 }
 
-interface OpenApiDoc {
+interface IOpenApiDoc {
   servers: unknown;
   security: unknown;
   components: { securitySchemes?: Record<string, unknown> };
   paths: Record<string, unknown>;
 }
 
-async function docsOf(prefix: string, service: string) {
+// Dựng app thử với prefix và tên service cho trước, gọi setupSwagger rồi tải docs-json về để kiểm.
+async function fetchSwaggerDocument(prefix: string, service: string) {
   const moduleRef = await Test.createTestingModule({
     controllers: [ItemsController],
   }).compile();
@@ -29,7 +30,7 @@ async function docsOf(prefix: string, service: string) {
   await app.listen(0, '127.0.0.1');
   try {
     const res = await fetch(`${await app.getUrl()}/${prefix}/docs-json`);
-    return { status: res.status, body: (await res.json()) as OpenApiDoc };
+    return { status: res.status, body: (await res.json()) as IOpenApiDoc };
   } finally {
     await app.close();
   }
@@ -37,20 +38,23 @@ async function docsOf(prefix: string, service: string) {
 
 describe('setupSwagger', () => {
   it('mở docs-json dưới prefix của service, Try it out gọi qua /api/<service>', async () => {
-    const { status, body } = await docsOf('api/competition', 'competition');
+    const { status, body } = await fetchSwaggerDocument(
+      'api/competition',
+      'competition',
+    );
     expect(status).toBe(200);
     expect(body.servers).toEqual([{ url: '/api/competition' }]);
     expect(Object.keys(body.paths)).toEqual(['/items']);
   });
 
   it('service còn prefix "api" vẫn ra cùng đường gọi qua gateway', async () => {
-    const { body } = await docsOf('api', 'identity');
+    const { body } = await fetchSwaggerDocument('api', 'identity');
     expect(body.servers).toEqual([{ url: '/api/identity' }]);
     expect(Object.keys(body.paths)).toEqual(['/items']);
   });
 
   it('mọi route khai cần Bearer token, nên Try it out gửi token đã dán ở Authorize', async () => {
-    const { body } = await docsOf('api/commerce', 'commerce');
+    const { body } = await fetchSwaggerDocument('api/commerce', 'commerce');
     expect(body.security).toEqual([{ bearer: [] }]);
     expect(body.components.securitySchemes?.['bearer']).toMatchObject({
       type: 'http',

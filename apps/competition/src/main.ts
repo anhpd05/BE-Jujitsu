@@ -8,6 +8,7 @@ import { NestFactory } from '@nestjs/core';
 import { setupSwagger } from '@org/configuration/swagger';
 import { AppModule } from './app/app.module';
 
+// Khởi động competition: đặt prefix api/competition, mở tài liệu Swagger, rồi nghe cổng PORT.
 async function bootstrap() {
   const app = await NestFactory.create(AppModule);
   // Prefix có tên service: gateway chuyển nguyên path, quyền admin trong JWT tự mang tên service nên không trùng.

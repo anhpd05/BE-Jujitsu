@@ -5,15 +5,15 @@ import {
   createProxyMiddleware,
   type RequestHandler,
 } from 'http-proxy-middleware';
-import { belongsTo, type ServiceRoute, upstreamPath } from './services';
+import { isServicePath, type IServiceRoute, toUpstreamPath } from './services';
 
 // FE cũng chờ tối đa 10 giây (REQUEST_TIMEOUT_MS ở BaseWeb-Jujitsu), nên gateway cắt cùng mốc.
-const TIMEOUT_MS = 10_000;
+const PROXY_TIMEOUT_MS = 10_000;
 const logger = new Logger('Proxy');
 
-// Lỗi kết nối tới service: thân lỗi cùng dạng mà FE đọc ({ statusCode, code, message }).
-function replyError(
-  route: ServiceRoute,
+// Trả 503 (service không trả lời) hoặc 504 (quá giờ) cùng dạng thân lỗi mà FE đọc ({ statusCode, code, message }).
+function sendServiceUnreachable(
+  route: IServiceRoute,
   err: NodeJS.ErrnoException,
   req: IncomingMessage,
   res: ServerResponse | Socket,
@@ -45,12 +45,13 @@ function replyError(
   );
 }
 
-export function createServiceProxy(route: ServiceRoute): RequestHandler {
+// Tạo middleware chuyển request /api/<service>/** sang service đó; service lỗi thì trả JSON 503/504 thay vì treo.
+export function createServiceProxy(route: IServiceRoute): RequestHandler {
   return createProxyMiddleware({
     target: process.env[route.urlEnv] ?? route.devUrl,
-    pathFilter: (path) => belongsTo(route, path),
-    pathRewrite: (path) => upstreamPath(route, path),
-    proxyTimeout: TIMEOUT_MS,
+    pathFilter: (path) => isServicePath(route, path),
+    pathRewrite: (path) => toUpstreamPath(route, path),
+    proxyTimeout: PROXY_TIMEOUT_MS,
     on: {
       // Client không được tự khai danh tính: service chỉ tin JWT, không tin header x-user-* (contract identity, mục 6).
       proxyReq: (proxyReq) => {
@@ -58,7 +59,7 @@ export function createServiceProxy(route: ServiceRoute): RequestHandler {
           if (name.startsWith('x-user-')) proxyReq.removeHeader(name);
         }
       },
-      error: (err, req, res) => replyError(route, err, req, res),
+      error: (err, req, res) => sendServiceUnreachable(route, err, req, res),
     },
   });
 }
