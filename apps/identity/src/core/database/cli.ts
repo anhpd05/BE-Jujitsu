@@ -1,17 +1,13 @@
 // Chạy: npx nx run identity:migrate | identity:seed (Nx nạp apps/identity/.env). DB dùng chung với production: hỏi nhóm trước khi chạy.
 import 'reflect-metadata';
-import { buildTypeOrmOptions } from '@org/configuration/typeorm.options';
 import { SUPER_ADMIN, type RoleCode } from '@org/guards/auth.model';
 import * as bcrypt from 'bcrypt';
-import { DataSource } from 'typeorm';
 import { BCRYPT_COST } from '../../common/constants';
 import { generateId, normalizeEmail } from '../../common/utils';
 import { validateSeedEnv } from '../../config/env.validation';
 import { Admin } from '../../features/admins/entities/admin.entity';
-import { Permission } from '../../features/permissions/entities/permission.entity';
 import { Role } from '../../features/roles/entities/role.entity';
-import { User } from '../../features/users/entities/user.entity';
-import { InitIdentity1763700000000 } from './1763700000000-init-identity';
+import { createIdentityDataSource } from './data-source';
 
 const ROLES: { code: RoleCode; name: string }[] = [
   { code: 'SUPER_ADMIN', name: 'Quản trị cao nhất' },
@@ -19,21 +15,11 @@ const ROLES: { code: RoleCode; name: string }[] = [
   { code: 'STAFF', name: 'Nhân viên' },
 ];
 
-// Tạo DataSource (kết nối TypeORM) tới `databaseUrl`, chỉ nạp entity và migration của identity.
-function createDataSource(databaseUrl: string) {
-  return new DataSource(
-    buildTypeOrmOptions(databaseUrl, {
-      entities: [User, Admin, Role, Permission],
-      migrations: [InitIdentity1763700000000],
-    }),
-  );
-}
-
 // Chạy các migration chưa áp lên DB (DATABASE_URL), in số migration đã áp và số bảng; thiếu DATABASE_URL thì lỗi.
 async function runMigrations() {
   const databaseUrl = process.env.DATABASE_URL;
   if (!databaseUrl) throw new Error('Thiếu DATABASE_URL');
-  const dataSource = await createDataSource(databaseUrl).initialize();
+  const dataSource = await createIdentityDataSource(databaseUrl).initialize();
   try {
     const appliedMigrations = await dataSource.runMigrations({
       transaction: 'all',
@@ -53,7 +39,9 @@ async function runMigrations() {
 // Seed 3 role và một SUPER_ADMIN nếu chưa có; chạy trong 1 transaction, env seed sai thì lỗi.
 async function seedRolesAndSuperAdmin() {
   const env = validateSeedEnv(process.env);
-  const dataSource = await createDataSource(env.DATABASE_URL).initialize();
+  const dataSource = await createIdentityDataSource(
+    env.DATABASE_URL,
+  ).initialize();
   try {
     await dataSource.transaction(async (manager) => {
       // Quyền không seed ở đây: PermissionSyncService tự quét @AdminRoute({ module, name }) mỗi lần identity khởi động.

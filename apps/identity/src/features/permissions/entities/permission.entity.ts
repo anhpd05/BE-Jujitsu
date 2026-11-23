@@ -2,11 +2,14 @@ import {
   PERMISSION_MODULE_MAX_LENGTH,
   PERMISSION_NAME_MAX_LENGTH,
   PERMISSION_PATH_MAX_LENGTH,
+  type PermissionMethod,
 } from '@org/guards/auth.model';
-import { Column, Entity, PrimaryGeneratedColumn } from 'typeorm';
+import { Column, Entity, Index, PrimaryGeneratedColumn } from 'typeorm';
 
 // Một quyền = method + mẫu route (không có /api), giống cách guard so trong @org/guards/auth.guard.
+// Tên index ghi rõ để khớp tên trên DB; bỏ tên thì migration-generate sinh lệnh xóa rồi tạo lại.
 @Entity('permissions')
+@Index('uq_permissions_method_path', ['method', 'path'], { unique: true }) // upsert của PermissionSyncService cần index này
 export class Permission {
   @PrimaryGeneratedColumn()
   id!: number;
@@ -14,8 +17,8 @@ export class Permission {
   @Column({ length: PERMISSION_MODULE_MAX_LENGTH })
   module!: string;
 
-  @Column({ length: 10 })
-  method!: string;
+  @Column({ type: 'varchar', length: 10 })
+  method!: PermissionMethod;
 
   @Column({ length: PERMISSION_PATH_MAX_LENGTH })
   path!: string;

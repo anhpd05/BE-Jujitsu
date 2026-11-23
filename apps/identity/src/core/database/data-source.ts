@@ -1,0 +1,36 @@
+// Danh sách entity và migration của identity, dùng chung cho cli.ts (migrate, seed), TypeORM CLI (migration-generate)
+// và test migrations.spec.ts. Thêm migration mới: thêm class vào cuối IDENTITY_MIGRATIONS.
+import 'reflect-metadata';
+import { buildTypeOrmOptions } from '@org/configuration/typeorm.options';
+import { DataSource } from 'typeorm';
+import { Admin } from '../../features/admins/entities/admin.entity';
+import { Permission } from '../../features/permissions/entities/permission.entity';
+import { Role } from '../../features/roles/entities/role.entity';
+import { User } from '../../features/users/entities/user.entity';
+import { InitIdentity1763700000000 } from './1763700000000-init-identity';
+import { AlignRolePermissionsJunction1795423884264 } from './1795423884264-AlignRolePermissionsJunction';
+import { DropAccountChecks1795426124620 } from './1795426124620-DropAccountChecks';
+import { DropPermissionMethodCheck1795427075146 } from './1795427075146-DropPermissionMethodCheck';
+
+export const IDENTITY_ENTITIES = [User, Admin, Role, Permission];
+
+// Theo thứ tự chạy; khai tường minh, không dùng glob vì webpack gộp code vào một file.
+export const IDENTITY_MIGRATIONS = [
+  InitIdentity1763700000000,
+  AlignRolePermissionsJunction1795423884264,
+  DropAccountChecks1795426124620,
+  DropPermissionMethodCheck1795427075146,
+];
+
+// Tạo DataSource (kết nối TypeORM) tới `databaseUrl`, chỉ nạp entity và migration của identity.
+export function createIdentityDataSource(databaseUrl: string): DataSource {
+  return new DataSource(
+    buildTypeOrmOptions(databaseUrl, {
+      entities: IDENTITY_ENTITIES,
+      migrations: IDENTITY_MIGRATIONS,
+    }),
+  );
+}
+
+// TypeORM CLI (npx nx run identity:migration-generate) đọc export default này; DATABASE_URL do Nx nạp từ apps/identity/.env.
+export default createIdentityDataSource(process.env.DATABASE_URL ?? '');

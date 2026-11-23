@@ -3,7 +3,7 @@ import {
   UnauthorizedException,
 } from '@nestjs/common';
 import * as bcrypt from 'bcrypt';
-import type { AdminsRepository } from '../admins/admins.repository';
+import type { Repository } from 'typeorm';
 import type { Admin } from '../admins/entities/admin.entity';
 import type {
   RotateRefreshTokenResult,
@@ -11,7 +11,6 @@ import type {
 } from '../session/session.service';
 import type { TokenService } from '../session/token.service';
 import type { User } from '../users/entities/user.entity';
-import type { UsersRepository } from '../users/users.repository';
 import { AuthService } from './auth.service';
 import type { LoginAttemptsService } from './login-attempts.service';
 import { LoginLockedError } from './types/auth.types';
@@ -55,19 +54,15 @@ const foundSession = {
   owner: { type: 'user' as const, accountId: 'us_1', expiresAt: 99 },
 };
 
-// Dựng AuthService với các service phụ thuộc là hàm giả (không cần DB, Redis).
+// Dựng AuthService với các phụ thuộc là hàm giả (không cần DB, Redis).
+// users, admins thay cho Repository<User>, Repository<Admin> của TypeORM: chỉ giả các hàm service gọi.
 function createAuthServiceWithMocks() {
   const users = {
-    findByEmailWithPassword: jest.fn(async () => activeUser as User | null),
-    findById: jest.fn(async () => activeUser as User | null),
+    findOne: jest.fn(async () => activeUser as User | null),
+    findOneBy: jest.fn(async () => activeUser as User | null),
   };
   const admins = {
-    findByEmailWithPassword: jest.fn(
-      async () => adminWithRole('ADMIN') as Admin | null,
-    ),
-    findByIdWithPermissions: jest.fn(
-      async () => adminWithRole('ADMIN') as Admin | null,
-    ),
+    findOne: jest.fn(async () => adminWithRole('ADMIN') as Admin | null),
   };
   const sessions = {
     createSession: jest.fn(async () => ({
@@ -94,8 +89,8 @@ function createAuthServiceWithMocks() {
   };
   const tokens = { signAccessToken: jest.fn(async () => 'access') };
   const service = new AuthService(
-    users as unknown as UsersRepository,
-    admins as unknown as AdminsRepository,
+    users as unknown as Repository<User>,
+    admins as unknown as Repository<Admin>,
     sessions as unknown as SessionService,
     loginAttempts as unknown as LoginAttemptsService,
     tokens as unknown as TokenService,
@@ -115,7 +110,16 @@ describe('AuthService.login', () => {
       PASSWORD,
       '1.1.1.1',
     );
-    expect(users.findByEmailWithPassword).toHaveBeenCalledWith('a@x.com');
+    // Email tìm trong DB nằm trong tham số của điều kiện lower(email) = :email.
+    expect(users.findOne).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: {
+          email: expect.objectContaining({
+            objectLiteralParameters: { email: 'a@x.com' },
+          }),
+        },
+      }),
+    );
     expect(sessions.createSession).toHaveBeenCalledWith('user', 'us_1');
     expect(result).toEqual({
       accessToken: 'access',
@@ -139,7 +143,7 @@ describe('AuthService.login', () => {
       const { service, users, sessions, loginAttempts } =
         createAuthServiceWithMocks();
       await service.onModuleInit();
-      users.findByEmailWithPassword.mockResolvedValue(foundUser());
+      users.findOne.mockResolvedValue(foundUser());
       await expect(
         service.login('user', 'a@x.com', password(), 'ip'),
       ).rejects.toThrow(new UnauthorizedException('INVALID_CREDENTIALS'));
@@ -155,7 +159,7 @@ describe('AuthService.login', () => {
     await expect(
       service.login('user', 'a@x.com', PASSWORD, 'ip'),
     ).rejects.toBeInstanceOf(LoginLockedError);
-    expect(users.findByEmailWithPassword).not.toHaveBeenCalled();
+    expect(users.findOne).not.toHaveBeenCalled();
   });
 
   it('khóa xuất hiện đúng lúc đăng nhập đúng → LoginLockedError, không tạo phiên', async () => {
@@ -194,7 +198,7 @@ describe('AuthService.refresh', () => {
   it('ROTATED → đọc DB đúng 1 lần, ký token mới', async () => {
     const { service, users, sessions } = createAuthServiceWithMocks();
     const result = await service.refresh('user', 'token');
-    expect(users.findById).toHaveBeenCalledTimes(1);
+    expect(users.findOneBy).toHaveBeenCalledTimes(1);
     expect(sessions.rotateRefreshToken).toHaveBeenCalledWith(
       foundSession.token,
       foundSession.owner,
@@ -205,7 +209,7 @@ describe('AuthService.refresh', () => {
 
   it('tài khoản LOCKED → đổi token với DENY và trả 401', async () => {
     const { service, users, sessions } = createAuthServiceWithMocks();
-    users.findById.mockResolvedValue({
+    users.findOneBy.mockResolvedValue({
       ...activeUser,
       status: 'LOCKED',
     } as User);
@@ -240,12 +244,12 @@ describe('AuthService.refresh', () => {
     await expect(service.refresh('user', 'token')).rejects.toBeInstanceOf(
       UnauthorizedException,
     );
-    expect(users.findById).not.toHaveBeenCalled();
+    expect(users.findOneBy).not.toHaveBeenCalled();
   });
 
   it('DB lỗi → 503', async () => {
     const { service, users } = createAuthServiceWithMocks();
-    users.findById.mockRejectedValue(new Error('connection refused'));
+    users.findOneBy.mockRejectedValue(new Error('connection refused'));
     await expect(service.refresh('user', 'token')).rejects.toBeInstanceOf(
       ServiceUnavailableException,
     );

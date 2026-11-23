@@ -10,6 +10,8 @@ import {
 import { Role } from '../../roles/entities/role.entity';
 import type { AccountStatus } from '../../users/entities/user.entity';
 
+// Email không trùng (không phân biệt hoa thường): index uq_admins_email_ci trên lower("email") nằm trong migration init,
+// decorator không khai được index theo biểu thức nên không có ở đây.
 @Entity('admins')
 export class Admin {
   @PrimaryColumn({ length: 35 })
@@ -30,8 +32,9 @@ export class Admin {
   @Column({ name: 'role_id' })
   roleId!: number;
 
-  @ManyToOne(() => Role)
-  @JoinColumn({ name: 'role_id' })
+  // RESTRICT: không xóa được role khi còn admin giữ role đó.
+  @ManyToOne(() => Role, { onDelete: 'RESTRICT' })
+  @JoinColumn({ name: 'role_id', foreignKeyConstraintName: 'fk_admins_role' })
   role!: Role;
 
   @CreateDateColumn({ name: 'created_at', type: 'timestamptz' })

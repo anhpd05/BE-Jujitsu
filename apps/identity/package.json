@@ -79,6 +79,19 @@
         "options": {
           "command": "node apps/identity/dist/cli.js seed"
         }
+      },
+      "migration-generate": {
+        "executor": "nx:run-commands",
+        "options": {
+          "commands": [
+            "node --conditions=@org/source -r @swc-node/register node_modules/typeorm/cli.js migration:generate --pretty -d apps/identity/src/core/database/data-source.ts apps/identity/src/core/database/{args.name}",
+            "npx prettier --write \"apps/identity/src/core/database/*-{args.name}.ts\""
+          ],
+          "parallel": false,
+          "env": {
+            "SWC_NODE_PROJECT": "apps/identity/tsconfig.app.json"
+          }
+        }
       }
     }
   },

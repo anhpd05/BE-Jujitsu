@@ -8,7 +8,9 @@ import {
 
 export type AccountStatus = 'ACTIVE' | 'LOCKED';
 
-// Bảng tạo bằng migration (core/database/1763700000000-init-identity.ts); entity chỉ để đọc ghi.
+// Entity là chuẩn của bảng: đổi cột, ràng buộc ở đây rồi chạy identity:migration-generate để sinh migration.
+// Email không trùng (không phân biệt hoa thường): index uq_users_email_ci trên lower("email") nằm trong migration init,
+// decorator không khai được index theo biểu thức nên không có ở đây.
 @Entity('users')
 export class User {
   @PrimaryColumn({ length: 35 })

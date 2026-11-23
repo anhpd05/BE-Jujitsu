@@ -23,7 +23,7 @@ export interface IPermissionClaim {
   path: string;
 }
 
-// Method được phép gắn quyền; khớp CHECK "chk_permissions_method" của bảng permissions.
+// Method được phép gắn quyền; AdminRouteScanner chặn method khác lúc khởi động, cột permissions.method gõ theo kiểu này.
 export const PERMISSION_METHODS = [
   'GET',
   'POST',

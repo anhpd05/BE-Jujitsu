@@ -1,11 +1,10 @@
 import { Module } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { User } from './entities/user.entity';
-import { UsersRepository } from './users.repository';
 
+// Đăng ký entity User; export TypeOrmModule để module khác (auth) inject được Repository<User>.
 @Module({
   imports: [TypeOrmModule.forFeature([User])],
-  providers: [UsersRepository],
-  exports: [UsersRepository],
+  exports: [TypeOrmModule],
 })
 export class UsersModule {}

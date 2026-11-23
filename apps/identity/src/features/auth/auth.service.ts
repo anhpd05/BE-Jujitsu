@@ -1,5 +1,6 @@
 import { randomBytes } from 'node:crypto';
 import {
+  ConflictException,
   HttpException,
   Injectable,
   Logger,
@@ -7,19 +8,21 @@ import {
   UnauthorizedException,
   type OnModuleInit,
 } from '@nestjs/common';
+import { InjectRepository } from '@nestjs/typeorm';
 import type { AccountType, IAuthUser } from '@org/guards/auth.model';
 import * as bcrypt from 'bcrypt';
+import { QueryFailedError, Raw, Repository } from 'typeorm';
 import { BCRYPT_COST, BCRYPT_MAX_BYTES } from '../../common/constants';
-import { normalizeEmail } from '../../common/utils';
-import { AdminsRepository } from '../admins/admins.repository';
-import type { Admin } from '../admins/entities/admin.entity';
+import { generateId, normalizeEmail } from '../../common/utils';
+import { Admin } from '../admins/entities/admin.entity';
 import { SessionService } from '../session/session.service';
 import { TokenService } from '../session/token.service';
-import type { User } from '../users/entities/user.entity';
-import { UsersRepository } from '../users/users.repository';
+import { User } from '../users/entities/user.entity';
 import type { RegisterDto } from './dto/register.dto';
 import { LoginAttemptsService } from './login-attempts.service';
 import { LoginLockedError, type IIssuedTokens } from './types/auth.types';
+
+const POSTGRES_UNIQUE_VIOLATION = '23505'; // mã lỗi Postgres khi trùng unique index
 
 // Tài khoản fan hoặc admin; `type` cho biết `row` là User hay Admin.
 type Account = { type: 'user'; row: User } | { type: 'admin'; row: Admin };
@@ -31,8 +34,8 @@ export class AuthService implements OnModuleInit {
   private dummyPasswordHash!: string;
 
   constructor(
-    private readonly users: UsersRepository,
-    private readonly admins: AdminsRepository,
+    @InjectRepository(User) private readonly users: Repository<User>,
+    @InjectRepository(Admin) private readonly admins: Repository<Admin>,
     private readonly sessions: SessionService,
     private readonly loginAttempts: LoginAttemptsService,
     private readonly tokens: TokenService,
@@ -46,12 +49,20 @@ export class AuthService implements OnModuleInit {
 
   // Tạo tài khoản fan: băm mật khẩu bằng bcrypt rồi lưu; trả id, email, full_name, phone (email trùng thì lỗi 409).
   async register(dto: RegisterDto) {
-    const user = await this.users.createUser({
+    const user = this.users.create({
+      id: generateId('us'),
       email: dto.email,
       passwordHash: await bcrypt.hash(dto.password, BCRYPT_COST),
       fullName: dto.full_name,
-      phone: dto.phone,
+      phone: dto.phone ?? null,
     });
+    try {
+      await this.users.save(user);
+    } catch (err) {
+      // Không kiểm "email có chưa" trước rồi mới insert: 2 request cùng lúc sẽ cùng lọt. Để unique index chặn.
+      if (isUniqueViolation(err)) throw new ConflictException('EMAIL_EXISTS');
+      throw err;
+    }
     return {
       id: user.id,
       email: user.email,
@@ -197,16 +208,29 @@ export class AuthService implements OnModuleInit {
     };
   }
 
-  // Tìm fan hoặc admin theo email (kèm passwordHash); không thấy thì trả null.
+  // Tìm fan hoặc admin theo email (admin kèm role + quyền); không thấy thì trả null.
+  // passwordHash là cột select:false nên phải liệt kê `select` mới lấy được; chỉ lấy cột đăng nhập cần.
   private async findAccountByEmail(
     type: AccountType,
     email: string,
   ): Promise<Account | null> {
     if (type === 'user') {
-      const row = await this.users.findByEmailWithPassword(email);
+      const row = await this.users.findOne({
+        where: { email: lowerEmailEquals(email) },
+        select: { id: true, status: true, passwordHash: true },
+      });
       return row ? { type, row } : null;
     }
-    const row = await this.admins.findByEmailWithPassword(email);
+    const row = await this.admins.findOne({
+      where: { email: lowerEmailEquals(email) },
+      relations: { role: { permissions: true } },
+      select: {
+        id: true,
+        status: true,
+        passwordHash: true,
+        role: { id: true, code: true, permissions: true },
+      },
+    });
     return row ? { type, row } : null;
   }
 
@@ -216,10 +240,13 @@ export class AuthService implements OnModuleInit {
     id: string,
   ): Promise<Account | null> {
     if (type === 'user') {
-      const row = await this.users.findById(id);
+      const row = await this.users.findOneBy({ id });
       return row ? { type, row } : null;
     }
-    const row = await this.admins.findByIdWithPermissions(id);
+    const row = await this.admins.findOne({
+      where: { id },
+      relations: { role: { permissions: true } },
+    });
     return row ? { type, row } : null;
   }
 
@@ -246,4 +273,22 @@ export class AuthService implements OnModuleInit {
 // Tạo lỗi 401 INVALID_REFRESH_TOKEN dùng chung cho mọi trường hợp refresh token không dùng được.
 function invalidRefreshTokenError() {
   return new UnauthorizedException('INVALID_REFRESH_TOKEN');
+}
+
+// Điều kiện where: lower("email") = email (email đã chuẩn hóa chữ thường trước khi gọi).
+// So lower(email) để Postgres dùng được unique index uq_users_email_ci / uq_admins_email_ci (index tạo trên lower(email)).
+function lowerEmailEquals(email: string) {
+  return Raw((column) => `lower(${column}) = :email`, { email });
+}
+
+// Kiểm lỗi có phải do trùng unique index của Postgres không.
+function isUniqueViolation(err: unknown): boolean {
+  if (!(err instanceof QueryFailedError)) return false;
+  const driverError: unknown = err.driverError;
+  return (
+    typeof driverError === 'object' &&
+    driverError !== null &&
+    'code' in driverError &&
+    driverError.code === POSTGRES_UNIQUE_VIOLATION
+  );
 }

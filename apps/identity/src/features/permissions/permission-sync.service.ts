@@ -3,8 +3,10 @@ import {
   Logger,
   type OnApplicationBootstrap,
 } from '@nestjs/common';
+import { InjectRepository } from '@nestjs/typeorm';
 import { AdminRouteScanner } from '@org/guards/admin-route-scanner';
-import { PermissionsRepository } from './permissions.repository';
+import { Repository } from 'typeorm';
+import { Permission } from './entities/permission.entity';
 
 // Mỗi lần identity khởi động: quét route @AdminRoute({ module, name }) rồi ghi vào bảng permissions,
 // CMS luôn thấy đủ quyền để gán cho role mà không phải khai tay. Route bị xóa khỏi code thì KHÔNG xóa quyền:
@@ -15,7 +17,8 @@ export class PermissionSyncService implements OnApplicationBootstrap {
 
   constructor(
     private readonly adminRouteScanner: AdminRouteScanner,
-    private readonly permissions: PermissionsRepository,
+    @InjectRepository(Permission)
+    private readonly permissions: Repository<Permission>,
   ) {}
 
   // NestJS tự gọi 1 lần lúc khởi động, sau khi mọi module đã sẵn sàng và trước khi nhận request.
@@ -25,9 +28,16 @@ export class PermissionSyncService implements OnApplicationBootstrap {
   }
 
   // Quét route @AdminRoute({ module, name }) của identity rồi ghi vào bảng permissions; log số quyền đã đồng bộ.
+  // Quyền mới thì thêm, quyền đã có (cùng method + path) thì cập nhật module, name.
   private async syncAdminRoutePermissions(): Promise<void> {
     const routes = this.adminRouteScanner.scanAdminRoutes();
-    if (routes.length > 0) await this.permissions.upsertPermissions(routes);
+    if (routes.length > 0) {
+      await this.permissions.upsert(routes, {
+        conflictPaths: ['method', 'path'],
+        // Dòng không đổi thì không ghi lại: identity khởi động mỗi lần deploy, tránh ghi lại cả bảng vô ích.
+        skipUpdateIfNoValuesChanged: true,
+      });
+    }
     this.logger.log(`Đồng bộ ${routes.length} quyền từ @AdminRoute`);
   }
 }

@@ -5,14 +5,16 @@ import {
   NotFoundException,
   ServiceUnavailableException,
 } from '@nestjs/common';
+import { InjectRepository } from '@nestjs/typeorm';
 import {
   REDIS_CLIENT,
   type RedisClient,
 } from '@org/configuration/redis.module';
 import { SUPER_ADMIN } from '@org/guards/auth.model';
+import { Repository } from 'typeorm';
 import { PROFILE_CACHE_TTL_SECONDS, REDIS_KEYS } from '../../common/constants';
-import { AdminsRepository } from '../admins/admins.repository';
-import { UsersRepository } from '../users/users.repository';
+import { Admin } from '../admins/entities/admin.entity';
+import { User } from '../users/entities/user.entity';
 import {
   adminProfileToHash,
   readAdminProfileHash,
@@ -30,8 +32,8 @@ export class MeService {
 
   constructor(
     @Inject(REDIS_CLIENT) private readonly redis: RedisClient,
-    private readonly users: UsersRepository,
-    private readonly admins: AdminsRepository,
+    @InjectRepository(User) private readonly users: Repository<User>,
+    @InjectRepository(Admin) private readonly admins: Repository<Admin>,
   ) {}
 
   // Lấy hồ sơ fan theo id (từ cache hoặc DB); không có thì lỗi 404.
@@ -41,7 +43,7 @@ export class MeService {
       readHash: readUserProfileHash,
       toHash: userProfileToHash,
       loadFromDb: async () => {
-        const user = await this.users.findById(userId);
+        const user = await this.users.findOneBy({ id: userId });
         if (!user) return null;
         return {
           id: user.id,
@@ -63,7 +65,10 @@ export class MeService {
       readHash: readAdminProfileHash,
       toHash: adminProfileToHash,
       loadFromDb: async () => {
-        const admin = await this.admins.findByIdWithPermissions(adminId);
+        const admin = await this.admins.findOne({
+          where: { id: adminId },
+          relations: { role: { permissions: true } },
+        });
         if (!admin) return null;
         return {
           id: admin.id,
@@ -91,7 +96,8 @@ export class MeService {
     userId: string,
     changes: { fullName?: string; phone?: string },
   ) {
-    await this.users.updateProfile(userId, changes);
+    // changes chỉ chứa trường có giá trị (controller đã lọc): TypeORM 1.x báo lỗi khi gặp undefined.
+    await this.users.update({ id: userId }, changes);
     // Xóa cache SAU khi ghi DB: lần đọc kế tiếp lấy dữ liệu mới. Xóa hỏng thì báo lỗi, không trả dữ liệu cũ.
     try {
       await this.redis.del(REDIS_KEYS.profile('user', userId));
