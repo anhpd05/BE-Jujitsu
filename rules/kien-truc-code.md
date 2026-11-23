@@ -24,7 +24,7 @@ Làm **theo cấu trúc** của MMA, **nhưng sửa 3 chỗ** ở mục "Khác M
    `Repository<T>` đã là repository pattern: service không biết SQL, đổi Postgres sang MySQL chỉ là đổi cấu hình.
    Lớp bọc chỉ đổi tên hàm (`findOneBy` thành `findById`) và thêm một chỗ phải sửa. Service inject thẳng
    `@InjectRepository(Entity)` rồi gọi hàm có sẵn: `findOneBy`, `findOne({ where, relations })`, `find`, `save`,
-   `create`, `update`, `delete`, `upsert`, `exists`.
+   `create`, `update`, `softDelete`, `restore`, `upsert`, `exists` (`delete` chỉ cho bảng nối, xem luật 12).
 4. **Không `any`, không ép kiểu để im lỗi.** Hàm có thể không tìm thấy thì trả `T | null` thật; không `as T`.
 5. **Không hardcode:** thời hạn, giới hạn, tên khóa Redis, tên cookie ở `src/common/constants.ts` của app.
    Bí mật và giá trị theo môi trường ở biến môi trường.
