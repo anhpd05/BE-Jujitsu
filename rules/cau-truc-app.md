@@ -56,7 +56,9 @@ Không có thư mục nào khác ở cấp `src/`. Thư mục nào chưa có fil
    viết `*.repository.ts`. Module đăng ký entity bằng `TypeOrmModule.forFeature([...])` và `exports: [TypeOrmModule]` để
    feature khác inject `Repository<Entity>`.
 6. **DTO mỗi class một file** trong `dto/`. Kiểu dùng ở ≥ 2 file để trong `types/`; kiểu chỉ một file dùng thì để trong
-   file đó.
+   file đó. Tài liệu Swagger viết bằng `/** mô tả */` trên field (plugin không đọc `//`). DTO body thêm
+   `@example "<giá trị>"`, **luôn trong ngoặc kép**: thiếu ngoặc thì mẫu có dấu cách bị bỏ im lặng, mẫu toàn chữ số
+   thành kiểu number. DTO query không đặt `@example`, để ô tham số trống; mô tả hiện ngay trên ô.
 7. **Controller:** route ở đầu file, hàm phụ HTTP (ghi cookie, đổi lỗi sang 429…) ở cuối file. Route cho fan và cho admin
    của cùng tài nguyên là 2 class, chung một file, class fan trước.
 8. **Gọi feature khác trong cùng app:** import module mà feature kia `exports`, inject class của nó. Không vòng
