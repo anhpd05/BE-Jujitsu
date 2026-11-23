@@ -85,6 +85,7 @@ async function bootstrap() {
         name: r.name,
         url: `/${API_PREFIX}/${r.name}/docs-json`,
       })),
+      tryItOutEnabled: true, // mở API là điền và Execute được ngay, không phải bấm "Try it out"
       persistAuthorization: true, // giữ token đã dán ở nút Authorize khi tải lại trang
     },
   });

@@ -21,6 +21,7 @@ const parseBooleanQuery = ({ value }: { value: unknown }) =>
 
 // Query của GET /admin/users: trang, số dòng mỗi trang, tìm theo email/tên, lọc trạng thái, có lấy fan đã xóa mềm không.
 export class ListUsersQueryDto {
+  /** Trang, từ 1 (mặc định 1, tối đa 10000) */
   @IsOptional()
   @Type(() => Number)
   @IsInt()
@@ -28,6 +29,7 @@ export class ListUsersQueryDto {
   @Max(ADMIN_USERS_MAX_PAGE) // page quá lớn làm OFFSET vượt bigint của Postgres → lỗi 500
   page?: number;
 
+  /** Số dòng mỗi trang, 1–100 (mặc định 20) */
   @IsOptional()
   @Type(() => Number)
   @IsInt()
@@ -35,15 +37,18 @@ export class ListUsersQueryDto {
   @Max(ADMIN_USERS_MAX_PAGE_SIZE)
   limit?: number;
 
+  /** Tìm trong email hoặc tên, không phân biệt hoa thường */
   @IsOptional()
   @IsString()
   @Length(1, 254)
   search?: string;
 
+  /** Lọc theo trạng thái: ACTIVE hoặc LOCKED */
   @IsOptional()
   @IsIn(ACCOUNT_STATUSES)
   status?: AccountStatus;
 
+  /** true thì lấy cả fan đã xóa mềm */
   @IsOptional()
   @Transform(parseBooleanQuery)
   @IsBoolean()

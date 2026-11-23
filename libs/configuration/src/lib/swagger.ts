@@ -16,5 +16,11 @@ export function setupSwagger(app: INestApplication, service: string): void {
   const document = SwaggerModule.createDocument(app, config, {
     ignoreGlobalPrefix: true, // prefix đã nằm trong server ở trên, không lặp lại trong từng path
   });
-  SwaggerModule.setup('docs', app, document, { useGlobalPrefix: true });
+  SwaggerModule.setup('docs', app, document, {
+    useGlobalPrefix: true,
+    swaggerOptions: {
+      tryItOutEnabled: true, // mở API là điền và Execute được ngay, không phải bấm "Try it out"
+      persistAuthorization: true, // giữ token đã dán ở nút Authorize khi tải lại trang
+    },
+  });
 }
