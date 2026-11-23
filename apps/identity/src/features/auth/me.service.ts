@@ -36,14 +36,18 @@ export class MeService {
     @InjectRepository(Admin) private readonly admins: Repository<Admin>,
   ) {}
 
-  // Lấy hồ sơ fan theo id (từ cache hoặc DB); không có thì lỗi 404.
+  // Lấy hồ sơ fan theo id (từ cache hoặc DB); không có, đã xóa mềm hoặc bị khóa thì lỗi 404.
   getUserProfile(userId: string): Promise<IUserProfile> {
     return this.getFromCacheOrLoad({
       cacheKey: REDIS_KEYS.profile('user', userId),
       readHash: readUserProfileHash,
       toHash: userProfileToHash,
       loadFromDb: async () => {
-        const user = await this.users.findOneBy({ id: userId });
+        // Chỉ fan ACTIVE: fan bị khóa (access token còn hạn) bị chặn giống fan đã xóa. Admin khóa fan thì xóa cache này.
+        const user = await this.users.findOneBy({
+          id: userId,
+          status: 'ACTIVE',
+        });
         if (!user) return null;
         return {
           id: user.id,
@@ -97,9 +101,10 @@ export class MeService {
     changes: { fullName?: string; phone?: string },
   ) {
     // changes chỉ chứa trường có giá trị (controller đã lọc): TypeORM 1.x báo lỗi khi gặp undefined.
-    // update() không tự lọc dòng đã xóa mềm: thêm deletedAt IsNull() để fan đã xóa (token còn hạn) không sửa được dòng đó.
+    // update() không tự lọc dòng đã xóa mềm: thêm deletedAt IsNull() và status ACTIVE để fan đã xóa hoặc bị khóa
+    // (access token còn hạn) không sửa được hồ sơ.
     const result = await this.users.update(
-      { id: userId, deletedAt: IsNull() },
+      { id: userId, deletedAt: IsNull(), status: 'ACTIVE' },
       changes,
     );
     if (!result.affected) throw new NotFoundException('PROFILE_NOT_FOUND');

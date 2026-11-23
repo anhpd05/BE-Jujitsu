@@ -154,6 +154,7 @@ record_check "PATCH {} → 400 EMPTY_UPDATE" "$([[ "$HTTP_STATUS" == 400 && "$(b
 
 call_api POST /auth/login "$MANAGED_LOGIN_BODY"
 MANAGED_REFRESH_TOKEN="$(body_field refresh_token)"
+MANAGED_ACCESS_TOKEN="$(body_field access_token)"
 check_status "fan do admin tạo đăng nhập được" 200
 call_api PATCH "/admin/users/$MANAGED_USER_ID" '{"status":"LOCKED"}' -H "$ADMIN_AUTH_HEADER"
 record_check "admin khóa fan 200" "$([[ "$HTTP_STATUS" == 200 && "$(body_field status)" == LOCKED ]] && echo 1 || echo 0)"
@@ -161,6 +162,10 @@ call_api POST /auth/login "$MANAGED_LOGIN_BODY"
 check_status "fan bị khóa đăng nhập → 401" 401
 call_api POST /auth/refresh "$(REFRESH_TOKEN="$MANAGED_REFRESH_TOKEN" json_from_env '{"refresh_token":"$REFRESH_TOKEN"}')"
 check_status "fan bị khóa làm mới token → 401" 401
+call_api GET /me "" -H "Authorization: Bearer $MANAGED_ACCESS_TOKEN"
+check_status "fan bị khóa (token còn hạn) đọc /me → 404" 404
+call_api PATCH /me '{"full_name":"Không được lưu"}' -H "Authorization: Bearer $MANAGED_ACCESS_TOKEN"
+check_status "fan bị khóa (token còn hạn) sửa /me → 404" 404
 call_api PATCH "/admin/users/$MANAGED_USER_ID" '{"status":"ACTIVE"}' -H "$ADMIN_AUTH_HEADER"
 record_check "admin mở khóa fan 200" "$([[ "$HTTP_STATUS" == 200 && "$(body_field status)" == ACTIVE ]] && echo 1 || echo 0)"
 call_api POST /auth/login "$MANAGED_LOGIN_BODY"
