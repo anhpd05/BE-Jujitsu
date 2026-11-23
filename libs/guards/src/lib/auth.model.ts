@@ -11,6 +11,9 @@ export const JWT_ALG = 'RS256';
 export const JWT_ISSUER = 'identity';
 export const JWT_AUDIENCE = 'vijj-api';
 
+// Header Authorization hợp lệ: "Bearer <token>"; nhóm 1 là token. Guard của service và gateway dùng chung.
+export const BEARER_TOKEN_PATTERN = /^Bearer (\S+)$/;
+
 // Global prefix của mọi service (app.setGlobalPrefix). Quyền trong DB lưu path KHÔNG có tiền tố này.
 export const API_PREFIX = 'api';
 
