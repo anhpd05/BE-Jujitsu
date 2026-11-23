@@ -33,5 +33,21 @@ module.exports = {
         },
       ],
     }),
+    // Nx bật experimentalWatchApi cho ts-loader. Ở chế độ đó ts-loader lấy JS từ state tăng dần (out-tsc/*.tsbuildinfo),
+    // file mà `tsc --build --emitDeclarationOnly` (target typecheck) ghi chung: main.ts có lúc nhận nhầm JS của file
+    // khác hoặc không có JS. Tắt đi để ts-loader biên dịch đúng file được yêu cầu; transformer Swagger vẫn chạy.
+    {
+      apply(compiler) {
+        const tsLoaderPath = require.resolve('ts-loader');
+        const tsRule = compiler.options.module.rules.find(
+          (rule) => rule && rule.loader === tsLoaderPath,
+        );
+        if (!tsRule)
+          throw new Error(
+            'Không thấy rule ts-loader do NxAppWebpackPlugin tạo',
+          );
+        tsRule.options.experimentalWatchApi = false;
+      },
+    },
   ],
 };
