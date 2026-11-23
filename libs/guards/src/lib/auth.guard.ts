@@ -42,7 +42,7 @@ export const Public = () =>
 export const UserRoute = () =>
   SetMetadata(ROUTE_ACCESS_METADATA, { kind: 'user' } satisfies RouteAccess);
 
-// @AdminRoute({ module: 'users', name: 'Xem danh sách fan' }): kiểm quyền theo method + path;
+// @AdminRoute({ module: ADMIN_MODULES.USERS, name: 'Xem danh sách fan' }): kiểm quyền theo method + path;
 // AdminRouteScanner tìm ra route này; hiện chỉ identity ghi route của chính nó vào bảng permissions (PermissionSyncService).
 // @AdminRoute('ANY_ADMIN'): mọi admin (logout, /admin/me).
 export const AdminRoute = (access: 'ANY_ADMIN' | IPermissionLabel) => {
