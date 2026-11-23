@@ -16,6 +16,8 @@ module.exports = {
   transform: {
     '^.+\\.[tj]s$': ['@swc/jest', swcJestConfig],
   },
+  // jose chỉ có bản ESM (lib guards dùng); cho riêng jose đi qua @swc/jest (đổi sang CommonJS), giống apps/identity.
+  transformIgnorePatterns: ['/node_modules/(?!jose/)'],
   moduleFileExtensions: ['ts', 'js', 'html'],
   coverageDirectory: 'test-output/jest/coverage',
 };
