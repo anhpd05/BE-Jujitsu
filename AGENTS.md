@@ -20,8 +20,9 @@ Nhóm 3 người: Quân, Tú, anhpd. Code chung repo này (BE) và `BaseWeb-Juji
 
 - Cả nhóm kết nối thẳng tới DB trên VPS qua Tailscale; máy dev không chạy Docker cho DB. Chuỗi kết nối để trong `.env`
   (không commit), xem [rules/ha-tang-docker.md](rules/ha-tang-docker.md).
-- Schema đang sửa trực tiếp trên DB chung: một người sửa, cả nhóm thấy ngay, nên hiện chưa dùng migration. Tạo file
-  migration vẫn được nếu tiện. Sửa schema xong thì báo nhóm và sửa entity cho khớp.
+- Entity là chuẩn của schema: đổi bảng thì sửa entity → `npx nx run identity:migration-generate --name=TenThayDoi` →
+  `npx nx test identity --skip-nx-cache` → báo nhóm rồi `npx nx run identity:migrate`. Không sửa tay trên DB chung,
+  không viết SQL migration tay. Các bước đầy đủ: [rules/doi-schema-db.md](rules/doi-schema-db.md).
 - Giữ `synchronize: false`: bật lên thì app của người đang chạy entity cũ có thể xóa cột trên DB chung.
 - DB chung chứa dữ liệu của cả nhóm: không DROP, TRUNCATE hay xóa hàng loạt khi chưa hỏi.
 - VPS là môi trường chung để làm BTL, không có người dùng thật: smoke test, test tay, thử FE chạy thẳng vào DB và Redis
@@ -55,13 +56,14 @@ Trước khi làm việc thuộc danh mục dưới đây, đọc file `rules/` 
 
 | Danh mục          | Đọc khi                                                                | File                                                   |
 | ----------------- | ---------------------------------------------------------------------- | ------------------------------------------------------ |
-| Kiến trúc code    | Viết entity, repository, service, controller; hợp đồng app ↔ lib       | [rules/kien-truc-code.md](rules/kien-truc-code.md)     |
+| Kiến trúc code    | Viết entity, service, controller; hợp đồng app ↔ lib                   | [rules/kien-truc-code.md](rules/kien-truc-code.md)     |
 | Cấu trúc app      | Tạo feature, thêm file vào app, tạo app mới                            | [rules/cau-truc-app.md](rules/cau-truc-app.md)         |
 | Tạo app           | `nx g @nx/nest:application`, thêm service                              | [rules/tao-app.md](rules/tao-app.md)                   |
 | Tạo lib           | `nx g @nx/js:library` / `@nx/nest:library`; sửa `package.json` của lib | [rules/tao-lib.md](rules/tao-lib.md)                   |
 | Import, phụ thuộc | Import `@org/*`; thêm/bỏ dependency; cài npm                           | [rules/import-phu-thuoc.md](rules/import-phu-thuoc.md) |
 | Task              | Sửa `targets`, `targetDefaults`, `dependsOn`, `inputs`                 | [rules/task.md](rules/task.md)                         |
 | Hạ tầng, deploy   | Sửa `.env`, chuỗi kết nối; deploy lên VPS                              | [rules/ha-tang-docker.md](rules/ha-tang-docker.md)     |
+| Đổi schema DB     | Thêm/sửa bảng, cột, index; sinh và chạy migration                      | [rules/doi-schema-db.md](rules/doi-schema-db.md)       |
 | Trước commit      | **Mọi** commit                                                         | [rules/truoc-commit.md](rules/truoc-commit.md)         |
 | Sự cố             | Task, cache, import chạy sai                                           | [rules/xu-ly-su-co.md](rules/xu-ly-su-co.md)           |
 
@@ -72,7 +74,7 @@ Những luật hay bị vi phạm nhất:
 3. `npx nx sync:check` và `npx nx run-many -t lint test build typecheck` phải pass trước khi commit.
 4. Hạn chế tạo file `.spec.ts`: chỉ viết khi được yêu cầu hoặc logic dễ sai.
 5. **Cấm code luộm thuộm.** Làm theo [rules/kien-truc-code.md](rules/kien-truc-code.md) (mẫu MMA đã sửa): tách
-   controller → service → repository; hợp đồng là `abstract class`, không `interface` + chuỗi/Symbol + `@Inject('...')`;
+   controller → service dùng thẳng `Repository<Entity>` (không có lớp repository riêng); hợp đồng là `abstract class`, không `interface` + chuỗi/Symbol + `@Inject('...')`;
    không `any`, không ép kiểu để im lỗi; không hardcode (hằng ở `src/common/constants.ts`); tên theo mục "Đặt tên";
    đặt file theo [rules/cau-truc-app.md](rules/cau-truc-app.md).
 

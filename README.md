@@ -113,6 +113,15 @@ Máy dev không chạy DB, Redis local: chạy service, smoke và test đều n�
 `user1@gmail.com`… mật khẩu `12345678`. Chuỗi kết nối và luật dữ liệu test ở
 [rules/ha-tang-docker.md](rules/ha-tang-docker.md).
 
+Đổi schema DB (thêm bảng, cột): sửa entity rồi để TypeORM sinh migration, không sửa tay trên DB. Các bước ở
+[rules/doi-schema-db.md](rules/doi-schema-db.md):
+
+```bash
+npx nx run identity:migrate                                      # pull xong chạy trước, DB chung có đủ migration
+npx nx run identity:migration-generate --name=AddTickets         # sửa entity xong: sinh file migration
+npx nx test identity --skip-nx-cache                             # chạy migration lên identity_test, kiểm entity khớp DB
+```
+
 Kiểm tra trước khi gửi thay đổi:
 
 ```bash

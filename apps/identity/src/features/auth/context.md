@@ -6,7 +6,7 @@ khẩu. Fan nhận refresh token trong body, admin nhận trong cookie HttpOnly 
 ## Dữ liệu sở hữu
 
 - Khóa Redis: `identity:login-fail:<type>:<email>:<ip>` (String đếm, TTL `LOGIN_FAIL_WINDOW_SECONDS`), `identity:login-lock:<type>:<email>:<ip>` (String, TTL `LOGIN_LOCK_SECONDS`; IPv6 đổi `:` thành `-`), `identity:profile:<type>:<id>` (Hash, TTL `PROFILE_CACHE_TTL_SECONDS`, chuyển đổi ở `profile-cache.ts`)
-- Không sở hữu bảng: đọc ghi `users`, `admins` qua `UsersRepository`, `AdminsRepository`
+- Không sở hữu bảng: đọc ghi `users`, `admins` qua `Repository<User>`, `Repository<Admin>` (import `UsersModule`, `AdminsModule`)
 
 ## API (prefix `/api`; qua gateway `/api/identity/...`)
 

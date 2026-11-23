@@ -1,8 +1,8 @@
 # Cấu trúc code trong một app (service NestJS)
 
 Áp dụng cho mọi app trong `apps/`: `identity`, `gateway`, `competition`, `commerce`, `scoring`, và app thêm sau. Đọc
-trước khi tạo feature, thêm file vào app hoặc tạo app mới. Lớp nào làm gì (controller → service → repository,
-`abstract class`, không `any`) xem [kien-truc-code.md](kien-truc-code.md); file này chỉ nói **đặt code ở đâu**.
+trước khi tạo feature, thêm file vào app hoặc tạo app mới. Lớp nào làm gì (controller → service dùng thẳng
+`Repository<Entity>`, `abstract class`, không `any`) xem [kien-truc-code.md](kien-truc-code.md); file này chỉ nói **đặt code ở đâu**.
 
 Mẫu tham khảo: `src/features/` của dự án MMA (`backend-nestjs`, máy anhpd:
 `G:\Other computers\My Laptop\D\Ki2Nam3\KienTrucVaThietKePhanMem\backend-nestjs`). Làm theo cách chia của MMA, trừ chỗ
@@ -22,7 +22,7 @@ apps/<app>/src/
 │   ├── utils.ts               # hàm thuần nhỏ (sinh id, chuẩn hóa email…)
 │   └── validators.ts          # decorator class-validator tự viết (nếu có)
 ├── core/                      # hạ tầng của app, không chứa nghiệp vụ
-│   ├── database/              # migration, cli.ts (migrate, seed)
+│   ├── database/              # data-source.ts (entity, migration), migration, cli.ts (migrate, seed)
 │   ├── health/                # health.controller.ts
 │   └── clients/               # client TCP gọi service khác, khi ≥ 2 feature cùng dùng (nếu có)
 └── features/
@@ -45,14 +45,16 @@ Không có thư mục nào khác ở cấp `src/`. Thư mục nào chưa có fil
 
 1. **Feature = một vùng nghiệp vụ** (đăng nhập, người dùng, giải đấu, vé, đơn hàng…), không phải một class hay một bảng.
 2. **Tài nguyên liên quan để phẳng trong cùng thư mục, đúng một module.** Ví dụ MMA `products/` chứa
-   `products.*`, `categories.*`, `product-lines.*`, `product-images.*` (mỗi loại có controller, service, repository riêng)
+   `products.*`, `categories.*`, `product-lines.*`, `product-images.*` (mỗi loại có controller, service riêng)
    và một `products.module.ts`. Không tạo module con lồng trong feature.
 3. **Linh kiện chỉ một feature dùng nằm trong feature đó** (ví dụ `login-attempts.service.ts` chỉ `auth` dùng → nằm
    trong `auth/`). Dùng ở ≥ 2 nơi thì là feature riêng, gom các phần cùng một vòng đời vào đó (ví dụ `session/` của
    identity: phiên, access token, refresh token, JWKS; `auth` và guard toàn app cùng dùng).
 4. **Mỗi entity một file, nằm ở feature sở hữu bảng.** Feature khác cần bảng đó thì import module của feature chủ; quan
    hệ TypeORM được import class entity của feature khác.
-5. **Tên đúng việc:** class chỉ đọc/ghi DB tên `*Repository`; `*Service` phải có nghiệp vụ.
+5. **Không có lớp repository riêng:** service inject thẳng `Repository<Entity>` của TypeORM (`@InjectRepository`), không
+   viết `*.repository.ts`. Module đăng ký entity bằng `TypeOrmModule.forFeature([...])` và `exports: [TypeOrmModule]` để
+   feature khác inject `Repository<Entity>`.
 6. **DTO mỗi class một file** trong `dto/`. Kiểu dùng ở ≥ 2 file để trong `types/`; kiểu chỉ một file dùng thì để trong
    file đó.
 7. **Controller:** route ở đầu file, hàm phụ HTTP (ghi cookie, đổi lỗi sang 429…) ở cuối file. Route cho fan và cho admin
@@ -72,7 +74,6 @@ features/<feature>/
 ├── <resource>.gateway.ts            # Socket.IO
 ├── <resource>.cron.ts               # việc chạy theo lịch
 ├── <resource>.service.ts            # nghiệp vụ
-├── <resource>.repository.ts         # đọc/ghi DB
 ├── <flow>.saga.ts                   # luồng nhiều bước có bước bù trừ (mua vé, mở trận)
 ├── <target>.client.ts               # gọi service khác qua TCP, khi chỉ feature này dùng
 ├── <name>.script.ts                 # Lua script Redis, cạnh service dùng nó
@@ -96,7 +97,6 @@ thư mục.
 | Controller TCP    | `match-days.tcp.controller.ts`  | `MatchDaysTcpController`                      |
 | Consumer RabbitMQ | `match-results.consumer.ts`     | `MatchResultsConsumer`                        |
 | Service           | `tickets.service.ts`            | `TicketsService`                              |
-| Repository        | `tickets.repository.ts`         | `TicketsRepository`                           |
 | Entity            | `entities/ticket.entity.ts`     | `Ticket`                                      |
 | Schema Mongo      | `schemas/match-score.schema.ts` | `MatchScore`                                  |
 | DTO               | `dto/create-ticket.dto.ts`      | `CreateTicketDto`                             |
@@ -163,9 +163,9 @@ trong cùng commit.
 features/
 ├── auth/          register, login, refresh, logout (/auth, /admin/auth); /me, /admin/me; chặn dò mật khẩu
 ├── session/       phiên Redis, ký access token, xoay refresh token, /.well-known/jwks.json; TokenService là AccessTokenVerifier cho guard toàn app
-├── users/         bảng users, UsersRepository
-├── admins/        bảng admins, AdminsRepository
-├── roles/         bảng roles, role_permissions (thêm repository, controller khi có CRUD role)
+├── users/         bảng users (entity, module export `TypeOrmModule` cho `auth`)
+├── admins/        bảng admins (entity, module export `TypeOrmModule` cho `auth`)
+├── roles/         bảng roles, role_permissions (thêm controller, service khi có CRUD role)
 └── permissions/   bảng permissions, đồng bộ danh mục quyền từ route admin lúc khởi động
 ```
 
@@ -196,7 +196,8 @@ Lấy từ bảng trách nhiệm trong `README.md`. **Là gợi ý, chốt khi v
 
 - [ ] Đúng luật mục 2: vùng nghiệp vụ mới, hay thuộc feature đã có?
 - [ ] Một `<feature>.module.ts`, import vào `app/app.module.ts`.
-- [ ] Entity/schema ở `entities/`/`schemas/` của feature; DTO mỗi class một file.
+- [ ] Entity/schema ở `entities/`/`schemas/` của feature; DTO mỗi class một file; không tạo `*.repository.ts`
+      (service inject `Repository<Entity>`, module `exports: [TypeOrmModule]` nếu feature khác cần).
 - [ ] Hằng số ở `common/constants.ts` hoặc `libs/constants`; kiểu giữa service ở `libs/contracts`.
 - [ ] `context.md` theo mẫu mục 6.
 - [ ] Chạy checklist [truoc-commit.md](truoc-commit.md).

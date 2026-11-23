@@ -20,5 +20,5 @@ Chưa có.
 ## Luật nghiệp vụ chính
 
 - Đồng bộ chạy ở `onApplicationBootstrap`; lỗi (DB, `@AdminRoute` khai sai) làm app dừng khởi động.
-- Upsert theo (`method`, `path`), dòng không đổi thì không ghi lại.
+- `PermissionSyncService` gọi `Repository<Permission>.upsert` theo (`method`, `path`), dòng không đổi thì không ghi lại.
 - Route bị xóa khỏi code thì KHÔNG xóa quyền (xóa là mất quyền đã gán qua `role_permissions`); cần thì dọn tay.

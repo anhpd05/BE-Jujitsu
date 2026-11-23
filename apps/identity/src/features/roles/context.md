@@ -1,7 +1,6 @@
 # Roles
 
-Vai trò của admin và danh sách quyền gán cho từng vai trò. Hiện chỉ có entity; thêm `RolesRepository`, controller khi có
-CRUD role.
+Vai trò của admin và danh sách quyền gán cho từng vai trò. Hiện chỉ có entity; thêm controller, service khi có CRUD role.
 
 ## Dữ liệu sở hữu
 

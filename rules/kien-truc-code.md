@@ -1,6 +1,6 @@
-# Kiến trúc code NestJS: abstract, kế thừa, tách lớp
+# Kiến trúc code NestJS: tách lớp, abstract class, TypeORM Repository
 
-Đọc trước khi viết module mới (entity, repository, service, controller) hoặc hợp đồng dùng chung giữa app và lib.
+Đọc trước khi viết module mới (entity, service, controller) hoặc hợp đồng dùng chung giữa app và lib.
 Mục tiêu: code đọc là hiểu, không luộm thuộm, không mỗi người một kiểu. Đặt file ở thư mục nào: xem
 [cau-truc-app.md](cau-truc-app.md).
 
@@ -8,23 +8,24 @@ Mục tiêu: code đọc là hiểu, không luộm thuộm, không mỗi ngườ
 
 Dự án MMA của anhpd (`backend-nestjs`, máy anhpd: `G:\Other computers\My Laptop\D\Ki2Nam3\KienTrucVaThietKePhanMem\backend-nestjs`):
 
-- `src/shared/base/`: `base.entity.ts`, `base.abstract.repository.ts`, `base.abstract.service.ts` và 2 interface.
-- `src/features/permissions/`: module mẫu dùng các base trên (repository riêng, service override + `super`).
+- `src/shared/base/`: `base.entity.ts`, `base.abstract.service.ts`.
+- `src/features/permissions/`: module mẫu (service override + `super`).
 
 Làm **theo cấu trúc** của MMA, **nhưng sửa 3 chỗ** ở mục "Khác MMA" bên dưới. Không chép nguyên.
 
 ## Luật
 
-1. **Tách 3 lớp, mỗi lớp một việc.**
+1. **Tách 2 lớp, mỗi lớp một việc. Không có lớp repository riêng.**
    - Controller: nhận HTTP, DTO, decorator quyền (`@Public`/`@UserRoute`/`@AdminRoute`), đổi tên trường cho response.
-   - Service: nghiệp vụ (kiểm trùng, kiểm trạng thái, ghép dữ liệu). Không viết query TypeORM trong service.
-   - Repository: đọc/ghi DB. Không chứa nghiệp vụ.
+   - Service: nghiệp vụ (kiểm trùng, kiểm trạng thái, ghép dữ liệu) và gọi DB qua `Repository<Entity>` của TypeORM.
 2. **Hợp đồng giữa các phần = `abstract class`**, không `interface` + chuỗi/Symbol + `@Inject('...')`.
    `interface` biến mất lúc chạy nên Nest không inject được; `abstract class` vừa là kiểu vừa là tên để inject.
-3. **Kế thừa để bỏ code lặp:** entity `extends BaseEntity`, repository `extends BaseRepository<T, TId>`,
-   service thêm nghiệp vụ bằng override rồi gọi `super.xxx()`.
+3. **Không bọc `Repository<T>` của TypeORM:** không viết `*.repository.ts`, `BaseRepository`, `TypeOrmRepository`.
+   `Repository<T>` đã là repository pattern: service không biết SQL, đổi Postgres sang MySQL chỉ là đổi cấu hình.
+   Lớp bọc chỉ đổi tên hàm (`findOneBy` thành `findById`) và thêm một chỗ phải sửa. Service inject thẳng
+   `@InjectRepository(Entity)` rồi gọi hàm có sẵn: `findOneBy`, `findOne({ where, relations })`, `find`, `save`,
+   `create`, `update`, `delete`, `upsert`, `exists`.
 4. **Không `any`, không ép kiểu để im lỗi.** Hàm có thể không tìm thấy thì trả `T | null` thật; không `as T`.
-   Ngoại lệ duy nhất: `as FindOptionsWhere<T>` trong base generic (TypeORM không suy được kiểu), có comment.
 5. **Không hardcode:** thời hạn, giới hạn, tên khóa Redis, tên cookie ở `src/common/constants.ts` của app.
    Bí mật và giá trị theo môi trường ở biến môi trường.
 6. **Đặt tên** theo mục "Đặt tên" trong `AGENTS.md`.
@@ -33,72 +34,65 @@ Làm **theo cấu trúc** của MMA, **nhưng sửa 3 chỗ** ở mục "Khác M
    `multi()...exec()`). Script Lua chỉ viết khi nghiệp vụ phải đọc rồi ghi trong một bước, 2 request cùng lúc không được
    chen vào giữa: khóa, đếm có ngưỡng (vd. khóa đăng nhập sai, rate limit `INCR` + `EXPIRE` của MMA). Lua đặt trong file
    `*.script.ts`/`*.scripts.ts` riêng, đầu script ghi rõ `KEYS`, `ARGV`, giá trị trả về.
+9. **Truy vấn hàm có sẵn không diễn đạt được** thì viết hàm `private` trong service, dùng find options. Ví dụ tìm
+   user lúc đăng nhập ở `auth.service.ts`: `findOne` với ``where: { email: Raw(col => `lower(${col}) = :email`, { email }) }``
+   để Postgres dùng index unique `lower(email)`, kèm `select` rõ ràng để lấy `passwordHash` (cột `select: false`).
+10. **Entity không dùng `@Check`.** Cột chỉ nhận vài giá trị cố định của bảng mới viết
+    `@Column({ type: 'enum', enum: ['A', 'B'] })` (dễ đọc, DB tự chặn giá trị lạ). Bảng đã có thì giữ `varchar`: đổi kiểu
+    cột làm TypeORM xóa rồi thêm lại cột, mất dữ liệu; giá trị hợp lệ chặn ở code bằng kiểu union (vd.
+    `AccountStatus = 'ACTIVE' | 'LOCKED'`, `PermissionMethod`).
+11. **Test đơn vị** giả `Repository<Entity>` bằng object thường chứa `jest.fn()`, hoặc dùng `getRepositoryToken(Entity)`
+    trong Nest testing module.
 
 ## Khác MMA (3 chỗ phải sửa khi làm theo)
 
-| MMA                                                                                                                             | Làm thế này                                                                                                                                                                                     | Vì sao                                                      |
-| ------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------- |
-| `interface PermissionsRepositoryInterface` + `provide: 'PermissionsRepositoryInterface'` + `@Inject('...')` + `import * as ...` | `abstract class PermissionsRepository`; service khai `private readonly permissions: PermissionsRepository`; module `{ provide: PermissionsRepository, useClass: TypeOrmPermissionsRepository }` | Không chuỗi, không `@Inject`, gõ sai tên thì TypeScript báo |
-| `dto: T \| any`, `dto as any`, `order as any`, `findOne` trả `as T` dù có thể `null`                                            | Kiểu `DeepPartial<T>`, `Partial<T>`; `findById` trả `T \| null`; service tự ném `NotFoundException`                                                                                             | TypeScript bắt được lỗi thật                                |
-| `id: number` và `is_deleted` cố định trong base                                                                                 | `BaseRepository<T, TId>`: kiểu id là tham số; xóa mềm chỉ ở base riêng cho bảng có xóa mềm                                                                                                      | Bảng identity dùng id chuỗi `us_...`, không xóa mềm         |
+| MMA                                                                                                                             | Làm thế này                                                                                                                | Vì sao                                            |
+| ------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------- |
+| `interface PermissionsRepositoryInterface` + `provide: 'PermissionsRepositoryInterface'` + `@Inject('...')` + `import * as ...` | Không có lớp repository; service khai `@InjectRepository(Permission) private readonly permissions: Repository<Permission>` | Không chuỗi, không `@Inject` riêng, không lớp bọc |
+| `dto: T \| any`, `dto as any`, `order as any`, `findOne` trả `as T` dù có thể `null`                                            | Kiểu `DeepPartial<T>`, `Partial<T>`; `findOneBy` trả `T \| null`; service tự ném `NotFoundException`                       | TypeScript bắt được lỗi thật                      |
+| `id: number` và `is_deleted` cố định trong base                                                                                 | Mỗi entity khai `id` riêng (chuỗi `us_...` ở identity); xóa mềm chỉ ở bảng cần                                             | Bảng identity dùng id chuỗi, không xóa mềm        |
 
 ## Mẫu
 
 ```ts
-// Hợp đồng (dùng làm tên inject luôn)
-export abstract class BaseRepository<T, TId> {
-  abstract findById(id: TId): Promise<T | null>;
-  abstract create(data: DeepPartial<T>): Promise<T>;
-  abstract update(id: TId, changes: Partial<T>): Promise<void>;
-}
+// matches.module.ts: đăng ký entity, export cho module khác
+@Module({
+  imports: [TypeOrmModule.forFeature([Match])],
+  providers: [MatchesService],
+  controllers: [MatchesController],
+  exports: [TypeOrmModule],
+})
+export class MatchesModule {}
 
-// Cài bằng TypeORM, dùng chung cho mọi bảng
-export abstract class TypeOrmRepository<
-  T extends { id: TId },
-  TId,
-> extends BaseRepository<T, TId> {
-  protected constructor(protected readonly repo: Repository<T>) {
-    super();
-  }
-  findById(id: TId) {
-    // TypeORM không suy được kiểu `where` với T generic
-    return this.repo.findOneBy({ id } as FindOptionsWhere<T>);
-  }
-  // create, update tương tự
-}
-
-// Repository của 1 bảng: chỉ thêm truy vấn riêng
-@Injectable()
-export class MatchesRepository extends TypeOrmRepository<Match, string> {
-  constructor(@InjectRepository(Match) repo: Repository<Match>) {
-    super(repo);
-  }
-  findByTournament(tournamentId: string) {
-    /* query builder */
-  }
-}
-
-// Service: nghiệp vụ, override + super
+// matches.service.ts: nghiệp vụ + gọi thẳng Repository<Match>
 @Injectable()
 export class MatchesService {
-  constructor(private readonly matches: MatchesRepository) {}
+  constructor(
+    @InjectRepository(Match) private readonly matches: Repository<Match>,
+  ) {}
+
   async getMatch(id: string) {
-    const match = await this.matches.findById(id);
+    const match = await this.matches.findOneBy({ id });
     if (!match) throw new NotFoundException('MATCH_NOT_FOUND');
     return match;
+  }
+
+  listByTournament(tournamentId: string) {
+    return this.matches.find({ where: { tournamentId } });
+  }
+
+  async create(data: DeepPartial<Match>) {
+    return this.matches.save(this.matches.create(data));
   }
 }
 ```
 
-Hợp đồng app ↔ lib làm cùng kiểu, ví dụ `AccessTokenVerifier` (`libs/guards/src/lib/auth.guard.ts`): lib khai
+Module khác (vd. `auth`) cần bảng này thì `imports: [MatchesModule]` rồi inject `Repository<Match>` như trên.
+
+Hợp đồng app ↔ lib làm bằng `abstract class`, ví dụ `AccessTokenVerifier` (`libs/guards/src/lib/auth.guard.ts`): lib khai
 `abstract class`, app `implements` rồi đăng ký `{ provide: AccessTokenVerifier, useExisting: TokenService }`.
 
 ## Ngoại lệ đã biết
-
-Repository chỉ có vài lệnh đặc thù, không có CRUD chung (ví dụ `PermissionsRepository`, `UsersRepository`,
-`AdminsRepository` của identity):
-viết class `@Injectable` thường, inject thẳng class đó, chưa cần `abstract class` + `BaseRepository`. Khi repository
-bắt đầu có CRUD (tạo, sửa, xóa, tìm, phân trang) thì chuyển sang mẫu ở trên.
 
 `identity` (tháng 11/2026) còn dùng Lua cho tạo phiên, đổi refresh token, đăng xuất, khóa đăng nhập sai
 (`features/session/session.scripts.ts`, `features/auth/login-attempts.script.ts`). Đang chạy đúng nên giữ nguyên, chưa đổi theo
