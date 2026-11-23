@@ -101,7 +101,7 @@ function toAdminUserResponse(user: User) {
     full_name: user.fullName,
     phone: user.phone,
     status: user.status,
-    is_deleted: user.deletedAt !== null,
+    is_deleted: user.deletedAt != null,
     created_at: user.createdAt,
     updated_at: user.updatedAt,
     deleted_at: user.deletedAt,

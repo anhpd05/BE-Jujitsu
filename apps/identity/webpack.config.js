@@ -38,9 +38,9 @@ module.exports = {
     // khác hoặc không có JS. Tắt đi để ts-loader biên dịch đúng file được yêu cầu; transformer Swagger vẫn chạy.
     {
       apply(compiler) {
-        const tsLoaderPath = require.resolve('ts-loader');
+        // So theo đường dẫn: ts-loader là phụ thuộc của @nx/webpack, không khai ở package.json gốc.
         const tsRule = compiler.options.module.rules.find(
-          (rule) => rule && rule.loader === tsLoaderPath,
+          (rule) => rule && /[\\/]ts-loader[\\/]/.test(rule.loader ?? ''),
         );
         if (!tsRule)
           throw new Error(

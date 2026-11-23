@@ -134,9 +134,6 @@ ADMIN_AUTH_HEADER="Authorization: Bearer $ADMIN_ACCESS_TOKEN"
 MANAGED_CREATE_BODY="$(json_from_env '{"email":"$MANAGED_EMAIL","password":"$SMOKE_PASSWORD","full_name":"Admin Created"}')"
 MANAGED_LOGIN_BODY="$(json_from_env '{"email":"$MANAGED_EMAIL","password":"$SMOKE_PASSWORD"}')"
 
-call_api GET /admin/users "" -H "Authorization: Bearer $USER_ACCESS_TOKEN"
-check_status "token fan gọi GET /admin/users → 403" 403
-
 call_api POST /admin/users "$MANAGED_CREATE_BODY" -H "$ADMIN_AUTH_HEADER"
 MANAGED_USER_ID="$(body_field id)"
 record_check "admin tạo fan 201, is_deleted=false, không có password_hash" "$([[ "$HTTP_STATUS" == 201 && -n "$MANAGED_USER_ID" && "$(body_field is_deleted)" == false ]] && ! grep -q password_hash "$WORK_DIR/body" && echo 1 || echo 0)"
@@ -145,6 +142,8 @@ record_check "admin tạo trùng email → 409 EMAIL_EXISTS" "$([[ "$HTTP_STATUS
 
 call_api GET "/admin/users?search=$MANAGED_EMAIL" "" -H "$ADMIN_AUTH_HEADER"
 record_check "tìm theo email → total 1, đúng id" "$([[ "$HTTP_STATUS" == 200 && "$(body_field total)" == 1 && "$(body_field items.0.id)" == "$MANAGED_USER_ID" ]] && echo 1 || echo 0)"
+call_api GET "/admin/users?page=1000000000000000000" "" -H "$ADMIN_AUTH_HEADER"
+check_status "page quá lớn → 400 (không phải 500)" 400
 call_api GET "/admin/users/$MANAGED_USER_ID" "" -H "$ADMIN_AUTH_HEADER"
 record_check "xem chi tiết fan 200" "$([[ "$HTTP_STATUS" == 200 && "$(body_field email)" == "$MANAGED_EMAIL" ]] && echo 1 || echo 0)"
 
@@ -168,6 +167,9 @@ call_api POST /auth/login "$MANAGED_LOGIN_BODY"
 MANAGED_REFRESH_TOKEN="$(body_field refresh_token)"
 MANAGED_ACCESS_TOKEN="$(body_field access_token)"
 check_status "mở khóa xong đăng nhập lại được" 200
+# Token fan đang đăng nhập (không phải token đã logout ở trên) gọi API admin.
+call_api GET /admin/users "" -H "Authorization: Bearer $MANAGED_ACCESS_TOKEN"
+check_status "token fan gọi GET /admin/users → 403" 403
 
 call_api DELETE "/admin/users/$MANAGED_USER_ID" "" -H "$ADMIN_AUTH_HEADER"
 check_status "admin xóa mềm fan 204" 204

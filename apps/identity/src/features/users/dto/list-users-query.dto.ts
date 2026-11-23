@@ -9,7 +9,10 @@ import {
   Max,
   Min,
 } from 'class-validator';
-import { ADMIN_USERS_MAX_PAGE_SIZE } from '../../../common/constants';
+import {
+  ADMIN_USERS_MAX_PAGE,
+  ADMIN_USERS_MAX_PAGE_SIZE,
+} from '../../../common/constants';
 import { ACCOUNT_STATUSES, type AccountStatus } from '../entities/user.entity';
 
 // Query string luôn là chuỗi: "true"/"false" đổi sang boolean, chuỗi khác giữ nguyên để IsBoolean báo lỗi.
@@ -22,6 +25,7 @@ export class ListUsersQueryDto {
   @Type(() => Number)
   @IsInt()
   @Min(1)
+  @Max(ADMIN_USERS_MAX_PAGE) // page quá lớn làm OFFSET vượt bigint của Postgres → lỗi 500
   page?: number;
 
   @IsOptional()
