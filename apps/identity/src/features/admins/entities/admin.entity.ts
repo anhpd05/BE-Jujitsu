@@ -1,19 +1,12 @@
-import {
-  Column,
-  CreateDateColumn,
-  Entity,
-  JoinColumn,
-  ManyToOne,
-  PrimaryColumn,
-  UpdateDateColumn,
-} from 'typeorm';
+import { TimestampedEntity } from '@org/configuration/timestamped.entity';
+import { Column, Entity, JoinColumn, ManyToOne, PrimaryColumn } from 'typeorm';
 import { Role } from '../../roles/entities/role.entity';
 import type { AccountStatus } from '../../users/entities/user.entity';
 
 // Email không trùng (không phân biệt hoa thường): index uq_admins_email_ci trên lower("email") nằm trong migration init,
 // decorator không khai được index theo biểu thức nên không có ở đây.
 @Entity('admins')
-export class Admin {
+export class Admin extends TimestampedEntity {
   @PrimaryColumn({ length: 35 })
   id!: string;
 
@@ -36,10 +29,4 @@ export class Admin {
   @ManyToOne(() => Role, { onDelete: 'RESTRICT' })
   @JoinColumn({ name: 'role_id', foreignKeyConstraintName: 'fk_admins_role' })
   role!: Role;
-
-  @CreateDateColumn({ name: 'created_at', type: 'timestamptz' })
-  createdAt!: Date;
-
-  @UpdateDateColumn({ name: 'updated_at', type: 'timestamptz' })
-  updatedAt!: Date;
 }

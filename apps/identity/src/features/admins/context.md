@@ -5,6 +5,7 @@ Tài khoản quản trị CMS. Mỗi admin có một role; quyền của admin l
 ## Dữ liệu sở hữu
 
 - Bảng: `admins` (cột `role_id` trỏ `roles`)
+- `created_at`, `updated_at`, `deleted_at` từ `TimestampedEntity`; chưa có API xóa mềm admin.
 
 ## API
 

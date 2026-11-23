@@ -11,6 +11,7 @@ import { InitIdentity1763700000000 } from './1763700000000-init-identity';
 import { AlignRolePermissionsJunction1795423884264 } from './1795423884264-AlignRolePermissionsJunction';
 import { DropAccountChecks1795426124620 } from './1795426124620-DropAccountChecks';
 import { DropPermissionMethodCheck1795427075146 } from './1795427075146-DropPermissionMethodCheck';
+import { AddTimestampsAndSoftDelete1795442432445 } from './1795442432445-AddTimestampsAndSoftDelete';
 
 export const IDENTITY_ENTITIES = [User, Admin, Role, Permission];
 
@@ -20,6 +21,7 @@ export const IDENTITY_MIGRATIONS = [
   AlignRolePermissionsJunction1795423884264,
   DropAccountChecks1795426124620,
   DropPermissionMethodCheck1795427075146,
+  AddTimestampsAndSoftDelete1795442432445,
 ];
 
 // Tạo DataSource (kết nối TypeORM) tới `databaseUrl`, chỉ nạp entity và migration của identity.

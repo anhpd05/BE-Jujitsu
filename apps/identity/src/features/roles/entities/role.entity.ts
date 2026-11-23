@@ -1,3 +1,4 @@
+import { TimestampedEntity } from '@org/configuration/timestamped.entity';
 import type { RoleCode } from '@org/guards/auth.model';
 import {
   Column,
@@ -11,7 +12,7 @@ import { Permission } from '../../permissions/entities/permission.entity';
 
 @Entity('roles')
 @Index('uq_roles_code', ['code'], { unique: true })
-export class Role {
+export class Role extends TimestampedEntity {
   @PrimaryGeneratedColumn()
   id!: number;
 

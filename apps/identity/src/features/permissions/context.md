@@ -6,6 +6,7 @@ luôn thấy đủ quyền gán cho role mà không phải khai tay.
 ## Dữ liệu sở hữu
 
 - Bảng: `permissions` (một quyền = method + mẫu route không có `/api`; unique theo `method`, `path`)
+- `created_at`, `updated_at`, `deleted_at` từ `TimestampedEntity`; đồng bộ không xóa mềm quyền.
 
 ## API
 
