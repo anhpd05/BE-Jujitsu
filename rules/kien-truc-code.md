@@ -1,7 +1,8 @@
 # Kiến trúc code NestJS: abstract, kế thừa, tách lớp
 
 Đọc trước khi viết module mới (entity, repository, service, controller) hoặc hợp đồng dùng chung giữa app và lib.
-Mục tiêu: code đọc là hiểu, không luộm thuộm, không mỗi người một kiểu.
+Mục tiêu: code đọc là hiểu, không luộm thuộm, không mỗi người một kiểu. Đặt file ở thư mục nào: xem
+[cau-truc-app.md](cau-truc-app.md).
 
 ## Tài liệu tham khảo
 
@@ -90,10 +91,7 @@ Hợp đồng app ↔ lib làm cùng kiểu, ví dụ `AccessTokenVerifier` (`li
 
 ## Ngoại lệ đã biết
 
-`identity` (Phase 4–7, tháng 11/2026) chưa có lớp repository riêng: `UsersService`, `AdminsService` đóng vai repository
-(chỉ query, không nghiệp vụ), nghiệp vụ nằm ở `AuthService`, `MeService`. Chấp nhận vì identity không có CRUD chung.
-Thêm bảng hoặc CRUD mới cho identity thì làm theo luật trên.
-
-Repository chỉ có 1–2 lệnh đặc thù, không có CRUD chung (ví dụ `PermissionsRepository.upsertPermissions` của identity):
+Repository chỉ có vài lệnh đặc thù, không có CRUD chung (ví dụ `PermissionsRepository`, `UsersRepository`,
+`AdminsRepository` của identity):
 viết class `@Injectable` thường, inject thẳng class đó, chưa cần `abstract class` + `BaseRepository`. Khi repository
 bắt đầu có CRUD (tạo, sửa, xóa, tìm, phân trang) thì chuyển sang mẫu ở trên.

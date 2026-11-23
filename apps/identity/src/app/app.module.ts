@@ -6,13 +6,13 @@ import { TypeOrmModule } from '@nestjs/typeorm';
 import { RedisModule } from '@org/configuration/redis.module';
 import { buildTypeOrmModuleOptions } from '@org/configuration/typeorm.options';
 import { AccessTokenGuard, AccessTokenVerifier } from '@org/guards/auth.guard';
-import { AuthModule } from '../auth/auth.module';
 import { validateEnv } from '../config/env.validation';
-import { HealthController } from '../health/health.controller';
-import { MeModule } from '../me/me.module';
-import { PermissionsModule } from '../permissions/permissions.module';
-import { TokenModule } from '../token/token.module';
-import { TokenService } from '../token/token.service';
+import { HealthController } from '../core/health/health.controller';
+import { AuthModule } from '../features/auth/auth.module';
+import { PermissionsModule } from '../features/permissions/permissions.module';
+import { RolesModule } from '../features/roles/roles.module';
+import { SessionModule } from '../features/session/session.module';
+import { TokenService } from '../features/session/token.service';
 
 @Module({
   imports: [
@@ -30,10 +30,10 @@ import { TokenService } from '../token/token.service';
     }),
     RedisModule,
     TerminusModule,
-    // Module tính năng; users, admins, session, login-attempts được các module này import.
-    TokenModule,
+    // Module tính năng (src/features); users, admins được AuthModule import.
+    SessionModule,
     AuthModule,
-    MeModule,
+    RolesModule,
     PermissionsModule,
   ],
   controllers: [HealthController],

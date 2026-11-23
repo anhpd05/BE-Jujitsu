@@ -16,7 +16,7 @@ module.exports = {
       main: './src/main.ts', // bắt đầu đọc từ file này, rồi lần theo các lệnh import để tìm các file khác
       // dist/cli.js: lệnh migrate/seed chạy ngoài NestJS (nx run identity:migrate | identity:seed)
       additionalEntryPoints: [
-        { entryName: 'cli', entryPath: './src/database/cli.ts' },
+        { entryName: 'cli', entryPath: './src/core/database/cli.ts' },
       ],
       tsConfig: './tsconfig.app.json',
       assets: ['./src/assets'], // chép nguyên thư mục assets sang thư mục vào bản build
