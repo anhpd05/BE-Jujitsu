@@ -53,8 +53,10 @@ Làm **theo cấu trúc** của MMA, **nhưng sửa 3 chỗ** ở mục "Khác M
       SQL thô không tự lọc `deleted_at`.
     - Ngoại lệ: bảng nối ManyToMany (vd. `role_permissions`) không có 3 cột này. TypeORM không lọc xóa mềm khi nạp
       liên kết qua bảng nối; gỡ liên kết thì xóa hẳn dòng nối.
-13. **`module` của `@AdminRoute({ module, name })` = tên thư mục feature chứa controller** (vd. `'users'`). Đây là
-    nhãn nhóm quyền trên CMS, FE tự đặt tên hiển thị; guard kiểm theo `method + path`.
+13. **`module` của `@AdminRoute({ module, name })` lấy từ `ADMIN_MODULES`** (`@org/configuration/admin-modules`), không
+    viết chuỗi tại controller: `@AdminRoute({ module: ADMIN_MODULES.USERS, name: 'Xem danh sách fan' })`. Feature mới có
+    route admin thì thêm khóa vào `ADMIN_MODULES`, giá trị = tên thư mục feature chứa controller (vd. `USERS: 'users'`).
+    Đây là nhãn nhóm quyền trên CMS, FE tự đặt tên hiển thị; guard kiểm theo `method + path`.
 
 ## Khác MMA (3 chỗ phải sửa khi làm theo)
 

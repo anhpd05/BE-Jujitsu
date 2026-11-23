@@ -19,7 +19,7 @@ Tài khoản fan: bảng `users`, API quản lý fan cho admin CMS và nghiệp 
 
 - Feature trong app: không
 - Được dùng bởi: `auth` (`UsersService.createUser` khi đăng ký; `Repository<User>` để đăng nhập, đọc/sửa `/me`)
-- Lib: `@org/guards` (`@AdminRoute`, `module = 'users'`), `@org/configuration` (`TimestampedEntity`, Redis)
+- Lib: `@org/guards` (`@AdminRoute`), `@org/configuration` (`ADMIN_MODULES.USERS` = `'users'`, `TimestampedEntity`, Redis)
 
 ## Luật nghiệp vụ chính
 
