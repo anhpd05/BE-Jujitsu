@@ -1,13 +1,15 @@
 import { readFile } from 'node:fs/promises';
 import { Injectable, type OnModuleInit } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
+import {
+  ACCESS_TOKEN_REQUIRED_CLAIMS,
+  parseAccessTokenPayload,
+} from '@org/guards/access-token-claims';
 import type { AccessTokenVerifier } from '@org/guards/auth.guard';
 import {
-  ACCOUNT_TYPES,
   JWT_ALG,
   JWT_AUDIENCE,
   JWT_ISSUER,
-  ROLE_CODES,
   SUPER_ADMIN,
   type IAccessTokenPayload,
   type AccountType,
@@ -107,29 +109,11 @@ export class TokenService implements OnModuleInit, AccessTokenVerifier {
         algorithms: [JWT_ALG],
         issuer: JWT_ISSUER,
         audience: JWT_AUDIENCE,
-        requiredClaims: ['exp', 'iat', 'sub', 'sid', 'type'],
+        requiredClaims: [...ACCESS_TOKEN_REQUIRED_CLAIMS],
       },
     );
     if (protectedHeader.kid !== this.kid) throw new Error('kid không khớp');
-    if (!ACCOUNT_TYPES.some((t) => t === payload.type)) {
-      throw new Error('type không hợp lệ');
-    }
-    if (typeof payload.sub !== 'string') throw new Error('sub không hợp lệ');
-    if (typeof payload.sid !== 'string') throw new Error('sid không hợp lệ');
-    // roles phải là mảng: chuỗi "XSUPER_ADMIN" mà để lọt thì .includes() thành tìm chuỗi con.
-    const roles: unknown = payload.roles;
-    if (
-      roles !== undefined &&
-      !(Array.isArray(roles) && roles.every((r) => ROLE_CODES.includes(r)))
-    ) {
-      throw new Error('roles không hợp lệ');
-    }
-    if (payload.perms !== undefined && !isPermissionList(payload.perms)) {
-      throw new Error('perms không hợp lệ');
-    }
-    // Các trường trên vừa kiểm xong; jose chỉ biết payload là JWTPayload chung.
-    const checked = payload as unknown as IAccessTokenPayload;
-    return checked;
+    return parseAccessTokenPayload(payload);
   }
 
   // Trả cho JwksController: chỉ n, e (khóa công khai), không có d, p, q... của khóa bí mật.
@@ -151,18 +135,4 @@ export class TokenService implements OnModuleInit, AccessTokenVerifier {
       throw new Error(`Không đọc được ${name}: ${String(code)}`);
     }
   }
-}
-
-// Kiểm giá trị có đúng dạng danh sách quyền ({ method, path } đều là chuỗi) không; trả true/false.
-function isPermissionList(value: unknown): value is IPermissionClaim[] {
-  return (
-    Array.isArray(value) &&
-    value.every(
-      (p) =>
-        typeof p === 'object' &&
-        p !== null &&
-        typeof p.method === 'string' &&
-        typeof p.path === 'string',
-    )
-  );
 }

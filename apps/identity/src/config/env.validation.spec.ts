@@ -6,6 +6,7 @@ const VALID = {
   JWT_PRIVATE_KEY_PATH: 'k/p.pem',
   JWT_PUBLIC_KEY_PATH: 'k/q.pem',
   REFRESH_TOKEN_HMAC_KEY: 'a'.repeat(64),
+  TRUST_PROXY_HOPS: '2',
 };
 
 describe('validateEnv', () => {
@@ -20,6 +21,7 @@ describe('validateEnv', () => {
     expect(validateEmptyEnv).toThrow('DATABASE_URL');
     expect(validateEmptyEnv).toThrow('REDIS_URL');
     expect(validateEmptyEnv).toThrow('JWT_PRIVATE_KEY_PATH');
+    expect(validateEmptyEnv).toThrow('TRUST_PROXY_HOPS');
   });
 
   it('DATABASE_URL sai dạng thì lỗi không chứa mật khẩu', () => {
@@ -34,6 +36,13 @@ describe('validateEnv', () => {
     expect(() =>
       validateEnv({ ...VALID, REFRESH_TOKEN_HMAC_KEY: 'a'.repeat(63) }),
     ).toThrow('REFRESH_TOKEN_HMAC_KEY');
+  });
+
+  it('TRUST_PROXY_HOPS là số nguyên không âm', () => {
+    expect(validateEnv(VALID).TRUST_PROXY_HOPS).toBe(2);
+    expect(() => validateEnv({ ...VALID, TRUST_PROXY_HOPS: '-1' })).toThrow(
+      'TRUST_PROXY_HOPS',
+    );
   });
 });
 

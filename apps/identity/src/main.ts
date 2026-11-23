@@ -1,6 +1,7 @@
 import { Logger, ValidationPipe } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { NestFactory } from '@nestjs/core';
+import type { NestExpressApplication } from '@nestjs/platform-express';
 import { setupSwagger } from '@org/configuration/swagger';
 import { API_PREFIX } from '@org/guards/auth.model';
 import cookieParser from 'cookie-parser';
@@ -10,10 +11,17 @@ import { AppModule } from './app/app.module';
 async function bootstrap() {
   // abortOnError: false — mặc định Nest tự log rồi thoát khi dựng module lỗi, nên .catch bên dưới
   // không chạy. Tắt đi để env sai, DB không lên, cổng bị chiếm đều về cùng một chỗ.
-  const app = await NestFactory.create(AppModule, { abortOnError: false });
+  const app = await NestFactory.create<NestExpressApplication>(AppModule, {
+    abortOnError: false,
+  });
 
   // Đóng DB, Redis khi tắt app. Trên Windows chỉ Ctrl+C (SIGINT) hoạt động, SIGTERM thì không.
   app.enableShutdownHooks();
+
+  // Khóa đăng nhập theo email + IP cần IP thật của người dùng (@Ip() = req.ip). Express bỏ đúng TRUST_PROXY_HOPS IP
+  // của proxy mình ở cuối X-Forwarded-For; không đặt `true` vì khi đó IP client tự ghi ở đầu danh sách được tin.
+  const config = app.get(ConfigService);
+  app.set('trust proxy', config.getOrThrow<number>('TRUST_PROXY_HOPS'));
 
   app.use(cookieParser()); // refresh token của admin CMS nằm trong cookie HttpOnly
   // Không có ValidationPipe thì client gửi được cả status, password_hash... (R2).
@@ -31,7 +39,7 @@ async function bootstrap() {
   // Guard bỏ đúng tiền tố này khi so quyền (toPermissionPath), nên dùng chung một hằng.
   app.setGlobalPrefix(API_PREFIX);
   setupSwagger(app, 'identity');
-  const port = app.get(ConfigService).getOrThrow<number>('PORT');
+  const port = config.getOrThrow<number>('PORT');
   await app.listen(port);
 
   // Báo cho Nx biết server đã sẵn sàng khi chạy `nx serve` (code do generator của Nx sinh).

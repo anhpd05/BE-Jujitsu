@@ -1,6 +1,11 @@
 // @Type của class-transformer cần Reflect.getMetadata; app có sẵn qua Nest, test chạy riêng file này thì không.
 import 'reflect-metadata';
-import { plainToInstance, Type } from 'class-transformer';
+import {
+  MAX_TRUST_PROXY_HOPS,
+  parseEnvNumber,
+  validateEnvClass,
+} from '@org/configuration/env-validation';
+import { Transform, Type } from 'class-transformer';
 import {
   IsByteLength,
   IsInt,
@@ -8,7 +13,6 @@ import {
   Matches,
   Max,
   Min,
-  validateSync,
 } from 'class-validator';
 
 class DbEnv {
@@ -39,6 +43,14 @@ class AppEnv extends DbEnv {
       'REFRESH_TOKEN_HMAC_KEY phải là 64 ký tự hex (openssl rand -hex 32)',
   })
   REFRESH_TOKEN_HMAC_KEY!: string;
+
+  // Số proxy của mình đứng trước identity (VPS: Traefik + gateway = 2; máy dev: gateway = 1). Bắt buộc:
+  // đặt sai thì khóa đăng nhập theo email + IP đọc nhầm IP (mọi người chung IP gateway, hoặc tin IP client tự ghi).
+  @Transform(parseEnvNumber)
+  @IsInt()
+  @Min(0)
+  @Max(MAX_TRUST_PROXY_HOPS)
+  TRUST_PROXY_HOPS!: number;
 }
 
 // Biến cho lệnh seed: chỉ cần DB và tài khoản SUPER_ADMIN, không cần JWT/Redis.
@@ -53,24 +65,9 @@ class SeedEnv extends DbEnv {
   SEED_SUPER_ADMIN_PASSWORD!: string;
 }
 
-// Chuyển env thô thành object của class `Cls` và kiểm tra; sai thì ném một lỗi liệt kê mọi biến sai.
-function validate<T extends object>(
-  Cls: new () => T,
-  raw: Record<string, unknown>,
-): T {
-  const env = plainToInstance(Cls, raw);
-  const errors = validateSync(env);
-  if (errors.length > 0) {
-    // Chỉ lấy message (có tên biến), không in e.value: chuỗi kết nối chứa mật khẩu DB.
-    const lines = errors.flatMap((e) => Object.values(e.constraints ?? {}));
-    throw new Error(`Cấu hình môi trường sai:\n- ${lines.join('\n- ')}`);
-  }
-  return env;
-}
-
 // Kiểm env cho app chạy; trả env đã ép kiểu (PORT là số), sai thì ném lỗi.
 export const validateEnv = (raw: Record<string, unknown>) =>
-  validate(AppEnv, raw);
+  validateEnvClass(AppEnv, raw);
 // Kiểm env cho lệnh seed; trả env hợp lệ, sai thì ném lỗi.
 export const validateSeedEnv = (raw: Record<string, unknown>) =>
-  validate(SeedEnv, raw);
+  validateEnvClass(SeedEnv, raw);
