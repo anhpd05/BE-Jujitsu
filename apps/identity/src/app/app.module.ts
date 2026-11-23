@@ -13,6 +13,7 @@ import { PermissionsModule } from '../features/permissions/permissions.module';
 import { RolesModule } from '../features/roles/roles.module';
 import { SessionModule } from '../features/session/session.module';
 import { TokenService } from '../features/session/token.service';
+import { UsersModule } from '../features/users/users.module';
 
 @Module({
   imports: [
@@ -30,9 +31,10 @@ import { TokenService } from '../features/session/token.service';
     }),
     RedisModule,
     TerminusModule,
-    // Module tính năng (src/features); users, admins được AuthModule import.
+    // Module tính năng (src/features); AdminsModule được AuthModule import.
     SessionModule,
     AuthModule,
+    UsersModule,
     RolesModule,
     PermissionsModule,
   ],

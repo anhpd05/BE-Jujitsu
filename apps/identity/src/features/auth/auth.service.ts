@@ -1,6 +1,5 @@
 import { randomBytes } from 'node:crypto';
 import {
-  ConflictException,
   HttpException,
   Injectable,
   Logger,
@@ -11,18 +10,17 @@ import {
 import { InjectRepository } from '@nestjs/typeorm';
 import type { AccountType, IAuthUser } from '@org/guards/auth.model';
 import * as bcrypt from 'bcrypt';
-import { QueryFailedError, Raw, Repository } from 'typeorm';
+import { Raw, Repository } from 'typeorm';
 import { BCRYPT_COST, BCRYPT_MAX_BYTES } from '../../common/constants';
-import { generateId, normalizeEmail } from '../../common/utils';
+import { normalizeEmail } from '../../common/utils';
 import { Admin } from '../admins/entities/admin.entity';
 import { SessionService } from '../session/session.service';
 import { TokenService } from '../session/token.service';
 import { User } from '../users/entities/user.entity';
+import { UsersService } from '../users/users.service';
 import type { RegisterDto } from './dto/register.dto';
 import { LoginAttemptsService } from './login-attempts.service';
 import { LoginLockedError, type IIssuedTokens } from './types/auth.types';
-
-const POSTGRES_UNIQUE_VIOLATION = '23505'; // mã lỗi Postgres khi trùng unique index
 
 // Tài khoản fan hoặc admin; `type` cho biết `row` là User hay Admin.
 type Account = { type: 'user'; row: User } | { type: 'admin'; row: Admin };
@@ -39,6 +37,7 @@ export class AuthService implements OnModuleInit {
     private readonly sessions: SessionService,
     private readonly loginAttempts: LoginAttemptsService,
     private readonly tokens: TokenService,
+    private readonly userAccounts: UsersService,
   ) {}
 
   // Lúc khởi động: tạo sẵn hash giả dùng khi email không tồn tại.
@@ -49,20 +48,7 @@ export class AuthService implements OnModuleInit {
 
   // Tạo tài khoản fan: băm mật khẩu bằng bcrypt rồi lưu; trả id, email, full_name, phone (email trùng thì lỗi 409).
   async register(dto: RegisterDto) {
-    const user = this.users.create({
-      id: generateId('us'),
-      email: dto.email,
-      passwordHash: await bcrypt.hash(dto.password, BCRYPT_COST),
-      fullName: dto.full_name,
-      phone: dto.phone ?? null,
-    });
-    try {
-      await this.users.save(user);
-    } catch (err) {
-      // Không kiểm "email có chưa" trước rồi mới insert: 2 request cùng lúc sẽ cùng lọt. Để unique index chặn.
-      if (isUniqueViolation(err)) throw new ConflictException('EMAIL_EXISTS');
-      throw err;
-    }
+    const user = await this.userAccounts.createUser(dto);
     return {
       id: user.id,
       email: user.email,
@@ -279,16 +265,4 @@ function invalidRefreshTokenError() {
 // So lower(email) để Postgres dùng được unique index uq_users_email_ci / uq_admins_email_ci (index tạo trên lower(email)).
 function lowerEmailEquals(email: string) {
   return Raw((column) => `lower(${column}) = :email`, { email });
-}
-
-// Kiểm lỗi có phải do trùng unique index của Postgres không.
-function isUniqueViolation(err: unknown): boolean {
-  if (!(err instanceof QueryFailedError)) return false;
-  const driverError: unknown = err.driverError;
-  return (
-    typeof driverError === 'object' &&
-    driverError !== null &&
-    'code' in driverError &&
-    driverError.code === POSTGRES_UNIQUE_VIOLATION
-  );
 }

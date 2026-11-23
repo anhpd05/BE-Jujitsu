@@ -1,23 +1,29 @@
 # Users
 
-Tài khoản fan (người dùng app). Hiện chỉ có entity và module cho `auth` đọc ghi DB; chưa có API CRUD riêng.
+Tài khoản fan: bảng `users`, API quản lý fan cho admin CMS và nghiệp vụ tạo fan dùng chung với đăng ký.
 
 ## Dữ liệu sở hữu
 
-- Bảng: `users` (tạo bằng migration `core/database/1763700000000-init-identity.ts`)
+- Bảng `users`: `created_at`, `updated_at`, `deleted_at` từ `TimestampedEntity`.
+- Sau PATCH, DELETE hoặc restore: xóa khóa Redis `identity:profile:user:<id>` (cache `/me` của `auth`).
 
-## API
+## API (prefix `/api`; qua gateway `/api/identity/...`)
 
-Chưa có. Route liên quan fan nằm ở `auth` (`/auth/*`, `/me`).
+| Method             | Path                       |
+| ------------------ | -------------------------- |
+| GET, POST          | `/admin/users`             |
+| GET, PATCH, DELETE | `/admin/users/:id`         |
+| POST               | `/admin/users/:id/restore` |
+
+`SUPER_ADMIN` hoặc admin được gán quyền đúng `method + path`. Sáu quyền nằm trong nhóm `module = 'users'`.
 
 ## Phụ thuộc
 
-- Feature trong app: không
-- Được dùng bởi: `auth` (import `UsersModule`, inject `Repository<User>`)
+- `auth` dùng `UsersService.createUser` khi đăng ký và `Repository<User>` để đăng nhập, đọc/sửa `/me`.
+- Lib: `@org/guards` (`@AdminRoute`), `@org/configuration` (`TimestampedEntity`, Redis).
 
 ## Luật nghiệp vụ chính
 
-- `auth.service.ts`, `me.service.ts` làm việc với bảng qua `Repository<User>`: tìm theo email kèm `passwordHash`, tìm theo id, tạo fan, sửa `full_name`/`phone`.
-- `password_hash` là cột `select: false`: chỉ truy vấn đăng nhập ở `auth.service.ts` chọn (`select`) lấy ra.
-- Email so bằng `lower(email)` để dùng index `uq_users_email_ci`; trùng email do unique index chặn, trả 409 `EMAIL_EXISTS`.
-- `status`: `ACTIVE` hoặc `LOCKED` (`AccountStatus`).
+- Xóa mềm: login/refresh từ chối tài khoản đã xóa; access token còn hạn vẫn qua guard. PATCH `/me` không sửa dòng đã xóa.
+- Email fan đã xóa vẫn bị giữ bởi `uq_users_email_ci`: tạo trùng → 409 `EMAIL_EXISTS`.
+- PATCH, DELETE chỉ tác động fan chưa xóa; restore fan chưa xóa trả tài khoản hiện tại. Không trả `password_hash`.

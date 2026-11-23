@@ -22,6 +22,10 @@ export const LOGIN_LOCK_SECONDS = 10 * 60;
 // Cache hồ sơ /me
 export const PROFILE_CACHE_TTL_SECONDS = 60 * 60;
 
+// Danh sách fan cho admin (GET /admin/users)
+export const ADMIN_USERS_DEFAULT_PAGE_SIZE = 20;
+export const ADMIN_USERS_MAX_PAGE_SIZE = 100;
+
 // Healthcheck: DB treo thì /health trả 503 sau thời gian này, không treo theo
 export const DB_PING_TIMEOUT_MS = 1500;
 

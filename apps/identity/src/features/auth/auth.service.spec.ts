@@ -11,6 +11,7 @@ import type {
 } from '../session/session.service';
 import type { TokenService } from '../session/token.service';
 import type { User } from '../users/entities/user.entity';
+import type { UsersService } from '../users/users.service';
 import { AuthService } from './auth.service';
 import type { LoginAttemptsService } from './login-attempts.service';
 import { LoginLockedError } from './types/auth.types';
@@ -94,6 +95,7 @@ function createAuthServiceWithMocks() {
     sessions as unknown as SessionService,
     loginAttempts as unknown as LoginAttemptsService,
     tokens as unknown as TokenService,
+    { createUser: jest.fn() } as unknown as UsersService,
   );
   return { service, users, admins, sessions, loginAttempts, tokens };
 }

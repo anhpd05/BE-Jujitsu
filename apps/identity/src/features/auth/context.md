@@ -19,12 +19,12 @@ khẩu. Fan nhận refresh token trong body, admin nhận trong cookie HttpOnly 
 
 ## Phụ thuộc
 
-- Feature trong app: `users`, `admins`, `session` (tạo, xoay, kết thúc phiên; ký access token)
+- Feature trong app: `users` (`UsersService.createUser` khi đăng ký), `admins`, `session` (quản lý phiên và ký access token)
 - Lib: `@org/guards` (`@Public`, `@UserRoute`, `@AdminRoute`), `@org/configuration` (Redis)
 
 ## Luật nghiệp vụ chính
 
 - Sai `LOGIN_MAX_FAILURES` lần trong cửa sổ theo (loại tài khoản + email + IP) → khóa tạm, trả 429 + `Retry-After` (Lua ở `login-attempts.script.ts`).
 - Sai email, sai mật khẩu, tài khoản `LOCKED` cùng trả `INVALID_CREDENTIALS`; luôn đúng 1 lần bcrypt để không lộ email có hay không.
-- Làm mới token luôn đọc Postgres (không dùng cache hồ sơ): tài khoản vừa bị khóa không lấy được token mới.
+- Làm mới token đọc Postgres: fan bị khóa hoặc xóa mềm không lấy được token mới. `PATCH /me` không sửa fan đã xóa mềm.
 - Lỗi DB/Redis trả 503 `AUTH_UNAVAILABLE`; sửa hồ sơ xong xóa cache, xóa hỏng thì 503.

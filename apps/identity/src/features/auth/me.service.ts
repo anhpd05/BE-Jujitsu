@@ -11,7 +11,7 @@ import {
   type RedisClient,
 } from '@org/configuration/redis.module';
 import { SUPER_ADMIN } from '@org/guards/auth.model';
-import { Repository } from 'typeorm';
+import { IsNull, Repository } from 'typeorm';
 import { PROFILE_CACHE_TTL_SECONDS, REDIS_KEYS } from '../../common/constants';
 import { Admin } from '../admins/entities/admin.entity';
 import { User } from '../users/entities/user.entity';
@@ -97,7 +97,12 @@ export class MeService {
     changes: { fullName?: string; phone?: string },
   ) {
     // changes chỉ chứa trường có giá trị (controller đã lọc): TypeORM 1.x báo lỗi khi gặp undefined.
-    await this.users.update({ id: userId }, changes);
+    // update() không tự lọc dòng đã xóa mềm: thêm deletedAt IsNull() để fan đã xóa (token còn hạn) không sửa được dòng đó.
+    const result = await this.users.update(
+      { id: userId, deletedAt: IsNull() },
+      changes,
+    );
+    if (!result.affected) throw new NotFoundException('PROFILE_NOT_FOUND');
     // Xóa cache SAU khi ghi DB: lần đọc kế tiếp lấy dữ liệu mới. Xóa hỏng thì báo lỗi, không trả dữ liệu cũ.
     try {
       await this.redis.del(REDIS_KEYS.profile('user', userId));
