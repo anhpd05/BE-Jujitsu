@@ -12,6 +12,8 @@
 - **Không bật `synchronize: true`**: DB dùng chung, app của người đang chạy entity cũ có thể xóa cột người khác vừa thêm.
 - Entity không dùng `@Check`. Cột chỉ nhận vài giá trị cố định của bảng mới viết `@Column({ type: 'enum', enum: [...] })`.
   Xem [kien-truc-code.md](kien-truc-code.md) luật 10.
+- Entity kế thừa `TimestampedEntity` (`created_at`, `updated_at`, `deleted_at`), không khai lại 3 cột này; xóa bằng
+  `softDelete()`. Xem [kien-truc-code.md](kien-truc-code.md) luật 12.
 
 ## Các bước
 
@@ -29,8 +31,10 @@ Ví dụ thêm bảng `tickets` vào `identity`. Sửa bảng cũ làm y hệt, 
 2. **Viết entity** `src/features/tickets/entities/ticket.entity.ts`:
 
    ```ts
+   import { TimestampedEntity } from '@org/configuration/timestamped.entity';
+
    @Entity('tickets')
-   export class Ticket {
+   export class Ticket extends TimestampedEntity {
      @PrimaryColumn({ length: 35 })
      id!: string;
 

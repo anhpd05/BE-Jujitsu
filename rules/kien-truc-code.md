@@ -43,6 +43,18 @@ Làm **theo cấu trúc** của MMA, **nhưng sửa 3 chỗ** ở mục "Khác M
     `AccountStatus = 'ACTIVE' | 'LOCKED'`, `PermissionMethod`).
 11. **Test đơn vị** giả `Repository<Entity>` bằng object thường chứa `jest.fn()`, hoặc dùng `getRepositoryToken(Entity)`
     trong Nest testing module.
+12. **Mọi entity Postgres kế thừa `TimestampedEntity`** (`@org/configuration/timestamped.entity`): 3 cột `created_at`,
+    `updated_at`, `deleted_at` (như `timestamps` của Mongoose, thêm xóa mềm). Không khai lại 3 cột này.
+    - Xóa dữ liệu nghiệp vụ bằng `softDelete()`, khôi phục bằng `restore()`; không dùng `delete()`.
+    - `find`, `findOne`, `findOneBy` và QueryBuilder SELECT mặc định bỏ dòng đã xóa. Muốn thấy cả dòng đã xóa thì
+      dùng `withDeleted: true` hoặc `.withDeleted()`.
+    - `update()` không tự lọc: thêm `deletedAt: IsNull()` vào điều kiện để chỉ sửa dòng chưa xóa. `softDelete()` tự lọc.
+    - Không dùng SQL thô (`repository.query`, `dataSource.query`) để đọc hoặc ghi dữ liệu nghiệp vụ của bảng có xóa mềm:
+      SQL thô không tự lọc `deleted_at`.
+    - Ngoại lệ: bảng nối ManyToMany (vd. `role_permissions`) không có 3 cột này. TypeORM không lọc xóa mềm khi nạp
+      liên kết qua bảng nối; gỡ liên kết thì xóa hẳn dòng nối.
+13. **`module` của `@AdminRoute({ module, name })` = tên thư mục feature chứa controller** (vd. `'users'`). Đây là
+    nhãn nhóm quyền trên CMS, FE tự đặt tên hiển thị; guard kiểm theo `method + path`.
 
 ## Khác MMA (3 chỗ phải sửa khi làm theo)
 
@@ -50,7 +62,7 @@ Làm **theo cấu trúc** của MMA, **nhưng sửa 3 chỗ** ở mục "Khác M
 | ------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------- |
 | `interface PermissionsRepositoryInterface` + `provide: 'PermissionsRepositoryInterface'` + `@Inject('...')` + `import * as ...` | Không có lớp repository; service khai `@InjectRepository(Permission) private readonly permissions: Repository<Permission>` | Không chuỗi, không `@Inject` riêng, không lớp bọc |
 | `dto: T \| any`, `dto as any`, `order as any`, `findOne` trả `as T` dù có thể `null`                                            | Kiểu `DeepPartial<T>`, `Partial<T>`; `findOneBy` trả `T \| null`; service tự ném `NotFoundException`                       | TypeScript bắt được lỗi thật                      |
-| `id: number` và `is_deleted` cố định trong base                                                                                 | Mỗi entity khai `id` riêng (chuỗi `us_...` ở identity); xóa mềm chỉ ở bảng cần                                             | Bảng identity dùng id chuỗi, không xóa mềm        |
+| `id: number` và `is_deleted` cố định trong base                                                                                 | Mỗi entity tự khai `id`; xóa mềm bằng `deleted_at` của `TimestampedEntity` (luật 12)                                       | Một cột cho biết đã xóa chưa và xóa lúc nào       |
 
 ## Mẫu
 

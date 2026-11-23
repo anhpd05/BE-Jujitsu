@@ -7,9 +7,9 @@
 Theo **code của lib có dùng decorator của Nest không** (`@Injectable()`, `@Module()`, `@Catch()`), không theo "có logic
 hay không":
 
-| Lib chứa | Generator |
-|---|---|
-| Hằng số, kiểu dữ liệu, hàm thường (`constants`, `contracts`, `utils`) | `@nx/js:library` |
+| Lib chứa                                                                                                                          | Generator          |
+| --------------------------------------------------------------------------------------------------------------------------------- | ------------------ |
+| Hằng số, kiểu dữ liệu, hàm thường (`constants`, `contracts`, `utils`)                                                             | `@nx/js:library`   |
 | Guard, interceptor, middleware, module Nest (`configuration`, `guards`, `decorators`, `interceptors`, `middlewares`, `messaging`) | `@nx/nest:library` |
 
 ```bash
@@ -39,7 +39,7 @@ Generator vẫn sinh kiểu barrel và thiếu khai báo; repo này không dùng
 ```
 
 - [ ] Riêng lib `@nx/nest`: generator **không** khai `@nestjs/common` dù `<tên>.module.ts` import nó. Thêm vào
-  `libs/<tên>/package.json`:
+      `libs/<tên>/package.json`:
 
 ```jsonc
 "dependencies": {
@@ -52,7 +52,7 @@ Generator vẫn sinh kiểu barrel và thiếu khai báo; repo này không dùng
 ```
 
 - [ ] Lib mới còn là khung rỗng thì jest báo `0 matches` và `test` lỗi. Xóa file spec mẫu của generator (không viết
-  spec cho module rỗng), rồi bật `passWithNoTests` trong `libs/<tên>/package.json`:
+      spec cho module rỗng), rồi bật `passWithNoTests` trong `libs/<tên>/package.json`:
 
 ```jsonc
 "nx": {
@@ -62,10 +62,12 @@ Generator vẫn sinh kiểu barrel và thiếu khai báo; repo này không dùng
 ```
 
 - [ ] Thêm provider, guard, hàm thật đầu tiên vào lib thì viết test cho hành vi đó cạnh file (`*.spec.ts`) và gỡ
-  `passWithNoTests`.
+      `passWithNoTests`.
 - [ ] `npm install`, rồi `npx nx run-many -t lint test build -p <tên>` chạy được.
 
 ## Không làm
 
 - [ ] Không tạo lib chứa entity TypeORM hay schema Mongoose dùng chung (trái "mỗi service một kho riêng", R4). Entity nằm
-  trong module dùng nó: `apps/<app>/src/modules/<module>/entities/`.
+      trong module dùng nó: `apps/<app>/src/modules/<module>/entities/`.
+      Ngoại lệ: abstract class chỉ khai cột dùng chung, không có `@Entity` (vd. `TimestampedEntity` trong `libs/configuration`).
+      Mỗi service vẫn tự khai bảng của mình.

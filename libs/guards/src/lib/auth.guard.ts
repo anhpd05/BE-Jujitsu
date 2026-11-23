@@ -18,7 +18,7 @@ import {
   type IAuthUser,
 } from './auth.model';
 
-// Nhóm + tên quyền hiện trên CMS, ví dụ { module: 'Fan', name: 'Xem danh sách fan' }.
+// Nhóm + tên quyền hiện trên CMS, ví dụ { module: 'users', name: 'Xem danh sách fan' }.
 export interface IPermissionLabel {
   module: string;
   name: string;
@@ -42,7 +42,7 @@ export const Public = () =>
 export const UserRoute = () =>
   SetMetadata(ROUTE_ACCESS_METADATA, { kind: 'user' } satisfies RouteAccess);
 
-// @AdminRoute({ module: 'Fan', name: 'Xem danh sách fan' }): kiểm quyền theo method + path;
+// @AdminRoute({ module: 'users', name: 'Xem danh sách fan' }): kiểm quyền theo method + path;
 // AdminRouteScanner tìm ra route này; hiện chỉ identity ghi route của chính nó vào bảng permissions (PermissionSyncService).
 // @AdminRoute('ANY_ADMIN'): mọi admin (logout, /admin/me).
 export const AdminRoute = (access: 'ANY_ADMIN' | IPermissionLabel) => {

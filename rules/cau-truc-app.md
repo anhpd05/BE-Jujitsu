@@ -163,7 +163,7 @@ trong cùng commit.
 features/
 ├── auth/          register, login, refresh, logout (/auth, /admin/auth); /me, /admin/me; chặn dò mật khẩu
 ├── session/       phiên Redis, ký access token, xoay refresh token, /.well-known/jwks.json; TokenService là AccessTokenVerifier cho guard toàn app
-├── users/         bảng users (entity, module export `TypeOrmModule` cho `auth`)
+├── users/         bảng users; API admin quản lý fan (/admin/users); UsersService.createUser dùng chung cho đăng ký
 ├── admins/        bảng admins (entity, module export `TypeOrmModule` cho `auth`)
 ├── roles/         bảng roles, role_permissions (thêm controller, service khi có CRUD role)
 └── permissions/   bảng permissions, đồng bộ danh mục quyền từ route admin lúc khởi động
