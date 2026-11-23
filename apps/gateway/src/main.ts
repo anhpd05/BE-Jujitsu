@@ -37,7 +37,7 @@ async function bootstrap() {
   // Số proxy của mình đứng trước (Traefik). Express bỏ đúng chừng đó IP ở cuối X-Forwarded-For để ra IP người dùng;
   // không đặt `true` vì khi đó IP đầu danh sách (client tự ghi được) bị coi là IP thật.
   app.set('trust proxy', config.getOrThrow<number>('TRUST_PROXY_HOPS'));
-  app.disable('x-powered-by');
+  app.disable('x-powered-by'); // Express không gửi header X-Powered-By: Express, tránh lộ thông tin cho hacker.
 
   // Các bước gắn bằng app.use chạy theo đúng thứ tự gọi, và chạy trước router của Nest:
   // mã request + log → CORS → kiểm JWT → xóa x-user-* → proxy /api/<service>/** → còn lại vào route của gateway.
@@ -52,7 +52,9 @@ async function bootstrap() {
   // enableCors gắn middleware cors ngay lúc gọi; preflight OPTIONS được trả 204 tại đây, không tới service.
   app.enableCors({
     origin: config.getOrThrow<string[]>('CORS_ORIGINS'),
-    credentials: true, // CMS gửi cookie refresh token của admin
+    // Cho trình duyệt gửi kèm cookie (refresh token của admin CMS). FE phải bật axios `withCredentials: true`
+    // hoặc fetch `credentials: 'include'`, không thì cookie không được gửi.
+    credentials: true,
     exposedHeaders: [REQUEST_ID_HEADER], // cho JS của FE đọc mã request để báo lỗi
     maxAge: CORS_PREFLIGHT_MAX_AGE_SECONDS,
   });

@@ -154,13 +154,19 @@ Push lên `main` là tự lên VPS, không ai bấm tay. Code hỏng không bao 
   giết; có `init` thì gỡ container cũ trong ~1 giây.
 
 **Biến môi trường:** giá trị thật điền trong Coolify → Environment Variables, **không** ghi vào git. Compose chỉ có chỗ
-trống `${TÊN:?}` (bắt buộc). Biến của identity cần điền trong Coolify:
+trống `${TÊN:?}` (bắt buộc). Biến cần điền trong Coolify:
 
-| Biến trong Coolify                | Giá trị                                                                                              |
-| --------------------------------- | ---------------------------------------------------------------------------------------------------- |
-| `IDENTITY_DATABASE_URL`           | `postgresql://identity_user:<IDENTITY_DB_PASSWORD trong /opt/vijj/.env>@postgresdb:5432/identity_db` |
-| `IDENTITY_REDIS_URL`              | `redis://:<REDIS_IDENTITY_PASSWORD trong /opt/vijj/.env>@redis-identity:6379`                        |
-| `IDENTITY_REFRESH_TOKEN_HMAC_KEY` | 64 ký tự hex sinh riêng cho VPS (`openssl rand -hex 32`), khác khóa máy dev                          |
+| Biến trong Coolify                | Giá trị                                                                                                                                                                           |
+| --------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `IDENTITY_DATABASE_URL`           | `postgresql://identity_user:<IDENTITY_DB_PASSWORD trong /opt/vijj/.env>@postgresdb:5432/identity_db`                                                                              |
+| `IDENTITY_REDIS_URL`              | `redis://:<REDIS_IDENTITY_PASSWORD trong /opt/vijj/.env>@redis-identity:6379`                                                                                                     |
+| `IDENTITY_REFRESH_TOKEN_HMAC_KEY` | 64 ký tự hex sinh riêng cho VPS (`openssl rand -hex 32`), khác khóa máy dev                                                                                                       |
+| `COMPETITION_DATABASE_URL`        | `postgresql://competition_user:<COMPETITION_DB_PASSWORD trong /opt/vijj/.env>@postgresdb:5432/competition_db`                                                                     |
+| `COMPETITION_MONGO_URL`           | `mongodb://competition_content_user:<COMPETITION_CONTENT_DB_PASSWORD trong /opt/vijj/.env>@mongodb:27017/competition_content_db?authSource=competition_content_db&replicaSet=rs0` |
+| `COMPETITION_REDIS_URL`           | `redis://redis-competition:6379` (không mật khẩu; `16381` chỉ là cổng publish cho máy dev qua Tailscale)                                                                          |
+
+Competition ghi thẳng trong compose: `JWKS_URL`.
+`LOG_REQUEST_BODY` mặc định `true`; muốn tắt thì thêm `LOG_REQUEST_BODY=false` trong Coolify.
 
 Đường dẫn khóa JWT ghi thẳng trong compose (`/run/keys/jwt-private.pem`, `/run/keys/jwt-public.pem`); cặp khóa sinh riêng
 cho VPS ở `/opt/vijj/keys/identity/` (bind mount read-only vào `/run/keys`, không đưa vào image), user `node` (uid 1000)

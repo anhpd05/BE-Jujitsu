@@ -52,10 +52,12 @@ export async function connectRedis(
 @Module({
   providers: [
     {
-      provide: REDIS_CLIENT,
-      inject: [ConfigService],
+      provide: REDIS_CLIENT, // cất kết quả dưới nhãn REDIS_CLIENT
+      inject: [ConfigService], // trước khi gọi hàm bên dưới, lấy ConfigService đưa vào làm tham số
       useFactory: (config: ConfigService) =>
-        connectRedis(config.getOrThrow<string>('REDIS_URL')),
+        // Hàm tạo giá trị cho nhãn REDIS_CLIENT; Nest gọi một lần lúc khởi động và chờ kết nối xong.
+        // Kết nối lỗi hoặc quá 10 giây thì app dừng khởi động (CONNECT_TIMEOUT_MS), không treo.
+        connectRedis(config.getOrThrow<string>('REDIS_URL')), // đọc biến REDIS_URL trong .env
     },
   ],
   exports: [REDIS_CLIENT],
