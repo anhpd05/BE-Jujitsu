@@ -48,10 +48,11 @@ trong mạng Docker đều là `6379`:
 | `competition` | `redis://<IP Tailscale>:16381`             | `redis://redis-competition:6379`          | Không; dự phòng, chưa dùng                                        |
 | `identity`    | `redis://:<mật-khẩu>@<IP Tailscale>:16382` | `redis://:<mật-khẩu>@redis-identity:6379` | AOF `always`, volume `redis_identity_data`; 512mb, `volatile-ttl` |
 
-Mật khẩu `redis-identity` trên VPS sinh riêng trong `/opt/vijj/.env`, khác mật khẩu máy dev. Test tích hợp của identity
-dùng Redis local thay vì Redis chung:
-`DB_BIND_IP=127.0.0.1 docker compose -f docker-compose.infra.yml up -d redis-identity` → `127.0.0.1:16382`. Biến shell
-ghi đè `DB_BIND_IP` của `.env` (đang là IP Tailscale của VPS, không có trên máy dev nên bind sẽ lỗi).
+Mật khẩu `redis-identity` trên VPS sinh riêng trong `/opt/vijj/.env`. Máy dev không chạy Redis local: `nx serve`, smoke
+và test của identity đều dùng `redis-identity` trên VPS (`REDIS_URL` trong `apps/identity/.env`). Test có Redis thật
+(`login-attempts`, `session`) chạy ở database 14 và 15, app chạy ở database 0 nên test không xóa dữ liệu app. Hai người
+chạy test cùng lúc có thể xóa khóa test của nhau (test đỏ ngẫu nhiên): chạy lại là được. Các khóa và dữ liệu: xem
+`Insigh/05-redis-identity-cac-khoa-va-du-lieu.md` ở thư mục `BTL-vijj`.
 
 Service chỉ dùng Redis của chính nó. Khi `competition` bắt đầu cần dữ liệu phải còn sau restart: đổi `command` của
 `redis-competition` sang AOF và thêm volume như `redis-scoring`.
@@ -61,6 +62,16 @@ RedisInsight chỉ bind `127.0.0.1:5540` trên VPS: mở qua SSH tunnel (`ssh -L
 biến `RI_REDIS_HOST1..3` trong compose), xuất hiện sau khi đồng ý điều khoản ở lần mở đầu. Thêm tay thì cũng điền tên
 service và cổng `6379`, không điền `<IP Tailscale>:1637x`. `redis-identity` cố ý không có trong RedisInsight; cần xem thì
 thêm tay ở máy dev.
+
+## Dữ liệu test trên VPS
+
+Stack trên VPS là môi trường chung để cả nhóm làm BTL, không có người dùng thật. Vì vậy:
+
+- Smoke test, test tay qua API, thử FE đều chạy thẳng vào DB và Redis trên VPS. Dữ liệu sinh ra **để lại** cho cả nhóm
+  xem (vd. user `user<số giây>@gmail.com` của `scripts/identity-smoke.sh`), không xóa sau khi chạy.
+- Tài khoản test: `user@gmail.com`, `user1@gmail.com`, `user2@gmail.com`… mật khẩu chung `12345678`, để ai cũng đăng nhập
+  vào xem được. Tên, số điện thoại… cũng bịa, không dùng thông tin cá nhân thật.
+- Vẫn giữ luật ở `AGENTS.md`: không DROP, TRUNCATE, xóa hàng loạt hay sửa dữ liệu của người khác khi chưa hỏi nhóm.
 
 ## RabbitMQ
 
@@ -117,7 +128,7 @@ Push lên `main` là tự lên VPS, không ai bấm tay. Code hỏng không bao 
                ghcr.io/anhpd05/be-jujitsu-<service>:latest  và  :<mã commit>
 ③ job "deploy": POST Deploy webhook của Coolify kèm token           secrets COOLIFY_WEBHOOK, COOLIFY_TOKEN
 ④ Coolify đọc docker-compose.apps.yml từ GitHub, kéo 5 image :latest, thay container (gián đoạn ~3 giây)
-⑤ https://api.aixstar.bond → coolify-proxy (Traefik, HTTPS Let's Encrypt) → gateway:3000
+⑤ https://api.anhpddev.com (và api.aixstar.bond tới khi FE chuyển xong) → coolify-proxy (Traefik, HTTPS Let's Encrypt) → gateway:3000
 ```
 
 - Trang quản trị: `https://coolify.aixstar.bond` → Projects `vijj` → `production` → resource `be-jujitsu`: xem log từng
@@ -130,9 +141,15 @@ Push lên `main` là tự lên VPS, không ai bấm tay. Code hỏng không bao 
 - Container app vào mạng `default` của Coolify (Traefik gọi gateway) và `vijj-nw` (gọi DB bằng tên service, xem đầu
   file). Gateway không vào `vijj-nw`. Không container app nào publish cổng ra VPS; chỉ Traefik mở 80/443.
 - Gateway gọi service bằng tên service trong mạng `default`: `IDENTITY_URL=http://identity:3001`,
-  `COMPETITION_URL=http://competition:3002`, `COMMERCE_URL=http://commerce:3004` ghi thẳng trong compose (không phải bí mật,
-  không điền Coolify). Healthcheck gateway gọi `/api/health`. Sau deploy kiểm `https://api.aixstar.bond/api/health` và
-  trang `https://api.aixstar.bond/api/docs`.
+  `COMPETITION_URL=http://competition:3002`, `COMMERCE_URL=http://commerce:3004`,
+  `JWKS_URL=http://identity:3001/api/.well-known/jwks.json`, `CORS_ORIGINS` (web được gọi API kèm cookie, không có `/`
+  cuối) ghi thẳng trong compose (không phải bí mật, không điền Coolify). Healthcheck gateway gọi `/api/health`. Sau deploy
+  kiểm `https://api.anhpddev.com/api/health` và trang `https://api.anhpddev.com/api/docs`.
+- `TRUST_PROXY_HOPS` = số proxy của mình đứng trước app, để app đọc IP thật của người dùng từ `X-Forwarded-For` (khóa
+  đăng nhập theo email + IP của identity cần IP này). VPS: gateway `1` (Traefik), identity `2` (Traefik + gateway); máy
+  dev: gateway `0`, identity `1`. **Thêm một lớp proxy (ví dụ bật proxy Cloudflare) thì tăng số ở cả gateway lẫn
+  identity.** Không đặt `true`: khi đó app tin IP client tự ghi. Identity không publish cổng, chỉ nhận request qua gateway;
+  có đường vào ngắn hơn (bỏ qua gateway) thì số này sai.
 - `init: true` cho mọi service: `node` là tiến trình số 1 thì bỏ qua SIGTERM, Docker chờ 30 giây/container rồi mới
   giết; có `init` thì gỡ container cũ trong ~1 giây.
 
