@@ -37,12 +37,22 @@ export const ADMIN_REFRESH_COOKIE_OPTIONS: CookieOptions = {
 
 // Tên khóa Redis. Mọi khóa đều có TTL vì redis-identity dùng volatile-ttl.
 export const SESSION_KEY_PREFIX = 'identity:session:';
+
+// Ghép đuôi khóa đăng nhập sai: loại tài khoản, email, IP (vd. user:a@x.com:203.0.113.5).
+// IPv6 có ":" trùng dấu tách cấp của tên khóa nên đổi thành "-" (::1 → --1). Sau khi đổi, IP không còn ":", nên dấu ":"
+// cuối cùng luôn tách email với IP: hai cặp email + IP khác nhau không ra cùng một khóa.
+function buildLoginKeyTail(type: AccountType, email: string, ip: string) {
+  return `${type}:${email}:${ip.replaceAll(':', '-')}`;
+}
+
 // Mỗi hàm bên dưới nhận id và trả tên khóa Redis tương ứng (chỉ ghép chuỗi, không gọi Redis).
 export const REDIS_KEYS = {
   session: (sid: string) => SESSION_KEY_PREFIX + sid, // key lưu thông tin một phiên đăng nhập (chủ phiên, đời và nonce của refresh token)
   accountSessions: (type: AccountType, accountId: string) =>
     `identity:account-sessions:${type}:${accountId}`, // key lưu danh sách sessionId của một tài khoản (để đẩy ra khi đăng nhập quá số phiên)
-  loginFail: (tail: string) => `identity:login-fail:${tail}`, // key lưu số lần đăng nhập thất bại trong cửa sổ LOGIN_FAIL_WINDOW_SECONDS
-  loginLock: (tail: string) => `identity:login-lock:${tail}`, // key đánh dấu đang bị khóa đăng nhập (tự hết sau LOGIN_LOCK_SECONDS)
-  profile: (type: AccountType, id: string) => `identity:profile:${type}:${id}`, // key lưu hồ sơ /me của một tài khoản (có cache)
+  loginFail: (type: AccountType, email: string, ip: string) =>
+    `identity:login-fail:${buildLoginKeyTail(type, email, ip)}`, // key lưu số lần đăng nhập thất bại trong cửa sổ LOGIN_FAIL_WINDOW_SECONDS
+  loginLock: (type: AccountType, email: string, ip: string) =>
+    `identity:login-lock:${buildLoginKeyTail(type, email, ip)}`, // key đánh dấu đang bị khóa đăng nhập (tự hết sau LOGIN_LOCK_SECONDS)
+  profile: (type: AccountType, id: string) => `identity:profile:${type}:${id}`, // key Hash lưu hồ sơ /me của một tài khoản (có cache)
 };
