@@ -2,8 +2,8 @@
 # Kiểm nhanh toàn bộ API của identity đang chạy (mặc định http://localhost:3001/api).
 #   npx nx serve identity   (cửa sổ khác, đợi "Application is running")
 #   bash scripts/identity-smoke.sh
-# Không in mật khẩu/token. Mỗi lần chạy để lại 1 user smoke.<timestamp>@example.com trong DB chung (không có API xóa).
-# Tài khoản admin lấy từ SEED_SUPER_ADMIN_* trong apps/identity/.env.
+# Không in token, mật khẩu admin. Mỗi lần chạy để lại 1 user user<số giây>@gmail.com / 12345678 trong DB chung cho cả nhóm
+# đăng nhập xem (quy ước dữ liệu test: rules/ha-tang-docker.md). Tài khoản admin lấy từ SEED_SUPER_ADMIN_* trong apps/identity/.env.
 set -euo pipefail
 
 IDENTITY_API_URL="${IDENTITY_URL:-http://localhost:3001/api}"
@@ -48,8 +48,9 @@ json_from_env() { node -e "process.stdout.write(JSON.stringify(JSON.parse(proces
 # Đọc 1 biến từ .env (không source cả file, không eval: ký tự $ ` trong mật khẩu không bị bash chạy).
 read_env_file_value() { node -e "const line=require('fs').readFileSync(process.argv[1],'utf8').split(/\r?\n/).find(row=>row.startsWith(process.argv[2]+'='));process.stdout.write(line?line.slice(process.argv[2].length+1).replace(/^([\"'])(.*)\1$/,'\$2'):'')" "$ENV_FILE" "$1"; }
 
-export SMOKE_EMAIL="smoke.$(date +%s)@example.com"
-export SMOKE_PASSWORD="$(node -e "process.stdout.write(require('crypto').randomBytes(12).toString('base64url'))")"
+# Quy ước dữ liệu test của nhóm: userN@gmail.com / 12345678; N là số giây để mỗi lần chạy ra email mới.
+export SMOKE_EMAIL="user$(date +%s)@gmail.com"
+export SMOKE_PASSWORD="12345678"
 export SMOKE_EMAIL_UPPERCASE="${SMOKE_EMAIL^^}"
 export WRONG_PASSWORD="wrong-$SMOKE_PASSWORD"
 export SEED_SUPER_ADMIN_EMAIL="$(read_env_file_value SEED_SUPER_ADMIN_EMAIL)"

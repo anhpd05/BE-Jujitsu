@@ -189,7 +189,7 @@ Lấy từ bảng trách nhiệm trong `README.md`. **Là gợi ý, chốt khi v
 | App                                  | Trạng thái                                                                                                            |
 | ------------------------------------ | --------------------------------------------------------------------------------------------------------------------- |
 | `identity`                           | Theo cây này                                                                                                          |
-| `gateway`                            | Chưa chuyển: `health/` → `core/health/`, `proxy/` → `features/proxy/`; làm sau khi `feat/swagger-docs` vào `main`     |
+| `gateway`                            | Theo cây này: `core/health/`, `features/proxy/`                                                                       |
 | `competition`, `commerce`, `scoring` | Còn khung Nx (`app/app.controller.ts`, `app.service.ts`); feature đầu tiên viết thẳng vào `features/`, xóa 2 file mẫu |
 
 ## 10. Checklist thêm feature

@@ -95,11 +95,10 @@ Sao lưu PostgreSQL và MongoDB hằng ngày lên Cloud Storage.
 
 ## Bắt đầu
 
-Yêu cầu: Node.js 24.11+, npm 10+, Docker.
+Yêu cầu: Node.js 24.11+, npm 10+, Tailscale (vào được VPS của nhóm).
 
 ```bash
-cp .env.example .env                          # điền mật khẩu (file .env không commit)
-docker compose -f docker-compose.infra.yml up -d --wait   # MongoDB, PostgreSQL, 4 Redis, RabbitMQ, pgAdmin, RedisInsight
+cp apps/identity/.env.example apps/identity/.env   # điền chuỗi kết nối DB, Redis trên VPS (file .env không commit)
 npm install
 npx nx serve identity                         # build và chạy một service
 npx nx run-many -t serve -p identity gateway  # chạy nhiều service
@@ -109,9 +108,9 @@ npx nx graph                                  # đồ thị phụ thuộc giữa
 Mọi lệnh `npx nx ...` chạy trong thư mục `BE-Jujitsu/` (nơi có `nx.json`), ví dụ `D:\ClaudeCGV\BTL-vijj\BE-Jujitsu`.
 Chạy ở thư mục cha `BTL-vijj/` sẽ báo `The current directory isn't part of an Nx workspace`: `cd BE-Jujitsu` rồi chạy lại.
 
-Hạ tầng dev chỉ mở cổng trên `127.0.0.1`: MongoDB `27019`, PostgreSQL `5432`, Redis `16379`/`16380`/`16381`/`16382` (`16382` là `redis-identity`, có mật khẩu), RabbitMQ
-`5672`, pgAdmin `http://localhost:5050`, RedisInsight `http://localhost:5540`, quản trị RabbitMQ `http://localhost:15672`.
-Chuỗi kết nối cho máy dev và cho Docker/VPS ở
+Máy dev không chạy DB, Redis local: chạy service, smoke và test đều nối thẳng tới hạ tầng trên VPS qua Tailscale
+(`docker-compose.infra.yml` chạy trên VPS). Dữ liệu test để lại cho cả nhóm xem; tài khoản test `user@gmail.com`,
+`user1@gmail.com`… mật khẩu `12345678`. Chuỗi kết nối và luật dữ liệu test ở
 [rules/ha-tang-docker.md](rules/ha-tang-docker.md).
 
 Kiểm tra trước khi gửi thay đổi:
@@ -127,8 +126,8 @@ Một trang xem API của cả dự án, có ô chọn service (identity, compet
 
 | Chạy ở đâu                                                                    | Địa chỉ                             |
 | ----------------------------------------------------------------------------- | ----------------------------------- |
-| Máy dev (`npx nx run-many -t serve -p gateway identity competition commerce`) | `http://localhost:3000/api/docs`    |
-| VPS                                                                           | `https://api.aixstar.bond/api/docs` |
+| Máy dev (`npx nx run-many -t serve -p gateway identity competition commerce`) | `http://localhost:3100/api/docs`    |
+| VPS                                                                           | `https://api.anhpddev.com/api/docs` |
 
 Bấm **Authorize**, dán access token một lần: "Try it out" của mọi route gửi kèm `Authorization: Bearer <token>`.
 
@@ -137,21 +136,41 @@ Cơ chế:
 - Mỗi service gọi `setupSwagger(app, '<service>')` (`libs/configuration/src/lib/swagger.ts`) sau `setGlobalPrefix`. Hàm này
   quét controller/DTO của chính service và mở `/<prefix>/docs-json`. Thêm route thì tài liệu tự có, không viết thêm
   decorator Swagger.
-- Gateway chuyển `/api/<service>/**` sang service đó (`apps/gateway/src/proxy/`, thư viện `http-proxy-middleware`), cắt
-  sau 10 giây (504), service không trả lời thì 503, xóa header `x-user-*` của client. Trang `/api/docs` của gateway tải
+- Gateway chuyển `/api/<service>/**` sang service đó (mục "Gateway" bên dưới). Trang `/api/docs` của gateway tải
   `docs-json` từng service qua chính proxy này.
-- Địa chỉ service: máy dev dùng `http://localhost:<cổng>`; VPS dùng tên container (`IDENTITY_URL=http://identity:3001`…
-  trong `docker-compose.apps.yml`).
 
 Quy ước để tài liệu đủ thông tin (plugin `@nestjs/swagger/plugin` bật trong `webpack.config.js` của từng service):
 
 - DTO là **class** trong file `*.dto.ts` (entity `*.entity.ts`), controller trong `*.controller.ts`; sai đuôi tên thì body
   hiện trống. Comment `/** ... */` trên route và field thành mô tả.
 - Service đặt prefix `api/<service>` (competition, commerce đã làm). Identity còn prefix `api` nên gateway tạm bỏ
-  `/identity` khỏi path (cờ `stripName` trong `apps/gateway/src/proxy/services.ts`); đổi prefix identity thì xóa cờ.
-- Thêm service mới vào gateway: 1 mục trong `SERVICE_ROUTES`, biến `<SERVICE>_URL` cho gateway trong compose; trong service
-  gọi `setupSwagger`, bật plugin và đặt `"emitDeclarationOnly": false` trong `tsconfig.app.json` (thiếu thì build báo
-  `TypeScript emitted no output`).
+  `/identity` khỏi path (cờ `stripName` trong `apps/gateway/src/features/proxy/services.ts`); đổi prefix identity thì xóa cờ.
+- Thêm service mới vào gateway: 1 mục trong `SERVICE_ROUTES`, biến `<SERVICE>_URL` trong `config/env.validation.ts` của
+  gateway và trong compose; trong service gọi `setupSwagger`, bật plugin và đặt `"emitDeclarationOnly": false` trong
+  `tsconfig.app.json` (thiếu thì build báo `TypeScript emitted no output`).
+
+## Gateway
+
+Điểm vào duy nhất của API (`apps/gateway`). Không có nghiệp vụ, không đọc body, không kiểm quyền (quyền do guard của từng
+service kiểm). Mỗi request đi qua các bước theo thứ tự (`apps/gateway/src/main.ts`):
+
+| Bước | Việc                                                                                                         |
+| ---- | ------------------------------------------------------------------------------------------------------------ |
+| 1    | Sinh mã request mới (`x-request-id`, bỏ mã client gửi), gửi xuống service và trả về FE; ghi log Start        |
+| 2    | CORS: chỉ origin trong `CORS_ORIGINS`, cho gửi cookie; preflight `OPTIONS` trả 204 tại gateway               |
+| 3    | Có `Authorization` thì kiểm chữ ký JWT bằng JWKS của identity: sai, hết hạn → 401; không tải được JWKS → 503 |
+| 4    | Xóa header `x-user-*` của client, chuyển `/api/<service>/**` sang service, thêm `X-Forwarded-For/Proto/Host` |
+| 5    | Trả nguyên response của service (kể cả `Set-Cookie`), bỏ `X-Powered-By`; ghi log End khi gửi xong            |
+
+- Lỗi do gateway tự trả có dạng `{ statusCode, code, message, requestId, service: 'gateway' }`: 401 `UNAUTHORIZED`,
+  404 `NOT_FOUND`, 503 `SERVICE_UNAVAILABLE` (service tắt), 504 `GATEWAY_TIMEOUT` (service chưa trả header nào sau
+  10 giây; service đã bắt đầu trả rồi treo thì gateway chỉ đóng kết nối). Lỗi của service chuyển nguyên.
+- Log: mỗi request một cặp dòng `→ METHOD path ip=... [mã]` và `← status METHOD path <nơi trả lời> <ms>ms user=... [mã]`;
+  5xx là `error`, 4xx là `warn`. FE báo lỗi kèm `requestId` thì tìm đúng cặp dòng đó trong log Coolify. Không log
+  `/api/health`, `OPTIONS`, body, query.
+- Biến môi trường: `apps/gateway/.env.example` (chép thành `apps/gateway/.env` khi chạy máy dev, cổng 3100 vì FE dùng
+  3000). Thiếu biến nào thì gateway không khởi động và log ghi tên biến. Trên VPS ghi thẳng trong `docker-compose.apps.yml`.
+- `TRUST_PROXY_HOPS` (gateway và identity): số proxy đứng trước app, xem [rules/ha-tang-docker.md](rules/ha-tang-docker.md).
 
 ## Cấu trúc repository
 

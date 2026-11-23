@@ -1,5 +1,6 @@
-// Test chạy với Redis thật (Lua chỉ kiểm được trên Redis thật). Chỉ chạy khi REDIS_URL trỏ máy local,
-// dùng database 15 (login-attempts dùng 14) và chỉ xóa khóa identity:* ở đó, không đụng dữ liệu dev ở database 0.
+// Test chạy với Redis thật (Lua chỉ kiểm được trên Redis thật) mà REDIS_URL trỏ tới: máy dev là redis-identity trên VPS.
+// Dùng database 15 (login-attempts dùng 14), chỉ xóa khóa identity:* ở đó, không đụng dữ liệu app ở database 0.
+// Không có REDIS_URL (CI) thì bỏ qua. Khóa của lần chạy cuối để lại (đều có TTL) để nhóm xem được trong database 15.
 import { randomBytes } from 'node:crypto';
 import type { ConfigService } from '@nestjs/config';
 import {
@@ -12,8 +13,7 @@ import { SessionService } from './session.service';
 
 const TEST_REDIS_DB = 15;
 const redisUrl = process.env.REDIS_URL ?? '';
-const isLocalRedis = /@(127\.0\.0\.1|localhost):/.test(redisUrl);
-const describeWithRedis = isLocalRedis ? describe : describe.skip;
+const describeWithRedis = redisUrl ? describe : describe.skip;
 
 let redis: RedisClient;
 let sessions: SessionService;
@@ -45,10 +45,7 @@ describeWithRedis(`SessionService (Redis thật, db ${TEST_REDIS_DB})`, () => {
 
   beforeEach(deleteIdentityKeys);
 
-  afterAll(async () => {
-    await deleteIdentityKeys();
-    await redis.close();
-  });
+  afterAll(() => redis.close());
 
   it('đổi token: đời +1, thời hạn phiên không bị kéo dài', async () => {
     const s = await loginAndFindOwner();

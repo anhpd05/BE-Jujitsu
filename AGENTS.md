@@ -24,10 +24,14 @@ Nhóm 3 người: Quân, Tú, anhpd. Code chung repo này (BE) và `BaseWeb-Juji
   migration vẫn được nếu tiện. Sửa schema xong thì báo nhóm và sửa entity cho khớp.
 - Giữ `synchronize: false`: bật lên thì app của người đang chạy entity cũ có thể xóa cột trên DB chung.
 - DB chung chứa dữ liệu của cả nhóm: không DROP, TRUNCATE hay xóa hàng loạt khi chưa hỏi.
+- VPS là môi trường chung để làm BTL, không có người dùng thật: smoke test, test tay, thử FE chạy thẳng vào DB và Redis
+  trên VPS, dữ liệu test để lại cho cả nhóm xem (không dọn sau khi chạy). Tài khoản test `user@gmail.com`,
+  `user1@gmail.com`, `user2@gmail.com`… mật khẩu `12345678`. Chi tiết: [rules/ha-tang-docker.md](rules/ha-tang-docker.md)
+  mục "Dữ liệu test trên VPS".
 - Stack DB trên VPS (`/opt/vijj`, compose `docker-compose.infra.yml`): PostgreSQL, MongoDB, RabbitMQ, 4 Redis
   (`redis-scoring`, `redis-commerce`, `redis-competition`, `redis-identity`). `redis-identity` có mật khẩu riêng của VPS
-  (`REDIS_IDENTITY_PASSWORD` trong `/opt/vijj/.env`), cổng `<IP Tailscale>:16382`; test tích hợp identity dùng Redis
-  local `127.0.0.1:16382`.
+  (`REDIS_IDENTITY_PASSWORD` trong `/opt/vijj/.env`), cổng `<IP Tailscale>:16382`. Không test ở Redis local: chạy
+  identity, smoke, test đều dùng Redis này (test ở database 14/15, app ở database 0).
 
 ## Deploy tự động (CI/CD)
 

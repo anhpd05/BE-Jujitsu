@@ -12,6 +12,7 @@ import {
 import { Reflector } from '@nestjs/core';
 import {
   API_PREFIX,
+  BEARER_TOKEN_PATTERN,
   SUPER_ADMIN,
   type IAccessTokenPayload,
   type IAuthUser,
@@ -127,7 +128,7 @@ export class AccessTokenGuard implements CanActivate {
   ): Promise<IAuthUser> {
     const match =
       typeof authorizationHeader === 'string'
-        ? /^Bearer (\S+)$/.exec(authorizationHeader)
+        ? BEARER_TOKEN_PATTERN.exec(authorizationHeader)
         : null;
     if (!match) throw new UnauthorizedException('UNAUTHORIZED');
 

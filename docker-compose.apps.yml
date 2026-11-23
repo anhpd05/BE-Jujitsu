@@ -2,7 +2,7 @@
 #
 #   ① push lên main → GitHub Actions build 5 image, đẩy lên GHCR (job "images" trong ci.yml)
 #   ② Coolify đọc file này → kéo image :latest từ GHCR → chạy 5 container
-#   ③ Traefik (coolify-proxy) nhận https://api.aixstar.bond → chuyển vào gateway:3000
+#   ③ Traefik (coolify-proxy) nhận https://api.anhpddev.com (và api.aixstar.bond tới khi FE chuyển xong) → gateway:3000
 #        domain của gateway điền trong giao diện Coolify, không ghi ở đây
 #
 # Giá trị ${...} điền trong Coolify → Environment Variables. KHÔNG ghi mật khẩu, chuỗi kết nối thật vào file này.
@@ -33,7 +33,7 @@ services:
     image: ghcr.io/anhpd05/be-jujitsu-gateway:latest
     restart: unless-stopped
     init: true
-    # Chỉ khai cổng cho Coolify biết (domain api.aixstar.bond trỏ vào 3000); KHÔNG mở cổng ra ngoài VPS
+    # Chỉ khai cổng cho Coolify biết (domain api.anhpddev.com, api.aixstar.bond trỏ vào 3000); KHÔNG mở cổng ra ngoài VPS
     expose: ['3000']
     environment:
       <<: *common-env
@@ -42,6 +42,12 @@ services:
       IDENTITY_URL: http://identity:3001
       COMPETITION_URL: http://competition:3002
       COMMERCE_URL: http://commerce:3004
+      # Khóa công khai để kiểm chữ ký access token; gateway tải một lần rồi nhớ
+      JWKS_URL: http://identity:3001/api/.well-known/jwks.json
+      # Web được gọi API kèm cookie (CMS, FE); không có / ở cuối
+      CORS_ORIGINS: https://anhpddev.com,https://cms.aixstar.bond,http://localhost:3000
+      # Proxy của mình đứng trước gateway: Traefik. Bật Cloudflare proxy thì tăng 1 ở đây và ở identity
+      TRUST_PROXY_HOPS: 1
     healthcheck:
       <<: *hc
       # Node 24 có sẵn fetch, nên không cần cài curl vào image
@@ -69,6 +75,8 @@ services:
       # Đường dẫn trong container, không bí mật. App đọc 2 file này lúc khởi động; thiếu file thì container thoát ngay.
       JWT_PRIVATE_KEY_PATH: /run/keys/jwt-private.pem
       JWT_PUBLIC_KEY_PATH: /run/keys/jwt-public.pem
+      # Proxy của mình đứng trước identity: Traefik + gateway; để khóa đăng nhập (email + IP) đọc đúng IP người dùng
+      TRUST_PROXY_HOPS: 2
     # Cặp khóa sinh riêng cho VPS ở /opt/vijj/keys/identity (không nằm trong git/image); user node (uid 1000) phải đọc được.
     # Thư mục chưa có thì Docker tự tạo thư mục rỗng → app báo "Không đọc được JWT_PRIVATE_KEY_PATH: ENOENT".
     volumes:

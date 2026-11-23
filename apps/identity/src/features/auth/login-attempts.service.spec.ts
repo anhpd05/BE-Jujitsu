@@ -1,5 +1,6 @@
-// Test chạy với Redis thật, chỉ khi REDIS_URL trỏ máy local. Dùng database 14 (session dùng 15)
-// để 2 file test chạy song song không xóa khóa của nhau.
+// Test chạy với Redis thật mà REDIS_URL trỏ tới (máy dev: redis-identity trên VPS). Dùng database 14 (session dùng 15)
+// để 2 file test chạy song song không xóa khóa của nhau, và không đụng dữ liệu app ở database 0.
+// Không có REDIS_URL (CI) thì bỏ qua. Khóa của lần chạy cuối để lại (đều có TTL) để nhóm xem được trong database 14.
 import {
   connectRedis,
   type RedisClient,
@@ -13,8 +14,7 @@ import { LoginAttemptsService } from './login-attempts.service';
 
 const TEST_REDIS_DB = 14;
 const redisUrl = process.env.REDIS_URL ?? '';
-const isLocalRedis = /@(127\.0\.0\.1|localhost):/.test(redisUrl);
-const describeWithRedis = isLocalRedis ? describe : describe.skip;
+const describeWithRedis = redisUrl ? describe : describe.skip;
 
 let redis: RedisClient;
 let loginAttempts: LoginAttemptsService;
@@ -38,18 +38,17 @@ describeWithRedis(
 
     beforeEach(deleteIdentityKeys);
 
-    afterAll(async () => {
-      await deleteIdentityKeys();
-      await redis.close();
-    });
+    afterAll(() => redis.close());
 
     it('sai dưới ngưỡng trả 0, lần chạm ngưỡng bị khóa; đăng nhập đúng khi đang khóa vẫn bị khóa', async () => {
       const args = ['user', 'a@x.com', '::1'] as const;
-      const keySuffix = 'user:a%40x.com:%3A%3A1';
+      expect(REDIS_KEYS.loginLock(...args)).toBe(
+        'identity:login-lock:user:a@x.com:--1',
+      );
       for (let i = 0; i < LOGIN_MAX_FAILURES - 1; i++) {
         expect(await loginAttempts.recordFailedLogin(...args)).toBe(0);
       }
-      expect(await redis.pTTL(REDIS_KEYS.loginFail(keySuffix))).toBeGreaterThan(
+      expect(await redis.pTTL(REDIS_KEYS.loginFail(...args))).toBeGreaterThan(
         0,
       );
       expect(await loginAttempts.recordFailedLogin(...args)).toBe(
@@ -61,7 +60,7 @@ describeWithRedis(
       expect(await loginAttempts.getLockRemainingMs(...args)).toBeGreaterThan(
         0,
       );
-      expect(await redis.pTTL(REDIS_KEYS.loginLock(keySuffix))).toBeGreaterThan(
+      expect(await redis.pTTL(REDIS_KEYS.loginLock(...args))).toBeGreaterThan(
         0,
       );
     });

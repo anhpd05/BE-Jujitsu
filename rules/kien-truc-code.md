@@ -29,6 +29,10 @@ Làm **theo cấu trúc** của MMA, **nhưng sửa 3 chỗ** ở mục "Khác M
    Bí mật và giá trị theo môi trường ở biến môi trường.
 6. **Đặt tên** theo mục "Đặt tên" trong `AGENTS.md`.
 7. **Mỗi thư mục một việc** (`session/`, `login-attempts/`), không gom 2 việc vào một chỗ.
+8. **Redis: gọi lệnh tường minh như MMA** (`hSet`, `hGetAll`, `hGet`, `zAdd`, `expire`; ghi nhiều khóa cùng lúc thì
+   `multi()...exec()`). Script Lua chỉ viết khi nghiệp vụ phải đọc rồi ghi trong một bước, 2 request cùng lúc không được
+   chen vào giữa: khóa, đếm có ngưỡng (vd. khóa đăng nhập sai, rate limit `INCR` + `EXPIRE` của MMA). Lua đặt trong file
+   `*.script.ts`/`*.scripts.ts` riêng, đầu script ghi rõ `KEYS`, `ARGV`, giá trị trả về.
 
 ## Khác MMA (3 chỗ phải sửa khi làm theo)
 
@@ -95,3 +99,8 @@ Repository chỉ có vài lệnh đặc thù, không có CRUD chung (ví dụ `P
 `AdminsRepository` của identity):
 viết class `@Injectable` thường, inject thẳng class đó, chưa cần `abstract class` + `BaseRepository`. Khi repository
 bắt đầu có CRUD (tạo, sửa, xóa, tìm, phân trang) thì chuyển sang mẫu ở trên.
+
+`identity` (tháng 11/2026) còn dùng Lua cho tạo phiên, đổi refresh token, đăng xuất, khóa đăng nhập sai
+(`features/session/session.scripts.ts`, `features/auth/login-attempts.script.ts`). Đang chạy đúng nên giữ nguyên, chưa đổi theo
+luật 8. Nếu sau này sửa: tạo phiên và đăng xuất đổi sang lệnh thường được; đổi refresh token phải giữ Lua (hoặc WATCH
+trên kết nối riêng), vì 2 tab làm mới cùng lúc cần đúng 1 `ROTATED` + 1 `GRACE` (test trong `session.service.spec.ts`).

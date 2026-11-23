@@ -20,5 +20,19 @@
     "eslint.config.js",
     "eslint.config.cjs",
     "eslint.config.mjs"
+  ],
+  "references": [
+    {
+      "path": "../../libs/middlewares/tsconfig.lib.json"
+    },
+    {
+      "path": "../../libs/guards/tsconfig.lib.json"
+    },
+    {
+      "path": "../../libs/contracts/tsconfig.lib.json"
+    },
+    {
+      "path": "../../libs/configuration/tsconfig.lib.json"
+    }
   ]
 }

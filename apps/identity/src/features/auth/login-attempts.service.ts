@@ -41,10 +41,11 @@ export class LoginAttemptsService {
     email: string,
     ip: string,
   ): Promise<number> {
-    // encodeURIComponent: email/IP có dấu ":" (IPv6) không làm lệch cấu trúc tên khóa.
-    const keySuffix = `${type}:${encodeURIComponent(email)}:${encodeURIComponent(ip)}`;
     const lockRemainingMs = await this.redis.eval(LOGIN_ATTEMPTS_SCRIPT, {
-      keys: [REDIS_KEYS.loginFail(keySuffix), REDIS_KEYS.loginLock(keySuffix)],
+      keys: [
+        REDIS_KEYS.loginFail(type, email, ip),
+        REDIS_KEYS.loginLock(type, email, ip),
+      ],
       arguments: [
         mode,
         String(LOGIN_MAX_FAILURES),
