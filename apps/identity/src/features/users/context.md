@@ -23,7 +23,7 @@ Tài khoản fan: bảng `users`, API quản lý fan cho admin CMS và nghiệp 
 
 ## Luật nghiệp vụ chính
 
-- Xóa mềm: login, refresh từ chối fan đã xóa; `PATCH /me` không sửa dòng đã xóa. Access token còn hạn (≤ 15 phút) vẫn qua guard.
+- Xóa mềm hoặc khóa: login, refresh từ chối; `GET /me`, `PATCH /me` trả 404. Access token còn hạn (≤ 15 phút) vẫn qua guard ở API khác.
 - Khóa/xóa không hủy phiên Redis (quyết định D6): khôi phục hoặc mở khóa trong 7 ngày thì refresh token chưa dùng tới lại dùng được. Đã chấp nhận.
 - Email so bằng `lower(email)`; fan đã xóa vẫn giữ email (`uq_users_email_ci`): tạo trùng → 409 `EMAIL_EXISTS`.
 - PATCH, DELETE chỉ tác động fan chưa xóa (không có/đã xóa → 404 `USER_NOT_FOUND`); restore fan chưa xóa trả luôn.
