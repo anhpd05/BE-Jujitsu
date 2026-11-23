@@ -100,6 +100,16 @@ services:
     environment:
       <<: *common-env
       PORT: 3002
+      # postgresql://competition_user:<COMPETITION_DB_PASSWORD trong /opt/vijj/.env>@postgresdb:5432/competition_db ← điền trong Coolify
+      DATABASE_URL: ${COMPETITION_DATABASE_URL:?}
+      # mongodb://competition_content_user:<COMPETITION_CONTENT_DB_PASSWORD trong /opt/vijj/.env>@mongodb:27017/competition_content_db?authSource=competition_content_db&replicaSet=rs0 ← điền trong Coolify
+      MONGO_URL: ${COMPETITION_MONGO_URL:?}
+      # redis://redis-competition:6379 ← điền trong Coolify (16381 là cổng publish ra Tailscale, chỉ máy dev dùng)
+      REDIS_URL: ${COMPETITION_REDIS_URL:?}
+      # Khóa công khai của identity để kiểm access token
+      JWKS_URL: http://identity:3001/api/.well-known/jwks.json
+      # Ghi body request vào log (trường nhạy cảm bị che); tắt bằng LOG_REQUEST_BODY=false trong Coolify
+      LOG_REQUEST_BODY: ${LOG_REQUEST_BODY:-true}
     networks: [default, vijj-nw]
 
   commerce:
