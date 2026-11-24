@@ -3,9 +3,13 @@
 export const ACCOUNT_TYPES = ['user', 'admin'] as const;
 export type AccountType = (typeof ACCOUNT_TYPES)[number];
 
+// 3 role hệ thống (seed, is_system = true); role tùy biến do SUPER_ADMIN tạo thì mã là chuỗi bất kỳ.
 export const ROLE_CODES = ['SUPER_ADMIN', 'ADMIN', 'STAFF'] as const;
 export type RoleCode = (typeof ROLE_CODES)[number];
 export const SUPER_ADMIN: RoleCode = 'SUPER_ADMIN';
+
+// Độ dài tối đa của mã role: cột roles.code, DTO tạo role và phần kiểm claim roles dùng chung.
+export const ROLE_CODE_MAX_LENGTH = 32;
 
 export const JWT_ALG = 'RS256';
 export const JWT_ISSUER = 'identity';
@@ -23,27 +27,12 @@ export interface IPermissionClaim {
   path: string;
 }
 
-// Method được phép gắn quyền; AdminRouteScanner chặn method khác lúc khởi động, cột permissions.method gõ theo kiểu này.
-export const PERMISSION_METHODS = [
-  'GET',
-  'POST',
-  'PUT',
-  'PATCH',
-  'DELETE',
-] as const;
-export type PermissionMethod = (typeof PERMISSION_METHODS)[number];
-
-// Độ dài tối đa (số ký tự) các cột của bảng permissions: entity identity và AdminRouteScanner dùng chung.
-export const PERMISSION_MODULE_MAX_LENGTH = 32;
-export const PERMISSION_NAME_MAX_LENGTH = 255;
-export const PERMISSION_PATH_MAX_LENGTH = 255;
-
 // Không chứa tên, email, SĐT: ai cầm token cũng đọc được payload.
 export interface IAccessTokenPayload {
   sub: string;
   type: AccountType;
   sid: string;
-  roles?: RoleCode[];
+  roles?: string[];
   perms?: IPermissionClaim[];
   iss: string;
   aud: string | string[];
@@ -56,6 +45,6 @@ export interface IAuthUser {
   id: string;
   type: AccountType;
   sid: string;
-  roles: RoleCode[];
+  roles: string[];
   perms: IPermissionClaim[];
 }

@@ -11,9 +11,13 @@ import {
 } from '@nestjs/common';
 import { DiscoveryModule } from '@nestjs/core';
 import { Test } from '@nestjs/testing';
+import {
+  ALL_PERMISSIONS,
+  type IPermissionDef,
+} from '@org/contracts/permissions';
 import { AdminRouteScanner } from './admin-route-scanner';
 import { AdminRoute, Public, toPermissionPath } from './auth.guard';
-import { API_PREFIX, PERMISSION_MODULE_MAX_LENGTH } from './auth.model';
+import { API_PREFIX } from './auth.model';
 
 interface IRouteRequest {
   route: { path: string };
@@ -22,13 +26,13 @@ interface IRouteRequest {
 // Mỗi route trả lại path mà guard sẽ so (toPermissionPath(req.route.path)), để đối chiếu với kết quả quét.
 @Controller('admin/users')
 class AdminUsersController {
-  @AdminRoute({ module: 'Fan', name: 'Xem danh sách fan' })
+  @AdminRoute('USERS_LIST')
   @Get()
   listUsers(@Req() req: IRouteRequest) {
     return toPermissionPath(req.route.path);
   }
 
-  @AdminRoute({ module: 'Fan', name: 'Khóa fan' })
+  @AdminRoute('USERS_UPDATE')
   @Patch(':id/lock')
   lockUser(@Req() req: IRouteRequest) {
     return toPermissionPath(req.route.path);
@@ -40,6 +44,12 @@ class AdminUsersController {
     return 'ok';
   }
 
+  @AdminRoute('SUPER_ADMIN')
+  @Post('super')
+  superAdminOnly() {
+    return 'ok';
+  }
+
   @Public()
   @Get('count')
   countUsers() {
@@ -47,40 +57,63 @@ class AdminUsersController {
   }
 }
 
-// Decorator đặt trên class: áp cho mọi route; '/' thừa ở đầu, cuối path vẫn ra đúng.
-@AdminRoute({ module: 'Thẻ', name: 'Quản lý thẻ' })
+// '/' thừa ở đầu, cuối path vẫn ra đúng.
 @Controller('/admin/tags/')
 class AdminTagsController {
+  @AdminRoute('USERS_DELETE')
   @Delete('/:id/')
   removeTag(@Req() req: IRouteRequest) {
     return toPermissionPath(req.route.path);
   }
 }
 
-// Các kiểu path Nest/Express 5 xử lý đặc biệt: tham số tùy chọn, wildcard kiểu cũ, '/' lặp.
-@AdminRoute({ module: 'Tệp', name: 'Quản lý tệp' })
+// Các kiểu path Nest/Express 5 xử lý đặc biệt: tham số tùy chọn, wildcard kiểu cũ, '/' lặp. Mỗi hàm một code khác nhau.
 @Controller('admin/files')
 class AdminFilesController {
+  @AdminRoute('USERS_DETAIL')
   @Get('{/:id}')
   getOptionalFile(@Req() req: IRouteRequest) {
     return toPermissionPath(req.route.path);
   }
 
+  @AdminRoute('PERMISSIONS_LIST')
   @Get('legacy/*')
   getLegacyWildcard(@Req() req: IRouteRequest) {
     return toPermissionPath(req.route.path);
   }
 
+  @AdminRoute('ROLES_LIST')
   @Get('all/(.*)')
   getLegacyRegexWildcard(@Req() req: IRouteRequest) {
     return toPermissionPath(req.route.path);
   }
 
+  @AdminRoute('ADMINS_LIST')
   @Get('//raw//')
   getRawFile(@Req() req: IRouteRequest) {
     return toPermissionPath(req.route.path);
   }
 }
+
+// Danh mục thử cho 3 controller trên: khóa là code thật, method/path đổi theo route của spec.
+const FILES_CATALOG: Readonly<Record<string, IPermissionDef>> = {
+  USERS_LIST: ALL_PERMISSIONS.USERS_LIST,
+  USERS_UPDATE: {
+    ...ALL_PERMISSIONS.USERS_UPDATE,
+    path: '/admin/users/:id/lock',
+  },
+  USERS_DELETE: { ...ALL_PERMISSIONS.USERS_DELETE, path: '/admin/tags/:id' },
+  USERS_DETAIL: { ...ALL_PERMISSIONS.USERS_DETAIL, path: '/admin/files{/:id}' },
+  PERMISSIONS_LIST: {
+    ...ALL_PERMISSIONS.PERMISSIONS_LIST,
+    path: '/admin/files/legacy/{*path}',
+  },
+  ROLES_LIST: {
+    ...ALL_PERMISSIONS.ROLES_LIST,
+    path: '/admin/files/all/{*path}',
+  },
+  ADMINS_LIST: { ...ALL_PERMISSIONS.ADMINS_LIST, path: '/admin/files//raw/' },
+};
 
 // URL mẫu để gọi từng path quét được; path quét sai thì không có trong bảng này và test báo lỗi.
 const SAMPLE_URL_BY_PATH: Record<string, string> = {
@@ -95,7 +128,7 @@ const SAMPLE_URL_BY_PATH: Record<string, string> = {
 
 @Controller('admin/jobs')
 class AdminJobsController {
-  @AdminRoute({ module: 'Hệ thống', name: 'Chạy job' })
+  @AdminRoute('USERS_LIST')
   @All('run')
   runJob() {
     return 'ok';
@@ -104,7 +137,7 @@ class AdminJobsController {
 
 @Controller('admin/dup')
 class FirstDuplicateController {
-  @AdminRoute({ module: 'Trùng', name: 'Tạo lần 1' })
+  @AdminRoute('USERS_CREATE')
   @Post()
   createFirst() {
     return 'ok';
@@ -113,30 +146,35 @@ class FirstDuplicateController {
 
 @Controller('admin/dup')
 class SecondDuplicateController {
-  @AdminRoute({ module: 'Trùng', name: 'Tạo lần 2' })
+  @AdminRoute('USERS_RESTORE')
   @Post()
   createSecond() {
     return 'ok';
   }
 }
 
-@Controller('admin/long')
-class LongModuleController {
-  @AdminRoute({
-    module: 'x'.repeat(PERMISSION_MODULE_MAX_LENGTH + 1),
-    name: 'Quá dài',
-  })
+// Danh mục thử cho 2 controller trùng: 2 code khác nhau nhưng cùng POST /admin/dup.
+const DUPLICATE_CATALOG: Readonly<Record<string, IPermissionDef>> = {
+  USERS_CREATE: { ...ALL_PERMISSIONS.USERS_CREATE, path: '/admin/dup' },
+  USERS_RESTORE: { ...ALL_PERMISSIONS.USERS_RESTORE, path: '/admin/dup' },
+};
+
+// Route /admin/mismatch khác path danh mục ROLES_LIST ('/admin/roles').
+@Controller('admin/mismatch')
+class AdminMismatchController {
+  @AdminRoute('ROLES_LIST')
   @Get()
-  getLong() {
+  getMismatch() {
     return 'ok';
   }
 }
 
-@Controller('admin/blank')
-class BlankNameController {
-  @AdminRoute({ module: 'Trống', name: '   ' })
+// Controller của service có prefix riêng (competition: 'api/competition').
+@Controller('admin/x')
+class CompetitionAdminController {
+  @AdminRoute('PERMISSIONS_LIST')
   @Get()
-  getBlank() {
+  getCompetitionItem() {
     return 'ok';
   }
 }
@@ -156,28 +194,15 @@ describe('AdminRouteScanner', () => {
 
   afterEach(() => app.close());
 
-  it('chỉ lấy route @AdminRoute({ module, name }), bỏ ANY_ADMIN và @Public', async () => {
+  it("chỉ lấy route @AdminRoute('<code>'), bỏ ANY_ADMIN, SUPER_ADMIN và @Public", async () => {
     app = await createApp([AdminUsersController, AdminTagsController]);
-    const routes = app.get(AdminRouteScanner).scanAdminRoutes();
+    const routes = app
+      .get(AdminRouteScanner)
+      .scanAdminRoutes({ globalPrefix: API_PREFIX, catalog: FILES_CATALOG });
     expect(routes).toEqual([
-      {
-        module: 'Fan',
-        name: 'Xem danh sách fan',
-        method: 'GET',
-        path: '/admin/users',
-      },
-      {
-        module: 'Fan',
-        name: 'Khóa fan',
-        method: 'PATCH',
-        path: '/admin/users/:id/lock',
-      },
-      {
-        module: 'Thẻ',
-        name: 'Quản lý thẻ',
-        method: 'DELETE',
-        path: '/admin/tags/:id',
-      },
+      { code: 'USERS_LIST', method: 'GET', path: '/admin/users' },
+      { code: 'USERS_UPDATE', method: 'PATCH', path: '/admin/users/:id/lock' },
+      { code: 'USERS_DELETE', method: 'DELETE', path: '/admin/tags/:id' },
     ]);
   });
 
@@ -191,7 +216,9 @@ describe('AdminRouteScanner', () => {
     await app.listen(0, '127.0.0.1');
     const baseUrl = await app.getUrl();
 
-    const routes = app.get(AdminRouteScanner).scanAdminRoutes();
+    const routes = app
+      .get(AdminRouteScanner)
+      .scanAdminRoutes({ globalPrefix: API_PREFIX, catalog: FILES_CATALOG });
     expect(routes.map((route) => route.path).sort()).toEqual(
       Object.keys(SAMPLE_URL_BY_PATH).sort(),
     );
@@ -202,11 +229,11 @@ describe('AdminRouteScanner', () => {
     }
   });
 
-  it('@All gắn quyền thì báo lỗi (bảng permissions không nhận method ALL)', async () => {
+  it('@All gắn code thì báo lỗi (bảng permissions không nhận method ALL)', async () => {
     app = await createApp([AdminJobsController]);
-    expect(() => app.get(AdminRouteScanner).scanAdminRoutes()).toThrow(
-      'AdminJobsController.runJob',
-    );
+    expect(() =>
+      app.get(AdminRouteScanner).scanAdminRoutes({ globalPrefix: API_PREFIX }),
+    ).toThrow('AdminJobsController.runJob');
   });
 
   it('2 hàm cùng method + path thì báo lỗi nêu cả 2 hàm', async () => {
@@ -214,21 +241,48 @@ describe('AdminRouteScanner', () => {
       FirstDuplicateController,
       SecondDuplicateController,
     ]);
-    expect(() => app.get(AdminRouteScanner).scanAdminRoutes()).toThrow(
+    expect(() =>
+      app.get(AdminRouteScanner).scanAdminRoutes({
+        globalPrefix: API_PREFIX,
+        catalog: DUPLICATE_CATALOG,
+      }),
+    ).toThrow(
       'FirstDuplicateController.createFirst và SecondDuplicateController.createSecond',
     );
   });
 
-  it('module quá dài hoặc name rỗng thì báo lỗi nêu tên hàm', async () => {
-    app = await createApp([LongModuleController]);
-    expect(() => app.get(AdminRouteScanner).scanAdminRoutes()).toThrow(
-      'LongModuleController.getLong',
-    );
-    await app.close();
+  it('route có path khác danh mục thì báo lỗi chứa tên hàm và code', async () => {
+    app = await createApp([AdminMismatchController]);
+    const scan = () =>
+      app.get(AdminRouteScanner).scanAdminRoutes({ globalPrefix: API_PREFIX });
+    expect(scan).toThrow('AdminMismatchController.getMismatch');
+    expect(scan).toThrow('ROLES_LIST');
+  });
 
-    app = await createApp([BlankNameController]);
-    expect(() => app.get(AdminRouteScanner).scanAdminRoutes()).toThrow(
-      'BlankNameController.getBlank',
-    );
+  it('code không có trong danh mục thì báo lỗi "không có trong danh mục quyền"', async () => {
+    app = await createApp([AdminMismatchController]);
+    expect(() =>
+      app
+        .get(AdminRouteScanner)
+        .scanAdminRoutes({ globalPrefix: API_PREFIX, catalog: {} }),
+    ).toThrow('không có trong danh mục quyền');
+  });
+
+  it("globalPrefix 'api/competition' với route admin/x cho path /competition/admin/x", async () => {
+    app = await createApp([CompetitionAdminController]);
+    const catalog: Readonly<Record<string, IPermissionDef>> = {
+      PERMISSIONS_LIST: {
+        ...ALL_PERMISSIONS.PERMISSIONS_LIST,
+        appService: 'competition',
+        path: '/competition/admin/x',
+      },
+    };
+    expect(
+      app
+        .get(AdminRouteScanner)
+        .scanAdminRoutes({ globalPrefix: 'api/competition', catalog }),
+    ).toEqual([
+      { code: 'PERMISSIONS_LIST', method: 'GET', path: '/competition/admin/x' },
+    ]);
   });
 });

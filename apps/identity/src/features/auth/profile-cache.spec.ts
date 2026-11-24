@@ -21,7 +21,15 @@ const admin: IAdminProfile = {
   status: 'ACTIVE',
   role: 'EDITOR',
   permissions: [
-    { id: 3, module: 'news', method: 'POST', path: '/news', name: 'Tạo tin' },
+    {
+      id: 3,
+      code: 'NEWS_CREATE',
+      app_service: 'identity',
+      module: 'news',
+      method: 'POST',
+      path: '/news',
+      name: 'Tạo tin',
+    },
   ],
 };
 
@@ -50,6 +58,14 @@ describe('profile-cache', () => {
 
   it('permissions sai dạng → null để đọc lại DB', () => {
     const hash = { ...adminProfileToHash(admin), permissions: '[{"id":"3"}]' };
+    expect(readAdminProfileHash(hash)).toBeNull();
+  });
+
+  it('hash cũ có quyền thiếu code → null để đọc lại DB', () => {
+    const oldPermissions = JSON.stringify([
+      { id: 3, module: 'news', method: 'POST', path: '/news', name: 'Tạo tin' },
+    ]);
+    const hash = { ...adminProfileToHash(admin), permissions: oldPermissions };
     expect(readAdminProfileHash(hash)).toBeNull();
   });
 });

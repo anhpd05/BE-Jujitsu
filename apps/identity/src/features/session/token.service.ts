@@ -14,7 +14,6 @@ import {
   type IAccessTokenPayload,
   type AccountType,
   type IPermissionClaim,
-  type RoleCode,
 } from '@org/guards/auth.model';
 import {
   SignJWT,
@@ -32,7 +31,7 @@ export interface IAccessTokenInput {
   sub: string;
   type: AccountType;
   sid: string;
-  roles?: RoleCode[];
+  roles?: string[];
   perms?: IPermissionClaim[];
 }
 

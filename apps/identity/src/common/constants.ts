@@ -30,6 +30,10 @@ export const ADMIN_USERS_MAX_PAGE = 10_000;
 // Healthcheck: DB treo thì /health trả 503 sau thời gian này, không treo theo
 export const DB_PING_TIMEOUT_MS = 1500;
 
+// Postgres
+export const POSTGRES_UNIQUE_VIOLATION = '23505'; // mã lỗi Postgres khi trùng unique index
+export const PG_INT_MAX = 2_147_483_647; // id SERIAL của roles, permissions là integer: số lớn hơn làm Postgres lỗi 500
+
 // Cookie chứa refresh token của admin CMS (Q4).
 // path là đường dẫn trình duyệt thấy qua gateway (/api/identity/...), không phải đường dẫn trong identity.
 export const ADMIN_REFRESH_COOKIE = 'vijj_admin_rt';

@@ -1,5 +1,5 @@
 import { TimestampedEntity } from '@org/configuration/timestamped.entity';
-import type { RoleCode } from '@org/guards/auth.model';
+import { ROLE_CODE_MAX_LENGTH } from '@org/guards/auth.model';
 import {
   Column,
   Entity,
@@ -16,11 +16,15 @@ export class Role extends TimestampedEntity {
   @PrimaryGeneratedColumn()
   id!: number;
 
-  @Column({ type: 'varchar', length: 32 })
-  code!: RoleCode;
+  @Column({ type: 'varchar', length: ROLE_CODE_MAX_LENGTH })
+  code!: string;
 
   @Column({ length: 100 })
   name!: string;
+
+  // Role hệ thống (SUPER_ADMIN, ADMIN, STAFF; seed đặt true): không đổi tên, không xóa được.
+  @Column({ name: 'is_system', default: false })
+  isSystem!: boolean;
 
   // Bảng nối role_permissions: TypeORM tự thêm index cho 2 cột và FK ON DELETE CASCADE (xóa role/quyền thì xóa dòng nối).
   @ManyToMany(() => Permission)

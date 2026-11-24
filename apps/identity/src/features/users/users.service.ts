@@ -11,15 +11,9 @@ import {
   type RedisClient,
 } from '@org/configuration/redis.module';
 import * as bcrypt from 'bcrypt';
-import {
-  type FindOptionsWhere,
-  ILike,
-  IsNull,
-  QueryFailedError,
-  Repository,
-} from 'typeorm';
+import { type FindOptionsWhere, ILike, IsNull, Repository } from 'typeorm';
 import { BCRYPT_COST, REDIS_KEYS } from '../../common/constants';
-import { generateId } from '../../common/utils';
+import { generateId, isUniqueViolation } from '../../common/utils';
 import type { CreateUserDto } from './dto/create-user.dto';
 import { User } from './entities/user.entity';
 import type {
@@ -27,8 +21,6 @@ import type {
   IUserListFilter,
   IUserListPage,
 } from './types/users.types';
-
-const POSTGRES_UNIQUE_VIOLATION = '23505'; // mã lỗi Postgres khi trùng unique index
 
 // Tài khoản fan: tạo fan (đăng ký và admin tạo dùng chung hàm này) và các thao tác admin quản lý fan.
 // Xóa là xóa mềm: findOne/findOneBy của AuthService tự bỏ fan đã xóa, nên login/refresh của fan đó tự bị từ chối.
@@ -129,16 +121,4 @@ export class UsersService {
       throw new ServiceUnavailableException('PROFILE_CACHE_UNAVAILABLE');
     }
   }
-}
-
-// Kiểm lỗi có phải do trùng unique index của Postgres không.
-function isUniqueViolation(err: unknown): boolean {
-  if (!(err instanceof QueryFailedError)) return false;
-  const driverError: unknown = err.driverError;
-  return (
-    typeof driverError === 'object' &&
-    driverError !== null &&
-    'code' in driverError &&
-    driverError.code === POSTGRES_UNIQUE_VIOLATION
-  );
 }

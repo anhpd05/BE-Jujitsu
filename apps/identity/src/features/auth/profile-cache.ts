@@ -47,13 +47,13 @@ export function readAdminProfileHash(
   return { id, email, full_name, status, role, permissions };
 }
 
-// Kiểm một phần tử đọc từ JSON có đủ id (số) và module, method, path, name (chuỗi) không.
+// Kiểm một phần tử đọc từ JSON có đủ id (số) và code, app_service, module, method, path, name (chuỗi) không.
 function isPermissionView(value: unknown): value is IPermissionView {
   if (typeof value !== 'object' || value === null) return false;
   const item: Record<string, unknown> = { ...value };
   return (
     typeof item.id === 'number' &&
-    ['module', 'method', 'path', 'name'].every(
+    ['code', 'app_service', 'module', 'method', 'path', 'name'].every(
       (field) => typeof item[field] === 'string',
     )
   );

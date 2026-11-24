@@ -11,7 +11,6 @@ import {
   Query,
 } from '@nestjs/common';
 import { ApiParam } from '@nestjs/swagger';
-import { ADMIN_MODULES } from '@org/configuration/admin-modules';
 import { AdminRoute } from '@org/guards/auth.guard';
 import { ADMIN_USERS_DEFAULT_PAGE_SIZE } from '../../common/constants';
 import { CreateUserDto } from './dto/create-user.dto';
@@ -24,13 +23,13 @@ import { UsersService } from './users.service';
 // Mô tả tham số :id trên Swagger; ô id hiện mô tả này làm chữ mờ hướng dẫn.
 const USER_ID_PARAM = { name: 'id', description: 'Id fan, dạng us_...' };
 
-// Admin CMS quản lý tài khoản fan. Quyền của từng route do PermissionSyncService ghi vào bảng permissions lúc khởi động.
+// Admin CMS quản lý tài khoản fan. Quyền của từng route nằm trong danh mục @org/contracts/permissions.
 @Controller('admin/users')
 export class AdminUsersController {
   constructor(private readonly userAccounts: UsersService) {}
 
   // Trả một trang fan (mặc định 20 dòng, mới tạo trước), lọc theo search, status; include_deleted=true thì có cả fan đã xóa.
-  @AdminRoute({ module: ADMIN_MODULES.USERS, name: 'Xem danh sách fan' })
+  @AdminRoute('USERS_LIST')
   @Get()
   async listUsers(@Query() query: ListUsersQueryDto) {
     const result = await this.userAccounts.listUsers({
@@ -49,7 +48,7 @@ export class AdminUsersController {
   }
 
   // Trả chi tiết một fan, kể cả fan đã xóa mềm; không có thì 404.
-  @AdminRoute({ module: ADMIN_MODULES.USERS, name: 'Xem chi tiết fan' })
+  @AdminRoute('USERS_DETAIL')
   @Get(':id')
   @ApiParam(USER_ID_PARAM)
   async getUser(@Param('id') id: string) {
@@ -57,7 +56,7 @@ export class AdminUsersController {
   }
 
   // Admin tạo fan mới, trả fan vừa tạo (201); email trùng thì 409.
-  @AdminRoute({ module: ADMIN_MODULES.USERS, name: 'Tạo tài khoản fan' })
+  @AdminRoute('USERS_CREATE')
   @Post()
   async createUser(@Body() dto: CreateUserDto) {
     const createdUser = await this.userAccounts.createUser(dto);
@@ -66,7 +65,7 @@ export class AdminUsersController {
   }
 
   // Sửa full_name, phone, status của fan, trả fan sau khi sửa; body rỗng thì 400, fan không có hoặc đã xóa thì 404.
-  @AdminRoute({ module: ADMIN_MODULES.USERS, name: 'Sửa tài khoản fan' })
+  @AdminRoute('USERS_UPDATE')
   @Patch(':id')
   @ApiParam(USER_ID_PARAM)
   async updateUser(@Param('id') id: string, @Body() dto: UpdateUserDto) {
@@ -81,7 +80,7 @@ export class AdminUsersController {
   }
 
   // Xóa mềm fan, trả 204 không có body; fan không có hoặc đã xóa thì 404.
-  @AdminRoute({ module: ADMIN_MODULES.USERS, name: 'Xóa tài khoản fan' })
+  @AdminRoute('USERS_DELETE')
   @Delete(':id')
   @ApiParam(USER_ID_PARAM)
   @HttpCode(204)
@@ -90,7 +89,7 @@ export class AdminUsersController {
   }
 
   // Khôi phục fan đã xóa mềm, trả fan; không có thì 404.
-  @AdminRoute({ module: ADMIN_MODULES.USERS, name: 'Khôi phục tài khoản fan' })
+  @AdminRoute('USERS_RESTORE')
   @Post(':id/restore')
   @ApiParam(USER_ID_PARAM)
   @HttpCode(200)

@@ -1,11 +1,10 @@
 import type { JWTPayload } from 'jose';
 import {
   ACCOUNT_TYPES,
-  ROLE_CODES,
+  ROLE_CODE_MAX_LENGTH,
   type AccountType,
   type IAccessTokenPayload,
   type IPermissionClaim,
-  type RoleCode,
 } from './auth.model';
 
 // Claim bắt buộc có trong access token; truyền bản sao vào requiredClaims của jwtVerify.
@@ -47,11 +46,16 @@ function isAccountType(value: unknown): value is AccountType {
   return ACCOUNT_TYPES.some((accountType) => accountType === value);
 }
 
-// Cho biết giá trị có phải mảng mã vai trò hợp lệ không.
-function isRoleList(value: unknown): value is RoleCode[] {
+// Cho biết giá trị có phải mảng mã role (chuỗi 1–ROLE_CODE_MAX_LENGTH ký tự) không; role tùy biến cũng hợp lệ.
+function isRoleList(value: unknown): value is string[] {
   return (
     Array.isArray(value) &&
-    value.every((role) => ROLE_CODES.some((code) => code === role))
+    value.every(
+      (role) =>
+        typeof role === 'string' &&
+        role.length > 0 &&
+        role.length <= ROLE_CODE_MAX_LENGTH,
+    )
   );
 }
 

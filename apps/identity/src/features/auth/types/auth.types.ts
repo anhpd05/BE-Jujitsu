@@ -22,6 +22,8 @@ export interface IUserProfile {
 
 export interface IPermissionView {
   id: number;
+  code: string;
+  app_service: string;
   module: string;
   method: string;
   path: string;

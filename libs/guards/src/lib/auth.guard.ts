@@ -9,6 +9,7 @@ import {
   UnauthorizedException,
   createParamDecorator,
 } from '@nestjs/common';
+import type { PermissionCode } from '@org/contracts/permissions';
 import { Reflector } from '@nestjs/core';
 import {
   API_PREFIX,
@@ -18,18 +19,15 @@ import {
   type IAuthUser,
 } from './auth.model';
 
-// Nhóm + tên quyền hiện trên CMS, ví dụ { module: 'users', name: 'Xem danh sách fan' }.
-export interface IPermissionLabel {
-  module: string;
-  name: string;
-}
+// Tham số của @AdminRoute: mọi admin, chỉ SUPER_ADMIN, hoặc admin có quyền <code> trong danh mục.
+export type AdminAccess = 'ANY_ADMIN' | 'SUPER_ADMIN' | PermissionCode;
 
 // Route dành cho ai. Decorator ghi giá trị này lên route, guard và AdminRouteScanner đọc lại.
 export type RouteAccess =
   | { kind: 'public' }
   | { kind: 'user' }
-  | { kind: 'admin'; anyAdmin: true }
-  | { kind: 'admin'; anyAdmin: false; permission: IPermissionLabel };
+  | { kind: 'admin'; access: 'ANY_ADMIN' | 'SUPER_ADMIN' }
+  | { kind: 'admin'; access: 'PERMISSION'; code: PermissionCode };
 
 // Tên metadata mà decorator ghi và guard đọc
 export const ROUTE_ACCESS_METADATA = 'routeAccess';
@@ -42,14 +40,14 @@ export const Public = () =>
 export const UserRoute = () =>
   SetMetadata(ROUTE_ACCESS_METADATA, { kind: 'user' } satisfies RouteAccess);
 
-// @AdminRoute({ module: ADMIN_MODULES.USERS, name: 'Xem danh sách fan' }): kiểm quyền theo method + path;
-// AdminRouteScanner tìm ra route này; hiện chỉ identity ghi route của chính nó vào bảng permissions (PermissionSyncService).
-// @AdminRoute('ANY_ADMIN'): mọi admin (logout, /admin/me).
-export const AdminRoute = (access: 'ANY_ADMIN' | IPermissionLabel) => {
+// @AdminRoute('USERS_LIST'): admin có quyền USERS_LIST (guard so method + path của route với perms trong JWT;
+// AdminRouteScanner kiểm route khớp danh mục lúc khởi động). @AdminRoute('ANY_ADMIN'): mọi admin (logout,
+// /admin/me). @AdminRoute('SUPER_ADMIN'): chỉ SUPER_ADMIN (quản lý role, tài khoản admin), không gán được cho role khác.
+export const AdminRoute = (access: AdminAccess) => {
   const routeAccess: RouteAccess =
-    access === 'ANY_ADMIN'
-      ? { kind: 'admin', anyAdmin: true }
-      : { kind: 'admin', anyAdmin: false, permission: access };
+    access === 'ANY_ADMIN' || access === 'SUPER_ADMIN'
+      ? { kind: 'admin', access }
+      : { kind: 'admin', access: 'PERMISSION', code: access };
   return SetMetadata(ROUTE_ACCESS_METADATA, routeAccess);
 };
 
@@ -94,7 +92,7 @@ export class AccessTokenGuard implements CanActivate {
     // Bước 1: route khai dành cho ai
     const access = this.reflector.getAllAndOverride<RouteAccess | undefined>(
       ROUTE_ACCESS_METADATA,
-      [context.getHandler(), context.getClass()],
+      [context.getHandler(), context.getClass()], // đọc decorator trên hàm, nếu không có thì đọc trên class
     );
     // quên khai @Public/@UserRoute/@AdminRoute thì chặn 403, không cho biết route có tồn tại hay không.
     if (!access) throw new ForbiddenException('ROUTE_ACCESS_NOT_DECLARED');
@@ -113,7 +111,13 @@ export class AccessTokenGuard implements CanActivate {
     if (access.kind === 'user') return true;
 
     // Bước 4: route admin, so method + path của route với quyền trong token
-    if (user.roles.includes(SUPER_ADMIN) || access.anyAdmin) return true;
+    if (user.roles.includes(SUPER_ADMIN) || access.access === 'ANY_ADMIN') {
+      return true;
+    }
+    // Route chỉ cho SUPER_ADMIN: tới đây người gọi chắc chắn không phải SUPER_ADMIN (đã qua ở trên), quyền trong JWT không mở được.
+    if (access.access === 'SUPER_ADMIN') {
+      throw new ForbiddenException('PERMISSION_DENIED');
+    }
     const routePath = toPermissionPath(request.route?.path ?? '');
     const hasPermission = user.perms.some(
       (p) => p.method === request.method && p.path === routePath,
@@ -147,3 +151,30 @@ export class AccessTokenGuard implements CanActivate {
     };
   }
 }
+// data sample
+
+//  SUPER_ADMIN (rbac.root@gmail.com)
+
+//  ```json
+// { "id": "ad_29ce39b7...", "type": "admin", "sid": "ses_7b1bfc1b...", "roles": ["SUPER_ADMIN"], "perms": [] }
+//  ```
+
+//  Admin role tùy biến (role LOG_DEMO_1795497175, có 3 quyền USERS_LIST, USERS_DETAIL, USERS_UPDATE)
+
+//  ```json
+// {
+//   "id": "ad_8ad52f5f...", "type": "admin", "sid": "ses_19d399c1...",
+//   "roles": ["LOG_DEMO_1795497175"],
+//   "perms": [
+//     { "method": "GET",   "path": "/admin/users" },
+//     { "method": "GET",   "path": "/admin/users/:id" },
+//     { "method": "PATCH", "path": "/admin/users/:id" }
+//   ]
+// }
+//  ```
+
+//  Fan (user@gmail.com)
+
+//  ```json
+// { "id": "us_13d0f492...", "type": "user", "sid": "ses_7b46ab8b...", "roles": [], "perms": [] }
+//  ```

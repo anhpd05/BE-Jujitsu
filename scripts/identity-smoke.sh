@@ -205,6 +205,120 @@ check_status "khôi phục xong đăng nhập lại được" 200
 call_api DELETE /admin/users/us_khong_co "" -H "$ADMIN_AUTH_HEADER"
 record_check "xóa fan không có → 404 USER_NOT_FOUND" "$([[ "$HTTP_STATUS" == 404 && "$(body_field message)" == USER_NOT_FOUND ]] && echo 1 || echo 0)"
 
+# RBAC: danh mục quyền, role tùy biến, quyền phụ thuộc, tài khoản admin, chặn theo quyền. Dữ liệu để lại cho nhóm xem.
+export RBAC_ROLE_CODE="SMOKE_$(date +%s)"
+export RBAC_TEMP_ROLE_CODE="${RBAC_ROLE_CODE}_TMP"
+export RBAC_ADMIN_EMAIL="${SMOKE_EMAIL%@gmail.com}2@gmail.com"
+export RBAC_OTHER_EMAIL="${SMOKE_EMAIL%@gmail.com}3@gmail.com"
+# perm_id CODE → id quyền CODE trong body của GET /admin/permissions vừa gọi; perm_requires CODE → số quyền nó cần.
+perm_id() { node -e "const p=JSON.parse(require('fs').readFileSync(process.argv[1],'utf8')).find(x=>x.code===process.argv[2]);process.stdout.write(p?String(p.id):'')" "$WORK_DIR/body" "$1"; }
+perm_requires() { node -e "const p=JSON.parse(require('fs').readFileSync(process.argv[1],'utf8')).find(x=>x.code===process.argv[2]);process.stdout.write(p?String(p.requires.length):'')" "$WORK_DIR/body" "$1"; }
+# role_id CODE → id role CODE trong body của GET /admin/roles vừa gọi.
+role_id() { node -e "const r=JSON.parse(require('fs').readFileSync(process.argv[1],'utf8')).find(x=>x.code===process.argv[2]);process.stdout.write(r?String(r.id):'')" "$WORK_DIR/body" "$1"; }
+has_code() { grep -q "\"code\":\"$1\"" "$WORK_DIR/body"; }
+
+call_api GET /admin/me "" -H "$ADMIN_AUTH_HEADER"
+ROOT_ADMIN_ID="$(body_field id)"
+call_api GET /admin/permissions "" -H "$ADMIN_AUTH_HEADER"
+P_LIST="$(perm_id USERS_LIST)"; P_DETAIL="$(perm_id USERS_DETAIL)"; P_UPDATE="$(perm_id USERS_UPDATE)"
+record_check "GET /admin/permissions 200, USERS_UPDATE cần 2 quyền" "$([[ "$HTTP_STATUS" == 200 && -n "$P_LIST" && -n "$P_UPDATE" && "$(perm_requires USERS_UPDATE)" == 2 ]] && echo 1 || echo 0)"
+
+call_api POST /admin/roles "$(json_from_env '{"code":"$RBAC_ROLE_CODE","name":"Smoke RBAC"}')" -H "$ADMIN_AUTH_HEADER"
+RBAC_ROLE_ID="$(body_field id)"
+record_check "SUPER_ADMIN tạo role 201, không phải role hệ thống, chưa có quyền" "$([[ "$HTTP_STATUS" == 201 && -n "$RBAC_ROLE_ID" && "$(body_field is_system)" == false && -z "$(body_field permission_ids.0)" ]] && echo 1 || echo 0)"
+call_api POST /admin/roles "$(json_from_env '{"code":"$RBAC_ROLE_CODE","name":"Trùng"}')" -H "$ADMIN_AUTH_HEADER"
+record_check "tạo trùng mã role → 409 ROLE_CODE_EXISTS" "$([[ "$HTTP_STATUS" == 409 && "$(body_field message)" == ROLE_CODE_EXISTS ]] && echo 1 || echo 0)"
+
+call_api PUT "/admin/roles/$RBAC_ROLE_ID/permissions" "{\"permission_ids\":[$P_UPDATE]}" -H "$ADMIN_AUTH_HEADER"
+record_check "gán USERS_UPDATE thiếu phụ thuộc → 400 PERMISSION_DEPENDENCY_MISSING" "$([[ "$HTTP_STATUS" == 400 && "$(body_field message)" == PERMISSION_DEPENDENCY_MISSING && "$(body_field missing.0.code)" == USERS_UPDATE ]] && echo 1 || echo 0)"
+call_api PUT "/admin/roles/$RBAC_ROLE_ID/permissions" '{"permission_ids":[999999]}' -H "$ADMIN_AUTH_HEADER"
+record_check "gán id quyền không có → 400 PERMISSION_NOT_FOUND" "$([[ "$HTTP_STATUS" == 400 && "$(body_field message)" == PERMISSION_NOT_FOUND ]] && echo 1 || echo 0)"
+call_api PUT "/admin/roles/$RBAC_ROLE_ID/permissions" '{"permission_ids":[3000000000]}' -H "$ADMIN_AUTH_HEADER"
+check_status "id quyền vượt kiểu integer → 400 (không phải 500)" 400
+call_api PUT "/admin/roles/$RBAC_ROLE_ID/permissions" "{\"permission_ids\":[$P_LIST,$P_LIST]}" -H "$ADMIN_AUTH_HEADER"
+check_status "id quyền trùng → 400" 400
+call_api PUT "/admin/roles/$RBAC_ROLE_ID/permissions" "{\"permission_ids\":[\"$P_LIST\"]}" -H "$ADMIN_AUTH_HEADER"
+check_status "id quyền dạng chuỗi → 400" 400
+call_api PUT "/admin/roles/3000000000/permissions" '{"permission_ids":[]}' -H "$ADMIN_AUTH_HEADER"
+check_status "id role vượt kiểu integer → 404 (không phải 500)" 404
+call_api PUT "/admin/roles/$RBAC_ROLE_ID/permissions" "{\"permission_ids\":[$P_LIST,$P_DETAIL,$P_UPDATE]}" -H "$ADMIN_AUTH_HEADER"
+record_check "gán đủ 3 quyền 200" "$([[ "$HTTP_STATUS" == 200 && -n "$(body_field permission_ids.2)" && -z "$(body_field permission_ids.3)" ]] && echo 1 || echo 0)"
+
+call_api GET /admin/roles "" -H "$ADMIN_AUTH_HEADER"
+SUPER_ROLE_ID="$(role_id SUPER_ADMIN)"; STAFF_ROLE_ID="$(role_id STAFF)"
+record_check "GET /admin/roles 200, có role vừa tạo và SUPER_ADMIN" "$([[ "$HTTP_STATUS" == 200 && -n "$SUPER_ROLE_ID" && "$(role_id "$RBAC_ROLE_CODE")" == "$RBAC_ROLE_ID" ]] && echo 1 || echo 0)"
+call_api PUT "/admin/roles/$SUPER_ROLE_ID/permissions" '{"permission_ids":[]}' -H "$ADMIN_AUTH_HEADER"
+record_check "sửa quyền role SUPER_ADMIN → 403 ROLE_SYSTEM_LOCKED" "$([[ "$HTTP_STATUS" == 403 && "$(body_field message)" == ROLE_SYSTEM_LOCKED ]] && echo 1 || echo 0)"
+call_api PATCH "/admin/roles/$SUPER_ROLE_ID" '{"name":"Đổi tên"}' -H "$ADMIN_AUTH_HEADER"
+record_check "đổi tên role hệ thống → 403 ROLE_SYSTEM_LOCKED" "$([[ "$HTTP_STATUS" == 403 && "$(body_field message)" == ROLE_SYSTEM_LOCKED ]] && echo 1 || echo 0)"
+
+call_api POST /admin/admins "$(json_from_env '{"email":"$RBAC_ADMIN_EMAIL","password":"$SMOKE_PASSWORD","full_name":"Smoke RBAC Admin","role_id":0}' | sed "s/\"role_id\":0/\"role_id\":$RBAC_ROLE_ID/")" -H "$ADMIN_AUTH_HEADER"
+RBAC_ADMIN_ID="$(body_field id)"
+record_check "SUPER_ADMIN tạo admin 201, role đúng, không có password_hash" "$([[ "$HTTP_STATUS" == 201 && -n "$RBAC_ADMIN_ID" && "$(body_field role.code)" == "$RBAC_ROLE_CODE" ]] && ! grep -q password_hash "$WORK_DIR/body" && echo 1 || echo 0)"
+call_api POST /admin/admins "$(json_from_env '{"email":"$RBAC_ADMIN_EMAIL","password":"$SMOKE_PASSWORD","full_name":"Trùng","role_id":0}' | sed "s/\"role_id\":0/\"role_id\":$RBAC_ROLE_ID/")" -H "$ADMIN_AUTH_HEADER"
+record_check "tạo admin trùng email → 409 EMAIL_EXISTS" "$([[ "$HTTP_STATUS" == 409 && "$(body_field message)" == EMAIL_EXISTS ]] && echo 1 || echo 0)"
+call_api POST /admin/admins "$(json_from_env '{"email":"$RBAC_OTHER_EMAIL","password":"$SMOKE_PASSWORD","full_name":"Không được","role_id":0}' | sed "s/\"role_id\":0/\"role_id\":$SUPER_ROLE_ID/")" -H "$ADMIN_AUTH_HEADER"
+record_check "tạo admin role SUPER_ADMIN → 403 SUPER_ADMIN_NOT_ASSIGNABLE" "$([[ "$HTTP_STATUS" == 403 && "$(body_field message)" == SUPER_ADMIN_NOT_ASSIGNABLE ]] && echo 1 || echo 0)"
+call_api GET /admin/admins "" -H "$ADMIN_AUTH_HEADER"
+record_check "GET /admin/admins 200, có admin vừa tạo" "$([[ "$HTTP_STATUS" == 200 ]] && grep -q "\"$RBAC_ADMIN_EMAIL\"" "$WORK_DIR/body" && echo 1 || echo 0)"
+
+call_api POST /admin/auth/login "$(json_from_env '{"email":"$RBAC_ADMIN_EMAIL","password":"$SMOKE_PASSWORD"}')"
+RBAC_ACCESS_TOKEN="$(body_field access_token)"
+RBAC_REFRESH_TOKEN="$(sed -n 's/^vijj_admin_rt=\([^;]*\).*/\1/p' <<<"$(response_header Set-Cookie)")"
+check_status "admin role tùy biến đăng nhập 200 (JWT nhận mã role lạ)" 200
+RBAC_AUTH_HEADER="Authorization: Bearer $RBAC_ACCESS_TOKEN"
+call_api GET /admin/me "" -H "$RBAC_AUTH_HEADER"
+record_check "/admin/me của admin mới: đúng role, có code USERS_UPDATE" "$([[ "$HTTP_STATUS" == 200 && "$(body_field role)" == "$RBAC_ROLE_CODE" ]] && has_code USERS_UPDATE && echo 1 || echo 0)"
+call_api GET /admin/users "" -H "$RBAC_AUTH_HEADER"
+check_status "có USERS_LIST: GET /admin/users 200" 200
+call_api DELETE /admin/users/us_khong_co "" -H "$RBAC_AUTH_HEADER"
+record_check "không có USERS_DELETE: DELETE → 403 PERMISSION_DENIED" "$([[ "$HTTP_STATUS" == 403 && "$(body_field message)" == PERMISSION_DENIED ]] && echo 1 || echo 0)"
+call_api GET /admin/roles "" -H "$RBAC_AUTH_HEADER"
+check_status "không có ROLES_LIST: GET /admin/roles → 403" 403
+call_api POST /admin/roles '{"code":"KHONG_DUOC","name":"x"}' -H "$RBAC_AUTH_HEADER"
+check_status "route SUPER_ADMIN: admin thường POST /admin/roles → 403" 403
+
+call_api PUT "/admin/roles/$RBAC_ROLE_ID/permissions" "{\"permission_ids\":[$P_LIST]}" -H "$ADMIN_AUTH_HEADER"
+record_check "bỏ bớt quyền, còn USERS_LIST: 200" "$([[ "$HTTP_STATUS" == 200 && -n "$(body_field permission_ids.0)" && -z "$(body_field permission_ids.1)" ]] && echo 1 || echo 0)"
+call_api GET /admin/me "" -H "$RBAC_AUTH_HEADER"
+record_check "/admin/me đổi ngay (cache đã xóa): còn USERS_LIST, mất USERS_UPDATE" "$([[ "$HTTP_STATUS" == 200 ]] && has_code USERS_LIST && ! has_code USERS_UPDATE && echo 1 || echo 0)"
+call_api PATCH /admin/users/us_khong_co '{"full_name":"x"}' -H "$RBAC_AUTH_HEADER"
+record_check "token cũ còn quyền cũ tới khi hết hạn: PATCH qua guard, 404 USER_NOT_FOUND" "$([[ "$HTTP_STATUS" == 404 && "$(body_field message)" == USER_NOT_FOUND ]] && echo 1 || echo 0)"
+call_api POST /admin/auth/refresh "" -H "Cookie: vijj_admin_rt=$RBAC_REFRESH_TOKEN"
+RBAC_AUTH_HEADER="Authorization: Bearer $(body_field access_token)"
+RBAC_REFRESH_TOKEN="$(sed -n 's/^vijj_admin_rt=\([^;]*\).*/\1/p' <<<"$(response_header Set-Cookie)")"
+check_status "admin mới làm mới token 200" 200
+call_api PATCH /admin/users/us_khong_co '{"full_name":"x"}' -H "$RBAC_AUTH_HEADER"
+record_check "token mới không còn USERS_UPDATE: PATCH → 403 PERMISSION_DENIED" "$([[ "$HTTP_STATUS" == 403 && "$(body_field message)" == PERMISSION_DENIED ]] && echo 1 || echo 0)"
+
+call_api DELETE "/admin/roles/$RBAC_ROLE_ID" "" -H "$ADMIN_AUTH_HEADER"
+record_check "xóa role còn admin giữ → 409 ROLE_IN_USE" "$([[ "$HTTP_STATUS" == 409 && "$(body_field message)" == ROLE_IN_USE ]] && echo 1 || echo 0)"
+call_api PATCH "/admin/admins/$RBAC_ADMIN_ID" "{\"role_id\":$STAFF_ROLE_ID}" -H "$ADMIN_AUTH_HEADER"
+record_check "gán role khác cho admin 200 (role.code = STAFF)" "$([[ "$HTTP_STATUS" == 200 && "$(body_field role.code)" == STAFF ]] && echo 1 || echo 0)"
+call_api DELETE "/admin/roles/$RBAC_ROLE_ID" "" -H "$ADMIN_AUTH_HEADER"
+check_status "hết người giữ thì xóa role được 204" 204
+call_api POST /admin/roles "$(json_from_env '{"code":"$RBAC_TEMP_ROLE_CODE","name":"Role tạm"}')" -H "$ADMIN_AUTH_HEADER"
+RBAC_TEMP_ROLE_ID="$(body_field id)"
+call_api PATCH "/admin/roles/$RBAC_TEMP_ROLE_ID" '{"name":"Role tạm đã đổi tên"}' -H "$ADMIN_AUTH_HEADER"
+record_check "đổi tên role tùy biến 200" "$([[ "$HTTP_STATUS" == 200 && "$(body_field name)" == "Role tạm đã đổi tên" ]] && echo 1 || echo 0)"
+call_api PUT "/admin/roles/$RBAC_TEMP_ROLE_ID/permissions" '{"permission_ids":[]}' -H "$ADMIN_AUTH_HEADER"
+record_check "gán danh sách quyền rỗng 200 (role không còn quyền)" "$([[ "$HTTP_STATUS" == 200 && -z "$(body_field permission_ids.0)" ]] && echo 1 || echo 0)"
+call_api DELETE "/admin/roles/$RBAC_TEMP_ROLE_ID" "" -H "$ADMIN_AUTH_HEADER"
+check_status "xóa role không ai giữ 204" 204
+call_api POST /admin/roles "$(json_from_env '{"code":"$RBAC_TEMP_ROLE_CODE","name":"Tạo lại"}')" -H "$ADMIN_AUTH_HEADER"
+record_check "tạo lại mã role đã xóa → 409 ROLE_CODE_EXISTS" "$([[ "$HTTP_STATUS" == 409 && "$(body_field message)" == ROLE_CODE_EXISTS ]] && echo 1 || echo 0)"
+
+call_api PATCH "/admin/admins/$ROOT_ADMIN_ID" '{"status":"LOCKED"}' -H "$ADMIN_AUTH_HEADER"
+record_check "SUPER_ADMIN tự khóa mình → 403 CANNOT_MODIFY_SELF" "$([[ "$HTTP_STATUS" == 403 && "$(body_field message)" == CANNOT_MODIFY_SELF ]] && echo 1 || echo 0)"
+call_api PATCH "/admin/admins/$RBAC_ADMIN_ID" '{}' -H "$ADMIN_AUTH_HEADER"
+record_check "PATCH admin {} → 400 EMPTY_UPDATE" "$([[ "$HTTP_STATUS" == 400 && "$(body_field message)" == EMPTY_UPDATE ]] && echo 1 || echo 0)"
+call_api PATCH "/admin/admins/$RBAC_ADMIN_ID" '{"status":"LOCKED"}' -H "$ADMIN_AUTH_HEADER"
+record_check "khóa admin 200" "$([[ "$HTTP_STATUS" == 200 && "$(body_field status)" == LOCKED ]] && echo 1 || echo 0)"
+call_api POST /admin/auth/refresh "" -H "Cookie: vijj_admin_rt=$RBAC_REFRESH_TOKEN"
+check_status "admin bị khóa làm mới token → 401" 401
+call_api POST /admin/auth/login "$(json_from_env '{"email":"$RBAC_ADMIN_EMAIL","password":"$SMOKE_PASSWORD"}')"
+check_status "admin bị khóa đăng nhập → 401" 401
+
 # Chặn dò mật khẩu: làm cuối vì khóa tài khoản smoke 10 phút.
 WRONG_LOGIN_BODY="$(json_from_env '{"email":"$SMOKE_EMAIL","password":"$WRONG_PASSWORD"}')"
 WRONG_LOGIN_STATUSES=""

@@ -28,8 +28,12 @@ class FakeController {
   @UserRoute() me() {
     return 'ok';
   }
-  // Route admin cần quyền GET /admin/users/:id: gắn @AdminRoute với nhãn quyền.
-  @AdminRoute({ module: 'Fan', name: 'Xem fan' }) getUser() {
+  // Route admin cần quyền GET /admin/users/:id: gắn @AdminRoute với code USERS_DETAIL của danh mục.
+  @AdminRoute('USERS_DETAIL') getUser() {
+    return 'ok';
+  }
+  // Route chỉ SUPER_ADMIN: gắn @AdminRoute('SUPER_ADMIN').
+  @AdminRoute('SUPER_ADMIN') superAdminOnly() {
     return 'ok';
   }
   // Route cho mọi admin: gắn @AdminRoute('ANY_ADMIN').
@@ -165,6 +169,29 @@ describe('AccessTokenGuard', () => {
       callGuard('adminLogout', {
         method: 'POST',
         route: { path: '/api/admin/auth/logout' },
+      }).result,
+    ).resolves.toBe(true);
+  });
+
+  it("@AdminRoute('SUPER_ADMIN'): admin thường có đủ perms vẫn 403 PERMISSION_DENIED", async () => {
+    const { callGuard } = createGuard({
+      ...staff,
+      perms: [{ method: 'POST', path: '/admin/roles' }],
+    });
+    await expect(
+      callGuard('superAdminOnly', {
+        method: 'POST',
+        route: { path: '/api/admin/roles' },
+      }).result,
+    ).rejects.toThrow(new ForbiddenException('PERMISSION_DENIED'));
+  });
+
+  it("@AdminRoute('SUPER_ADMIN'): SUPER_ADMIN qua", async () => {
+    const { callGuard } = createGuard(superAdmin);
+    await expect(
+      callGuard('superAdminOnly', {
+        method: 'POST',
+        route: { path: '/api/admin/roles' },
       }).result,
     ).resolves.toBe(true);
   });

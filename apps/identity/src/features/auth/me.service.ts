@@ -85,6 +85,8 @@ export class MeService {
               ? []
               : admin.role.permissions.map((p) => ({
                   id: p.id,
+                  code: p.code,
+                  app_service: p.appService,
                   module: p.module,
                   method: p.method,
                   path: p.path,

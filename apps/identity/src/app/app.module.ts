@@ -8,6 +8,7 @@ import { buildTypeOrmModuleOptions } from '@org/configuration/typeorm.options';
 import { AccessTokenGuard, AccessTokenVerifier } from '@org/guards/auth.guard';
 import { validateEnv } from '../config/env.validation';
 import { HealthController } from '../core/health/health.controller';
+import { AdminsModule } from '../features/admins/admins.module';
 import { AuthModule } from '../features/auth/auth.module';
 import { PermissionsModule } from '../features/permissions/permissions.module';
 import { RolesModule } from '../features/roles/roles.module';
@@ -31,10 +32,11 @@ import { UsersModule } from '../features/users/users.module';
     }),
     RedisModule,
     TerminusModule,
-    // Module tính năng (src/features); AdminsModule được AuthModule import.
+    // Module tính năng (src/features).
     SessionModule,
     AuthModule,
     UsersModule,
+    AdminsModule,
     RolesModule,
     PermissionsModule,
   ],
@@ -44,7 +46,7 @@ import { UsersModule } from '../features/users/users.module';
     // Service khác (competition) sẽ đưa class kiểm bằng khóa tải qua JWKS.
     { provide: AccessTokenVerifier, useExisting: TokenService },
     // Guard chạy trước mọi route; route nào không khai @Public/@UserRoute/@AdminRoute bị chặn 403 (R8).
-    { provide: APP_GUARD, useClass: AccessTokenGuard },
+    { provide: APP_GUARD, useClass: AccessTokenGuard }, // dùng global guard để mọi route đều bị chặn, không cần khai trong mỗi module
   ],
 })
 export class AppModule {}

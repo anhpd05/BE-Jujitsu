@@ -109,6 +109,15 @@ describe('TokenService', () => {
     expect(superAdmin.perms).toBeUndefined();
   });
 
+  it('nhận token admin mang role tùy biến (mã không thuộc 3 role hệ thống)', async () => {
+    const accessToken = await buildTestToken({
+      type: 'admin',
+      roles: ['CAN_DO'],
+    }).sign(mainPrivateKey);
+    const payload = await tokenService.verifyAccessToken(accessToken);
+    expect(payload.roles).toEqual(['CAN_DO']);
+  });
+
   it('JWKS chỉ có khóa công khai, kid khớp header token', async () => {
     const { keys } = tokenService.getPublicJwks();
     expect(keys).toHaveLength(1);
@@ -164,7 +173,7 @@ describe('TokenService', () => {
       () => buildTestToken({ perms: ['GET /admin/users/:id'] }),
     ],
     ['roles là chuỗi', () => buildTestToken({ roles: 'XSUPER_ADMIN' })],
-    ['roles lạ', () => buildTestToken({ roles: ['ROOT'] })],
+    ['roles có mã rỗng', () => buildTestToken({ roles: [''] })],
   ])('từ chối token ký đúng khóa nhưng %s', async (_name, createToken) => {
     const accessToken = await createToken().sign(mainPrivateKey);
     await expect(tokenService.verifyAccessToken(accessToken)).rejects.toThrow();

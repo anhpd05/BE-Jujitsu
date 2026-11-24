@@ -9,10 +9,11 @@ import { Admin } from '../../features/admins/entities/admin.entity';
 import { Role } from '../../features/roles/entities/role.entity';
 import { createIdentityDataSource } from './data-source';
 
-const ROLES: { code: RoleCode; name: string }[] = [
-  { code: 'SUPER_ADMIN', name: 'Quản trị cao nhất' },
-  { code: 'ADMIN', name: 'Quản trị' },
-  { code: 'STAFF', name: 'Nhân viên' },
+// 3 role hệ thống; upsert theo code nên chạy seed lại thì cập nhật tên và is_system, không tạo trùng.
+const ROLES: { code: RoleCode; name: string; isSystem: boolean }[] = [
+  { code: 'SUPER_ADMIN', name: 'Quản trị cao nhất', isSystem: true },
+  { code: 'ADMIN', name: 'Quản trị', isSystem: true },
+  { code: 'STAFF', name: 'Nhân viên', isSystem: true },
 ];
 
 // Chạy các migration chưa áp lên DB (DATABASE_URL), in số migration đã áp và số bảng; thiếu DATABASE_URL thì lỗi.
@@ -44,7 +45,7 @@ async function seedRolesAndSuperAdmin() {
   ).initialize();
   try {
     await dataSource.transaction(async (manager) => {
-      // Quyền không seed ở đây: PermissionSyncService tự quét @AdminRoute({ module, name }) mỗi lần identity khởi động.
+      // Quyền không seed ở đây: PermissionSyncService ghi danh mục @org/contracts/permissions mỗi lần identity khởi động.
       await manager.upsert(Role, ROLES, ['code']);
       console.log(`Role: ${ROLES.length}`);
 
