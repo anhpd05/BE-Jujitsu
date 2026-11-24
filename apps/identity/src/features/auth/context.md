@@ -27,4 +27,4 @@ khẩu. Fan nhận refresh token trong body, admin nhận trong cookie HttpOnly 
 - Sai `LOGIN_MAX_FAILURES` lần trong cửa sổ theo (loại tài khoản + email + IP) → khóa tạm, trả 429 + `Retry-After` (Lua ở `login-attempts.script.ts`).
 - Sai email, sai mật khẩu, tài khoản `LOCKED` cùng trả `INVALID_CREDENTIALS`; luôn đúng 1 lần bcrypt để không lộ email có hay không.
 - Làm mới token đọc Postgres: fan bị khóa hoặc xóa mềm không lấy được token mới. `GET /me`, `PATCH /me` trả 404 cho fan đã xóa mềm hoặc bị khóa (access token còn hạn).
-- Lỗi DB/Redis trả 503 `AUTH_UNAVAILABLE`; sửa hồ sơ xong xóa cache, xóa hỏng thì 503.
+- Lỗi DB/Redis trả 503 `AUTH_UNAVAILABLE`; sửa hồ sơ xong xóa cache, xóa hỏng thì 503. `/admin/me` trả mỗi quyền kèm `code`, `app_service`.
