@@ -62,22 +62,48 @@
           }
         }
       },
-      "test": {
+      "migrate": {
+        "executor": "nx:run-commands",
+        "dependsOn": [
+          "build"
+        ],
         "options": {
-          "passWithNoTests": true
+          "command": "node apps/competition/dist/cli.js migrate"
+        }
+      },
+      "migration-generate": {
+        "executor": "nx:run-commands",
+        "options": {
+          "commands": [
+            "node --conditions=@org/source -r @swc-node/register node_modules/typeorm/cli.js migration:generate --pretty -d apps/competition/src/core/database/data-source.ts apps/competition/src/core/database/{args.name}",
+            "npx prettier --write \"apps/competition/src/core/database/*-{args.name}.ts\""
+          ],
+          "parallel": false,
+          "env": {
+            "SWC_NODE_PROJECT": "apps/competition/tsconfig.app.json"
+          }
         }
       }
     }
   },
   "dependencies": {
     "@nestjs/common": "^11.0.0",
+    "@nestjs/config": "^4.0.4",
     "@nestjs/core": "^11.0.0",
     "@nestjs/platform-express": "^11.0.0",
     "@nestjs/swagger": "^11.4.8",
+    "@nestjs/terminus": "11.1.1",
+    "@nestjs/typeorm": "^11.0.3",
     "@org/configuration": "*",
+    "@org/contracts": "*",
+    "@org/guards": "*",
+    "class-transformer": "^0.5.1",
+    "class-validator": "^0.15.1",
+    "pg": "^8.23.1",
     "reflect-metadata": "^0.2.0",
     "rxjs": "^7.8.0",
-    "tslib": "^2.3.0"
+    "tslib": "^2.3.0",
+    "typeorm": "^1.1.3"
   },
   "devDependencies": {
     "@nestjs/testing": "^11.0.0"

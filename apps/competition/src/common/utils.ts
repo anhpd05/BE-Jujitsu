@@ -1,0 +1,32 @@
+import { QueryFailedError } from 'typeorm';
+import { POSTGRES_UNIQUE_VIOLATION } from './constants';
+
+// Kiểm lỗi có phải do trùng unique index của Postgres không.
+export function isUniqueViolation(err: unknown): boolean {
+  if (!(err instanceof QueryFailedError)) return false;
+  const driverError: unknown = err.driverError;
+  return (
+    typeof driverError === 'object' &&
+    driverError !== null &&
+    'code' in driverError &&
+    driverError.code === POSTGRES_UNIQUE_VIOLATION
+  );
+}
+
+// Đổi chuỗi ISO 8601 (đã qua @IsISO8601) thành Date; null giữ nguyên (xóa giá trị), undefined giữ nguyên (không đổi).
+export function parseIsoDate(value: string): Date;
+export function parseIsoDate(value: string | null): Date | null;
+export function parseIsoDate(
+  value: string | null | undefined,
+): Date | null | undefined;
+export function parseIsoDate(
+  value: string | null | undefined,
+): Date | null | undefined {
+  if (value === undefined || value === null) return value;
+  return new Date(value);
+}
+
+// Thoát ký tự đặc biệt của LIKE (% _ \) trong chuỗi tìm kiếm để tìm đúng chữ người dùng gõ.
+export function escapeLike(text: string): string {
+  return text.replace(/[\\%_]/g, (char) => `\\${char}`);
+}
