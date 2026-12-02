@@ -9,6 +9,8 @@ import {
 } from 'typeorm';
 import {
   CODE_MAX_LENGTH,
+  DEFAULT_ROUND_COUNT,
+  DEFAULT_ROUND_SECONDS,
   DISCIPLINE_SHORT_CODE_MAX_LENGTH,
   SHORT_TEXT_MAX_LENGTH,
 } from '../../../common/constants';
@@ -50,6 +52,21 @@ export class Discipline extends TimestampedEntity {
   // Tắt thì không chọn được khi tạo hạng mục mới, hạng mục cũ vẫn giữ.
   @Column({ name: 'is_active', default: true })
   isActive!: boolean;
+
+  // Cấu hình hiệp cho mọi trận của loại hình: số hiệp và số giây mỗi hiệp; scoring dùng để chạy đồng hồ.
+  @Column({
+    name: 'round_count',
+    type: 'smallint',
+    default: DEFAULT_ROUND_COUNT,
+  })
+  roundCount!: number;
+
+  @Column({
+    name: 'round_seconds',
+    type: 'int',
+    default: DEFAULT_ROUND_SECONDS,
+  })
+  roundSeconds!: number;
 
   @OneToMany(() => Category, (category) => category.discipline)
   categories!: Relation<Category[]>;

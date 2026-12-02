@@ -8,9 +8,14 @@ import { Category } from '../../features/categories/entities/category.entity';
 import { Club } from '../../features/clubs/entities/club.entity';
 import { Discipline } from '../../features/disciplines/entities/discipline.entity';
 import { Event } from '../../features/events/entities/event.entity';
+import { Match } from '../../features/matches/entities/match.entity';
+import { Registration } from '../../features/registrations/entities/registration.entity';
+import { CompetitionDay } from '../../features/schedules/entities/competition-day.entity';
+import { Mat } from '../../features/schedules/entities/mat.entity';
 import { InitCompetition1763950000000 } from './1763950000000-init-competition';
 import { AlignClubsAthletesAndAddEventsCategories1795506381719 } from './1795506381719-AlignClubsAthletesAndAddEventsCategories';
 import { ClubShortNameUniqueAmongLiveClubs1795506500000 } from './1795506500000-ClubShortNameUniqueAmongLiveClubs';
+import { AddRegistrationsMatchesSchedules1796225777721 } from './1796225777721-AddRegistrationsMatchesSchedules';
 
 export const COMPETITION_ENTITIES = [
   Club,
@@ -18,6 +23,10 @@ export const COMPETITION_ENTITIES = [
   Discipline,
   Event,
   Category,
+  Registration,
+  CompetitionDay,
+  Mat,
+  Match,
 ];
 
 // Theo thứ tự chạy; khai tường minh, không dùng glob vì webpack gộp code vào một file.
@@ -25,6 +34,7 @@ export const COMPETITION_MIGRATIONS = [
   InitCompetition1763950000000,
   AlignClubsAthletesAndAddEventsCategories1795506381719,
   ClubShortNameUniqueAmongLiveClubs1795506500000,
+  AddRegistrationsMatchesSchedules1796225777721,
 ];
 
 // Tạo DataSource (kết nối TypeORM) tới `databaseUrl`, chỉ nạp entity và migration của competition.

@@ -12,6 +12,10 @@ import {
 import {
   CODE_MAX_LENGTH,
   DISCIPLINE_SHORT_CODE_MAX_LENGTH,
+  MAX_ROUND_COUNT,
+  MAX_ROUND_SECONDS,
+  MIN_ROUND_COUNT,
+  MIN_ROUND_SECONDS,
   SHORT_TEXT_MAX_LENGTH,
 } from '../../../common/constants';
 import {
@@ -71,6 +75,26 @@ export class CreateDisciplineDto {
   @Min(0)
   @Max(MAX_DISPLAY_ORDER)
   display_order?: number;
+
+  /**
+   * Số hiệp mỗi trận, 1–5 (mặc định 2)
+   * @example 2
+   */
+  @ValidateIf((_, value) => value !== undefined)
+  @IsInt()
+  @Min(MIN_ROUND_COUNT)
+  @Max(MAX_ROUND_COUNT)
+  round_count?: number;
+
+  /**
+   * Số giây mỗi hiệp, 30–900 (mặc định 180)
+   * @example 180
+   */
+  @ValidateIf((_, value) => value !== undefined)
+  @IsInt()
+  @Min(MIN_ROUND_SECONDS)
+  @Max(MAX_ROUND_SECONDS)
+  round_seconds?: number;
 
   /** Đang dùng (mặc định true); tắt thì không chọn được khi tạo hạng mục mới */
   @ValidateIf((_, value) => value !== undefined)

@@ -55,6 +55,10 @@ export class AdminDisciplinesController {
     if (dto.display_order !== undefined) {
       changes.displayOrder = dto.display_order;
     }
+    if (dto.round_count !== undefined) changes.roundCount = dto.round_count;
+    if (dto.round_seconds !== undefined) {
+      changes.roundSeconds = dto.round_seconds;
+    }
     if (dto.is_active !== undefined) changes.isActive = dto.is_active;
     return toDisciplineResponse(
       await this.disciplines.updateDiscipline(id, changes),
@@ -80,6 +84,8 @@ function toDisciplineResponse({ discipline, usedBy }: IDisciplineWithUsage) {
     description: discipline.description,
     display_order: discipline.displayOrder,
     is_active: discipline.isActive,
+    round_count: discipline.roundCount,
+    round_seconds: discipline.roundSeconds,
     used_by: usedBy,
     created_at: discipline.createdAt,
     updated_at: discipline.updatedAt,
