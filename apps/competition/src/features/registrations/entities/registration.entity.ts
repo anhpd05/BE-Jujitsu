@@ -111,7 +111,7 @@ export class Registration extends TimestampedEntity {
   @OneToMany(() => Registration, (registration) => registration.parent)
   members!: Relation<Registration[]>;
 
-  // Phần hồ sơ VĐV BTC sửa riêng cho giải này; null = dùng nguyên hồ sơ gốc.
+  // Bản chụp hồ sơ VĐV của giải, chụp đủ lúc duyệt lần đầu (BTC sửa được sau đó); null = chưa duyệt, dùng hồ sơ gốc.
   @Column({ type: 'jsonb', nullable: true })
   snapshot!: IAthleteSnapshot | null;
 

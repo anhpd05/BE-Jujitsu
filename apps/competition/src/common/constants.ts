@@ -78,6 +78,7 @@ export const MAX_ROUND_SECONDS = 900; // hiệp dài nhất (giây)
 export const SLOT_NAME_MAX_LENGTH = 50; // tên sàn
 export const REMOVED_REASON_MAX_LENGTH = 255; // lý do BTC gỡ hồ sơ đăng ký
 export const ADMIN_ID_MAX_LENGTH = 64; // id admin (IAuthUser.id) lưu ở người gỡ hồ sơ
+export const TEAM_MAX_MEMBERS = 20; // số thành viên tối đa của một đội (không tính trưởng đội)
 export const FINISH_TIME_MAX_LENGTH = 8; // thời điểm kết thúc trận trong hiệp, dạng M:SS hoặc MM:SS
 export const MATCH_DESCRIPTION_MAX_LENGTH = 1000; // mô tả cách thắng
 export const MAX_FINISH_ROUND = 20; // hiệp kết thúc lớn nhất nhập được (tính cả hiệp phụ)

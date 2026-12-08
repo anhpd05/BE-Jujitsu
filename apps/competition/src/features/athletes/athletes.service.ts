@@ -1,10 +1,17 @@
 import {
   BadRequestException,
+  ConflictException,
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { type FindOptionsWhere, ILike, IsNull, Repository } from 'typeorm';
+import {
+  DataSource,
+  type FindOptionsWhere,
+  ILike,
+  IsNull,
+  Repository,
+} from 'typeorm';
 import type { IPage } from '../../common/types';
 import { escapeLike } from '../../common/utils';
 import { Club } from '../clubs/entities/club.entity';
@@ -19,6 +26,7 @@ import type {
 @Injectable()
 export class AthletesService {
   constructor(
+    private readonly dataSource: DataSource,
     @InjectRepository(Athlete) private readonly athletes: Repository<Athlete>,
     @InjectRepository(Club) private readonly clubs: Repository<Club>,
   ) {}
@@ -90,9 +98,23 @@ export class AthletesService {
     return this.getAthlete(id);
   }
 
-  // Xóa mềm VĐV; không có thì 404. (Khi có đăng ký giải trỏ tới VĐV thì sẽ chặn với 409 ATHLETE_IN_USE.)
+  // Xóa mềm VĐV; không có thì 404, còn hồ sơ đăng ký giải chưa xóa thì 409 ATHLETE_IN_USE. Khóa dòng VĐV trước khi đếm:
+  // đăng ký khóa đọc VĐV nên hai việc không chen nhau.
   async deleteAthlete(id: number): Promise<void> {
-    const result = await this.athletes.softDelete({ id });
-    if (!result.affected) throw new NotFoundException('ATHLETE_NOT_FOUND');
+    await this.dataSource.transaction(async (manager) => {
+      const athlete = await manager.findOne(Athlete, {
+        where: { id },
+        lock: { mode: 'pessimistic_write' },
+      });
+      if (!athlete) throw new NotFoundException('ATHLETE_NOT_FOUND');
+      const registrationCount = await manager
+        .getRepository(Athlete)
+        .createQueryBuilder('athlete')
+        .innerJoin('athlete.registrations', 'registration')
+        .where('athlete.id = :id', { id })
+        .getCount();
+      if (registrationCount > 0) throw new ConflictException('ATHLETE_IN_USE');
+      await manager.softDelete(Athlete, { id });
+    });
   }
 }

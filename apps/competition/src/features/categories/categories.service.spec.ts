@@ -3,10 +3,10 @@ import {
   ConflictException,
   NotFoundException,
 } from '@nestjs/common';
-import { QueryFailedError, type Repository } from 'typeorm';
+import { type DataSource, QueryFailedError, type Repository } from 'typeorm';
 import { POSTGRES_UNIQUE_VIOLATION } from '../../common/constants';
-import type { Discipline } from '../disciplines/entities/discipline.entity';
-import type { Event } from '../events/entities/event.entity';
+import { Discipline } from '../disciplines/entities/discipline.entity';
+import { Event } from '../events/entities/event.entity';
 import { CategoriesService } from './categories.service';
 import type { BulkCreateCategoriesDto } from './dto/bulk-create-categories.dto';
 import type { Category } from './entities/category.entity';
@@ -27,15 +27,30 @@ function buildBulkInput(names: string[]): BulkCreateCategoriesDto {
   } as BulkCreateCategoriesDto;
 }
 
-// Dựng CategoriesService với 3 Repository giả; `existingNames` là tên hạng mục đã có trong giải, `discipline` là loại hình
-// tìm thấy (null = không có), `event` là giải tìm thấy.
+// Dựng CategoriesService với Repository giả và DataSource giả (transaction chạy thẳng hàm với `manager` giả).
+// `existingNames` là tên hạng mục đã có trong giải, `discipline` là loại hình tìm thấy (null = không có), `event` là giải
+// tìm thấy, `current` là hạng mục đang sửa, `registrationCount` là số hồ sơ chưa xóa của hạng mục, `countRows` là kết
+// quả câu đếm hồ sơ theo hạng mục của danh sách.
 function createCategoriesServiceWithMocks(options: {
   existingNames?: string[];
   discipline?: Partial<Discipline> | null;
   event?: Partial<Event> | null;
   current?: Partial<Category> | null;
   saveError?: Error;
+  registrationCount?: number;
+  countRows?: Record<string, number | string>[];
 }) {
+  const queryBuilder = {
+    innerJoin: jest.fn().mockReturnThis(),
+    leftJoin: jest.fn().mockReturnThis(),
+    select: jest.fn().mockReturnThis(),
+    addSelect: jest.fn().mockReturnThis(),
+    where: jest.fn().mockReturnThis(),
+    setParameters: jest.fn().mockReturnThis(),
+    groupBy: jest.fn().mockReturnThis(),
+    getCount: jest.fn(async () => options.registrationCount ?? 0),
+    getRawMany: jest.fn(async () => options.countRows ?? []),
+  };
   const categories = {
     find: jest.fn(async () =>
       (options.existingNames ?? []).map((name, index) => ({
@@ -50,13 +65,10 @@ function createCategoriesServiceWithMocks(options: {
     }),
     findOne: jest.fn(async () => options.current ?? null),
     existsBy: jest.fn(async () => false),
-    update: jest.fn(async () => ({ affected: 1 })),
+    createQueryBuilder: jest.fn(() => queryBuilder),
   };
-  const events = {
-    findOneBy: jest.fn(async () =>
-      options.event === undefined ? { id: 7 } : options.event,
-    ),
-  };
+  const event = options.event === undefined ? { id: 7 } : options.event;
+  const events = { findOneBy: jest.fn(async () => event) };
   const disciplines = {
     findOneBy: jest.fn(async () =>
       options.discipline === undefined
@@ -64,12 +76,28 @@ function createCategoriesServiceWithMocks(options: {
         : options.discipline,
     ),
   };
+  const manager = {
+    findOne: jest.fn(async (entity: unknown) =>
+      entity === Event ? event : (options.current ?? null),
+    ),
+    update: jest.fn(async () => ({ affected: 1 })),
+    softDelete: jest.fn(async () => ({ affected: 1 })),
+    getRepository: jest.fn((entity: unknown) =>
+      entity === Discipline ? disciplines : categories,
+    ),
+  };
+  const dataSource = {
+    transaction: jest.fn(async (work: (m: typeof manager) => unknown) =>
+      work(manager),
+    ),
+  };
   const service = new CategoriesService(
+    dataSource as unknown as DataSource,
     categories as unknown as Repository<Category>,
     events as unknown as Repository<Event>,
     disciplines as unknown as Repository<Discipline>,
   );
-  return { service, categories, events, disciplines };
+  return { service, categories, events, disciplines, manager, queryBuilder };
 }
 
 describe('CategoriesService.createCategories', () => {
@@ -161,6 +189,8 @@ describe('CategoriesService.updateCategory', () => {
     eventId: 7,
     disciplineId: 1,
     isLocked: true,
+    type: 'INDIVIDUAL' as const,
+    gender: 'M' as const,
     ageMin: 18,
     ageMax: null,
   };
@@ -175,15 +205,15 @@ describe('CategoriesService.updateCategory', () => {
   });
 
   it('đổi loại hình khi đã khóa danh sách → 409 CATEGORY_LOCKED; giữ nguyên loại hình thì vẫn sửa được tên', async () => {
-    const { service, categories } = createCategoriesServiceWithMocks({
+    const { service, manager } = createCategoriesServiceWithMocks({
       current: lockedCategory,
     });
     await expect(
       service.updateCategory(3, { disciplineId: 2 }),
     ).rejects.toThrow(new ConflictException('CATEGORY_LOCKED'));
-    expect(categories.update).not.toHaveBeenCalled();
+    expect(manager.update).not.toHaveBeenCalled();
     await service.updateCategory(3, { disciplineId: 1, name: 'Tên mới' });
-    expect(categories.update).toHaveBeenCalledTimes(1);
+    expect(manager.update).toHaveBeenCalledTimes(1);
   });
 
   it('chỉ gửi tuổi tối đa nhỏ hơn tuổi tối thiểu đang có → 400 AGE_RANGE_INVALID', async () => {
@@ -203,5 +233,67 @@ describe('CategoriesService.updateCategory', () => {
     await expect(service.updateCategory(3, { name: 'Trùng' })).rejects.toThrow(
       new ConflictException('CATEGORY_NAME_EXISTS'),
     );
+  });
+
+  it('đổi giới tính khi còn hồ sơ đăng ký → 409 CATEGORY_IN_USE, không ghi; đổi tên thì vẫn được', async () => {
+    const { service, manager } = createCategoriesServiceWithMocks({
+      current: lockedCategory,
+      registrationCount: 2,
+    });
+    await expect(service.updateCategory(3, { gender: 'F' })).rejects.toThrow(
+      new ConflictException('CATEGORY_IN_USE'),
+    );
+    expect(manager.update).not.toHaveBeenCalled();
+    await service.updateCategory(3, { gender: 'M', name: 'Tên mới' });
+    expect(manager.update).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('CategoriesService.deleteCategory', () => {
+  it('còn hồ sơ đăng ký chưa xóa → 409 CATEGORY_IN_USE, không xóa', async () => {
+    const { service, manager } = createCategoriesServiceWithMocks({
+      current: { id: 3, eventId: 7 },
+      registrationCount: 1,
+    });
+    await expect(service.deleteCategory(3)).rejects.toThrow(
+      new ConflictException('CATEGORY_IN_USE'),
+    );
+    expect(manager.softDelete).not.toHaveBeenCalled();
+  });
+
+  it('hạng mục không có → 404 CATEGORY_NOT_FOUND', async () => {
+    const { service } = createCategoriesServiceWithMocks({ current: null });
+    await expect(service.deleteCategory(3)).rejects.toThrow(
+      new NotFoundException('CATEGORY_NOT_FOUND'),
+    );
+  });
+});
+
+describe('CategoriesService.listCategories', () => {
+  it('đếm chỉ hồ sơ cá nhân và trưởng đội: điều kiện join có ngoặc (TypeORM nối thêm AND deletedAt không bọc ngoặc)', async () => {
+    const { service, categories, queryBuilder } =
+      createCategoriesServiceWithMocks({
+        existingNames: ['A', 'B'],
+        countRows: [{ id: 1, total: '3', approved: '1', pending: '2' }],
+      });
+    const sortable = {
+      disciplineId: 1,
+      discipline: { displayOrder: 1 },
+      gender: 'M',
+      ageMin: null,
+      ageMax: null,
+    };
+    categories.find.mockResolvedValueOnce([
+      { ...sortable, id: 1, name: 'A', weightClass: '60' },
+      { ...sortable, id: 2, name: 'B', weightClass: '66' },
+    ] as never);
+    const items = await service.listCategories(7);
+    const joinCondition = queryBuilder.leftJoin.mock.calls[0][2] as string;
+    expect(joinCondition.startsWith('(')).toBe(true);
+    expect(joinCondition.endsWith(')')).toBe(true);
+    expect(items.map((item) => item.counts)).toEqual([
+      { total: 3, approved: 1, pending: 2 },
+      { total: 0, approved: 0, pending: 0 },
+    ]);
   });
 });
