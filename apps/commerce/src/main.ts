@@ -1,23 +1,40 @@
-/**
- * This is not a production server yet!
- * This is only a minimal backend to get started.
- */
-
-import { Logger } from '@nestjs/common';
+import { Logger, ValidationPipe } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
 import { NestFactory } from '@nestjs/core';
+import type { NestExpressApplication } from '@nestjs/platform-express';
 import { setupSwagger } from '@org/configuration/swagger';
 import { AppModule } from './app/app.module';
+import { API_GLOBAL_PREFIX, SERVICE_NAME } from './common/constants';
 
-// Khởi động commerce: đặt prefix api/commerce, mở tài liệu Swagger, rồi nghe cổng PORT.
+// Khởi động server: dựng app, bật validation, đặt prefix api/commerce, mở Swagger rồi nghe cổng PORT; lỗi nào cũng ném ra cho .catch xử lý.
 async function bootstrap() {
-  const app = await NestFactory.create(AppModule);
-  // Prefix có tên service: gateway chuyển nguyên path, quyền admin trong JWT tự mang tên service nên không trùng.
-  const globalPrefix = 'api/commerce';
-  app.setGlobalPrefix(globalPrefix);
-  setupSwagger(app, 'commerce');
-  const port = process.env.PORT || 3004;
+  // abortOnError: false — mặc định Nest tự log rồi thoát khi dựng module lỗi, nên .catch bên dưới
+  // không chạy. Tắt đi để env sai, DB không lên, cổng bị chiếm đều về cùng một chỗ.
+  const app = await NestFactory.create<NestExpressApplication>(AppModule, {
+    abortOnError: false,
+  });
+
+  // Đóng kết nối DB khi tắt app. Trên Windows chỉ Ctrl+C (SIGINT) hoạt động, SIGTERM thì không.
+  app.enableShutdownHooks();
+
+  // Không có ValidationPipe thì client gửi được cả trường không có trong DTO.
+  app.useGlobalPipes(
+    new ValidationPipe({
+      whitelist: true, // chỉ giữ trường có trong DTO
+      forbidNonWhitelisted: true, // có trường lạ thì trả 400
+      // Nest 11 mặc định tắt cờ này; bật để body không khớp DTO nào bị từ chối.
+      forbidUnknownValues: true,
+      transform: true,
+      validationError: { target: false, value: false }, // không trả lại giá trị đã gửi
+    }),
+  );
+
+  app.setGlobalPrefix(API_GLOBAL_PREFIX);
+  setupSwagger(app, SERVICE_NAME);
+  const port = app.get(ConfigService).getOrThrow<number>('PORT');
   await app.listen(port);
-  // Set when Nx waits for this server to be ready
+
+  // Báo cho Nx biết server đã sẵn sàng khi chạy `nx serve` (code do generator của Nx sinh).
   if (process.env.NX_READY_SIGNAL_SOCKET) {
     try {
       // Function keeps TypeScript and bundlers from rewriting or bundling the import
@@ -30,8 +47,12 @@ async function bootstrap() {
     }
   }
   Logger.log(
-    `🚀 Application is running on: http://localhost:${port}/${globalPrefix}`,
+    `🚀 Application is running on: http://localhost:${port}/${API_GLOBAL_PREFIX}`,
   );
 }
 
-bootstrap();
+// Lỗi khởi động: log rồi thoát mã 1 để Nx/Docker biết app hỏng, không treo im lặng.
+bootstrap().catch((err: unknown) => {
+  Logger.error(err instanceof Error ? err.stack : String(err), 'Bootstrap');
+  process.exit(1);
+});

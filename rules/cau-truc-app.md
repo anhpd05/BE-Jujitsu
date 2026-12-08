@@ -183,7 +183,7 @@ Lấy từ bảng trách nhiệm trong `README.md`. **Là gợi ý, chốt khi v
 | ------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------ |
 | `gateway`     | `core/health/`, `features/proxy/`                                                                                                                                                              | Không có nghiệp vụ, không DTO                                            |
 | `competition` | Đã có `clubs/`, `athletes/`, `disciplines/`, `events/`, `categories/`. Gợi ý tiếp: `registrations/`, `brackets/`, `schedules/` (ngày thi đấu, S2), `results/` (nhận E1), `contents/` (MongoDB) | `schedules/` phát E2 qua outbox                                          |
-| `commerce`    | `tickets/` (vé, giữ chỗ), `orders/`, `payments/` (saga SePay, IPN W1, hoàn tiền)                                                                                                               | `orders/` nhận E2; gọi S2 qua `competition.client.ts`                    |
+| `commerce`    | Đã có `products/`, `cart/`, `orders/`, `payments/` (cửa hàng, IPN W1). Gợi ý tiếp: `tickets/` (vé, giữ chỗ), hoàn tiền tự động                                                                | `orders/` nhận E2; gọi S2 qua `competition.client.ts`                    |
 | `scoring`     | `matches/` (mở trận S1, ghi điểm, phát E1), `live/` (Socket.IO), `venue-sync/` (kênh V)                                                                                                        | Một codebase, ba vai trò: `app/app.module.ts` chọn feature theo cấu hình |
 
 ## 9. Trạng thái các app
@@ -193,7 +193,8 @@ Lấy từ bảng trách nhiệm trong `README.md`. **Là gợi ý, chốt khi v
 | `identity`            | Theo cây này                                                                                                                                               |
 | `gateway`             | Theo cây này: `core/health/`, `features/proxy/`                                                                                                            |
 | `competition`         | Theo cây này: `core/health/`, `core/admin-routes/`, `core/database/` (migrate), 5 feature: `clubs/`, `athletes/`, `disciplines/`, `events/`, `categories/` |
-| `commerce`, `scoring` | Còn khung Nx (`app/app.controller.ts`, `app.service.ts`); feature đầu tiên viết thẳng vào `features/`, xóa 2 file mẫu                                      |
+| `commerce`            | Theo cây này: `core/health/`, `core/admin-routes/`, `core/database/` (migrate), 4 feature: `products/`, `cart/`, `orders/`, `payments/` (job hết hạn)      |
+| `scoring`             | Còn khung Nx (`app/app.controller.ts`, `app.service.ts`); feature đầu tiên viết thẳng vào `features/`, xóa 2 file mẫu                                      |
 
 ## 10. Checklist thêm feature
 
