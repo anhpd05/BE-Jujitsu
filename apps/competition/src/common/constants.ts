@@ -10,6 +10,9 @@ export const API_GLOBAL_PREFIX = `${API_PREFIX}/${SERVICE_NAME}`;
 // Healthcheck: DB treo thì /health trả 503 sau thời gian này, không treo theo
 export const DB_PING_TIMEOUT_MS = 1500;
 
+// Quá thời gian này mà chưa chọn được server Mongo thì báo lỗi, không treo request.
+export const MONGO_SERVER_SELECTION_TIMEOUT_MS = 10_000;
+
 // Mã lỗi Postgres khi ghi trùng unique index.
 export const POSTGRES_UNIQUE_VIOLATION = '23505';
 
@@ -29,6 +32,12 @@ export const PHONE_MAX_LENGTH = 20;
 export const EMAIL_MAX_LENGTH = 254;
 export const CCCD_MAX_LENGTH = 20;
 export const IMAGE_URL_MAX_LENGTH = 500;
+export const LEVEL_MAX_LENGTH = 50; // hạng trọng tài (Quốc gia, Quốc tế...)
+export const NATIONALITY_MAX_LENGTH = 50;
+export const REFEREE_NOTE_MAX_LENGTH = 255; // ghi chú khi thêm trọng tài vào giải
+export const VIDEO_TITLE_MAX_LENGTH = 255;
+export const VIDEO_URL_MAX_LENGTH = 500;
+export const VIDEO_CATEGORY_MAX_LENGTH = 50;
 export const WEIGHT_CLASS_MAX_LENGTH = 10;
 export const COLOR_LENGTH = 7; // #RRGGBB
 
@@ -105,3 +114,10 @@ export const MAX_REST_MINUTES = 120; // phút nghỉ giữa hai trận trên sà
 export const MAX_DELAY_MINUTES = 600; // phút trễ cộng thêm vào giờ bắt đầu sàn
 export const MAX_MATCHES_PER_SLOT = 500; // số trận tối đa trong hàng chờ một sàn
 export const MAX_SLOT_DISPLAY_ORDER = 100; // thứ tự hiển thị lớn nhất của sàn
+// Link video hợp lệ: YouTube dạng youtube.com/watch?v=... hoặc youtu.be/...; giống isYoutubeUrl của FE.
+export const YOUTUBE_URL_PATTERN =
+  /^https:\/\/(www\.)?youtube\.com\/watch\?v=[\w-]+|^https:\/\/youtu\.be\/[\w-]+/;
+
+// Gọi YouTube oEmbed lấy tên video: quá thời gian này thì báo lỗi, không treo request.
+export const YOUTUBE_OEMBED_TIMEOUT_MS = 5000;
+export const YOUTUBE_OEMBED_URL = 'https://www.youtube.com/oembed';
