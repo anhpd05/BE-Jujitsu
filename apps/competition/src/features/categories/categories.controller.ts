@@ -144,6 +144,8 @@ function toCategoryResponse(category: Category) {
     bracket_type: category.bracketType,
     max_participants: category.maxParticipants,
     is_locked: category.isLocked,
+    // Trạng thái sơ đồ chữ thường (none/draft/published), đúng tên FE đọc.
+    bracket: category.bracketState.toLowerCase(),
     created_at: category.createdAt,
     updated_at: category.updatedAt,
   };

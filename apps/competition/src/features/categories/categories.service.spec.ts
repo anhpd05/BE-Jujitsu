@@ -193,6 +193,7 @@ describe('CategoriesService.updateCategory', () => {
     gender: 'M' as const,
     ageMin: 18,
     ageMax: null,
+    bracketState: 'NONE' as const,
   };
 
   it('body rỗng → 400 EMPTY_UPDATE', async () => {
@@ -245,6 +246,36 @@ describe('CategoriesService.updateCategory', () => {
     );
     expect(manager.update).not.toHaveBeenCalled();
     await service.updateCategory(3, { gender: 'M', name: 'Tên mới' });
+    expect(manager.update).toHaveBeenCalledTimes(1);
+  });
+
+  it('đã có sơ đồ: đổi loại hoặc kiểu sơ đồ → 409 CATEGORY_HAS_BRACKET (trước CATEGORY_IN_USE), không ghi; đổi tên vẫn được', async () => {
+    const { service, manager } = createCategoriesServiceWithMocks({
+      current: { ...lockedCategory, bracketState: 'DRAFT' },
+      registrationCount: 2,
+    });
+    await expect(service.updateCategory(3, { type: 'TEAM' })).rejects.toThrow(
+      new ConflictException('CATEGORY_HAS_BRACKET'),
+    );
+    await expect(
+      service.updateCategory(3, { bracketType: 'ROUND_ROBIN' }),
+    ).rejects.toThrow(new ConflictException('CATEGORY_HAS_BRACKET'));
+    expect(manager.update).not.toHaveBeenCalled();
+    await service.updateCategory(3, { name: 'Tên mới' });
+    expect(manager.update).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('CategoriesService.setLocked', () => {
+  it('mở khóa khi đã có sơ đồ → 409 CATEGORY_HAS_BRACKET, không ghi; khóa lại vẫn được', async () => {
+    const { service, manager } = createCategoriesServiceWithMocks({
+      current: { id: 3, eventId: 7, isLocked: true, bracketState: 'PUBLISHED' },
+    });
+    await expect(service.setLocked(3, false)).rejects.toThrow(
+      new ConflictException('CATEGORY_HAS_BRACKET'),
+    );
+    expect(manager.update).not.toHaveBeenCalled();
+    await service.setLocked(3, true);
     expect(manager.update).toHaveBeenCalledTimes(1);
   });
 });

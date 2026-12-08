@@ -10,6 +10,7 @@ import { validateEnv } from '../config/env.validation';
 import { AdminRouteCheckModule } from '../core/admin-routes/admin-route-check.module';
 import { HealthController } from '../core/health/health.controller';
 import { AthletesModule } from '../features/athletes/athletes.module';
+import { BracketsModule } from '../features/brackets/brackets.module';
 import { CategoriesModule } from '../features/categories/categories.module';
 import { ClubsModule } from '../features/clubs/clubs.module';
 import { DisciplinesModule } from '../features/disciplines/disciplines.module';
@@ -41,6 +42,7 @@ import { SchedulesModule } from '../features/schedules/schedules.module';
     EventsModule,
     CategoriesModule,
     MatchesModule,
+    BracketsModule,
     SchedulesModule,
     RegistrationsModule,
   ],

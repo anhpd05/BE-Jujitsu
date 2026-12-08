@@ -39,6 +39,9 @@ const REGISTRATION_BOUND_FIELDS = [
   'ageMax',
 ] as const;
 
+// Trường quyết định sơ đồ đã bốc: đổi khi hạng mục đã có sơ đồ (nháp hay đã công bố) thì 409 CATEGORY_HAS_BRACKET.
+const BRACKET_BOUND_FIELDS = ['type', 'bracketType', 'disciplineId'] as const;
+
 // Hạng mục (nội dung thi đấu) của giải do BTC quản lý, cùng phần công khai cho fan. Xóa là xóa mềm: find/findOne tự bỏ
 // hạng mục đã xóa; update() thì phải tự lọc deletedAt. Sửa, xóa, khóa chạy trong transaction, việc đầu tiên là khóa dòng
 // giải (thứ tự khóa chung với đăng ký), nên không chen với một đăng ký đang ghi vào hạng mục.
@@ -141,8 +144,9 @@ export class CategoriesService {
   }
 
   // Sửa hạng mục chưa xóa, trả hạng mục sau khi sửa. Body rỗng, tuổi tối thiểu lớn hơn tối đa, loại hình đang tắt thì 400;
-  // không có thì 404; tên trùng hạng mục khác của giải, đổi loại hình khi đã khóa danh sách, hoặc đổi loại, loại hình,
-  // giới tính, tuổi khi còn hồ sơ đăng ký thì 409.
+  // không có thì 404; theo thứ tự kiểm: đổi loại, kiểu sơ đồ, loại hình khi đã có sơ đồ 409 CATEGORY_HAS_BRACKET, đổi
+  // loại hình khi đã khóa danh sách 409 CATEGORY_LOCKED, đổi loại, loại hình, giới tính, tuổi khi còn hồ sơ đăng ký
+  // 409 CATEGORY_IN_USE, tên trùng hạng mục khác của giải 409.
   async updateCategory(
     id: number,
     changes: ICategoryChanges,
@@ -153,6 +157,13 @@ export class CategoriesService {
     try {
       await this.dataSource.transaction(async (manager) => {
         const current = await lockEventOfCategory(manager, id);
+        const changesBracketRules = BRACKET_BOUND_FIELDS.some(
+          (field) =>
+            changes[field] !== undefined && changes[field] !== current[field],
+        );
+        if (changesBracketRules && current.bracketState !== 'NONE') {
+          throw new ConflictException('CATEGORY_HAS_BRACKET');
+        }
         if (
           changes.disciplineId !== undefined &&
           changes.disciplineId !== current.disciplineId
@@ -204,10 +215,14 @@ export class CategoriesService {
     });
   }
 
-  // Khóa hoặc mở khóa danh sách hạng mục (gọi lại với cùng giá trị không đổi gì), trả hạng mục; không có thì 404.
+  // Khóa hoặc mở khóa danh sách hạng mục (gọi lại với cùng giá trị không đổi gì), trả hạng mục; không có thì 404, mở
+  // khóa khi đã có sơ đồ thì 409 CATEGORY_HAS_BRACKET (sơ đồ dựng từ danh sách đã khóa).
   async setLocked(id: number, isLocked: boolean): Promise<Category> {
     await this.dataSource.transaction(async (manager) => {
-      await lockEventOfCategory(manager, id);
+      const current = await lockEventOfCategory(manager, id);
+      if (!isLocked && current.bracketState !== 'NONE') {
+        throw new ConflictException('CATEGORY_HAS_BRACKET');
+      }
       await manager.update(Category, { id, deletedAt: IsNull() }, { isLocked });
     });
     return this.getCategory(id);

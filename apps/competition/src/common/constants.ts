@@ -90,6 +90,10 @@ export const EVENT_TIME_ZONE = 'Asia/Ho_Chi_Minh';
 export const BRACKET_MIN_CLUBS = 3; // hạng mục nên có ít nhất từng này CLB
 export const BRACKET_MAX_PER_CLUB = 3; // mỗi CLB nên có nhiều nhất từng này VĐV trong một hạng mục
 
+// Số người tối đa của một lần bốc thăm hoặc xếp tay sơ đồ: bốc KO 256 người cỡ CLB ≤ 4 mất khoảng 10–40 ms, ca xấu
+// (nhiều CLB cỡ lẻ khác nhau) tới hàng chục giây; vượt mức thì 400 TOO_MANY_ENTRIES.
+export const BRACKET_MAX_ENTRIES = 256;
+
 // Ngưỡng cảnh báo lịch (không chặn): thời gian nghỉ tối thiểu của VĐV giữa hai trận (phút).
 export const WARN_MIN_ATHLETE_REST_MINUTES = 5; // giữa hai trận bất kỳ
 export const WARN_MIN_REST_BEFORE_FINAL_MINUTES = 10; // trước trận chung kết
