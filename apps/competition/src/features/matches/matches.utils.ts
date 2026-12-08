@@ -96,6 +96,7 @@ export function toMatchResponse(view: IMatchView) {
     date: slot?.date ?? null,
     slot_id: match.slotId,
     slot_name: slot?.name ?? null,
+    queue_position: match.queuePosition,
     time:
       slot && match.queuePosition !== null
         ? formatMinutesAsTime(getPlannedStartMinutes(slot, match.queuePosition))

@@ -103,10 +103,6 @@ export const BRACKET_MAX_PER_CLUB = 3; // mỗi CLB nên có nhiều nhất từ
 // (nhiều CLB cỡ lẻ khác nhau) tới hàng chục giây; vượt mức thì 400 TOO_MANY_ENTRIES.
 export const BRACKET_MAX_ENTRIES = 256;
 
-// Ngưỡng cảnh báo lịch (không chặn): thời gian nghỉ tối thiểu của VĐV giữa hai trận (phút).
-export const WARN_MIN_ATHLETE_REST_MINUTES = 5; // giữa hai trận bất kỳ
-export const WARN_MIN_REST_BEFORE_FINAL_MINUTES = 10; // trước trận chung kết
-
 // Giới hạn bảng xếp sàn BTC gửi lên (cận dưới viết thẳng trong DTO).
 export const MAX_COMPETITION_DAYS = 30; // số ngày thi đấu của một giải
 export const MAX_MATCH_MINUTES = 120; // phút dự kiến mỗi trận trên sàn
@@ -114,6 +110,8 @@ export const MAX_REST_MINUTES = 120; // phút nghỉ giữa hai trận trên sà
 export const MAX_DELAY_MINUTES = 600; // phút trễ cộng thêm vào giờ bắt đầu sàn
 export const MAX_MATCHES_PER_SLOT = 500; // số trận tối đa trong hàng chờ một sàn
 export const MAX_SLOT_DISPLAY_ORDER = 100; // thứ tự hiển thị lớn nhất của sàn
+export const MAX_SLOTS_PER_EVENT = 300; // số sàn của mọi ngày trong một bảng xếp sàn
+
 // Link video hợp lệ: YouTube dạng youtube.com/watch?v=... hoặc youtu.be/...; giống isYoutubeUrl của FE.
 export const YOUTUBE_URL_PATTERN =
   /^https:\/\/(www\.)?youtube\.com\/watch\?v=[\w-]+|^https:\/\/youtu\.be\/[\w-]+/;

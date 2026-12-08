@@ -16,6 +16,7 @@ import {
 } from '../../../common/constants';
 import { Discipline } from '../../disciplines/entities/discipline.entity';
 import { Event } from '../../events/entities/event.entity';
+import { Match } from '../../matches/entities/match.entity';
 import { Registration } from '../../registrations/entities/registration.entity';
 
 // Giá trị cho phép của các cột enum; DTO dùng chung các mảng này để kiểm giá trị client gửi.
@@ -125,4 +126,8 @@ export class Category extends TimestampedEntity {
   // Hồ sơ đăng ký vào hạng mục; CategoriesService đếm số đăng ký qua quan hệ này.
   @OneToMany(() => Registration, (registration) => registration.category)
   registrations!: Relation<Registration[]>;
+
+  // Trận của sơ đồ; CategoriesService đếm trạng thái trận (tiến độ hạng mục) qua quan hệ này.
+  @OneToMany(() => Match, (match) => match.category)
+  matches!: Relation<Match[]>;
 }

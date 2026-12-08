@@ -27,4 +27,4 @@ Giải đấu do BTC tạo và quản lý; fan xem giải đang hiện ở trang
 - Mốc đóng đăng ký phải sau mốc mở (kiểm theo giá trị sau khi sửa) → 400 `REGISTRATION_WINDOW_INVALID`; null = không giới hạn.
 - Tên trùng → 409 `EVENT_NAME_EXISTS`; xóa khi còn hạng mục chưa xóa → 409 `EVENT_HAS_CATEGORIES`.
 - Giải ẩn (`is_public = false`): `/public/...` trả 404 (không lộ có giải), admin vẫn thấy. `category_count` đếm bằng một câu SQL cho cả trang.
-- Chưa làm: ngày thi đấu, thảm, lịch, `schedule_published_at`. Poster chỉ lưu URL, chưa có upload.
+- `schedule_published_at`: lúc công bố lịch gần nhất (feature `schedules` ghi), có ở cả response công khai. Poster chỉ lưu URL, chưa có upload.

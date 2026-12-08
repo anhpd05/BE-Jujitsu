@@ -76,7 +76,9 @@ export class Match extends TimestampedEntity {
   @Column({ name: 'category_id' })
   categoryId!: number;
 
-  @ManyToOne(() => Category, { onDelete: 'RESTRICT' })
+  @ManyToOne(() => Category, (category) => category.matches, {
+    onDelete: 'RESTRICT',
+  })
   @JoinColumn({
     name: 'category_id',
     foreignKeyConstraintName: 'fk_matches_category',

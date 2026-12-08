@@ -12,9 +12,24 @@ export interface IRegistrationCounts {
   pending: number;
 }
 
-// Một hạng mục của danh sách admin kèm số hồ sơ đăng ký.
-export interface ICategoryWithCounts {
+// Tiến độ thi đấu của hạng mục, suy từ trạng thái trận: chưa đấu, đang đấu, đã xong.
+export type CategoryProgress = 'none' | 'live' | 'finished';
+
+// Số trận không BYE của một hạng mục: tổng, đã bắt đầu (đang đấu hoặc đã xong), đã xong.
+export interface IMatchStatusCounts {
+  total: number;
+  started: number;
+  finished: number;
+}
+
+// Một hạng mục kèm tiến độ thi đấu.
+export interface ICategoryWithProgress {
   category: Category;
+  progress: CategoryProgress;
+}
+
+// Một hạng mục của danh sách admin kèm số hồ sơ đăng ký và tiến độ thi đấu.
+export interface ICategoryWithCounts extends ICategoryWithProgress {
   counts: IRegistrationCounts;
 }
 

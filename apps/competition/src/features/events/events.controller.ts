@@ -147,6 +147,7 @@ function toPublicEventResponse({
     registration_open_at: event.registrationOpenAt,
     registration_close_at: event.registrationCloseAt,
     category_count: categoryCount,
+    schedule_published_at: event.schedulePublishedAt,
   };
 }
 
