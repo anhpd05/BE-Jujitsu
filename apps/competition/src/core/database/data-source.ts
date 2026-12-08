@@ -17,6 +17,7 @@ import { ClubShortNameUniqueAmongLiveClubs1795506500000 } from './1795506500000-
 import { AddRegistrationsMatchesSchedules1796225777721 } from './1796225777721-AddRegistrationsMatchesSchedules';
 import { MergeDaysIntoSlots1796732050440 } from './1796732050440-MergeDaysIntoSlots';
 import { DropMatsAndCompetitionDays1796732050441 } from './1796732050441-DropMatsAndCompetitionDays';
+import { RemoveDrawAndNoContest1796745838094 } from './1796745838094-RemoveDrawAndNoContest';
 
 export const COMPETITION_ENTITIES = [
   Club,
@@ -37,6 +38,7 @@ export const COMPETITION_MIGRATIONS = [
   AddRegistrationsMatchesSchedules1796225777721,
   MergeDaysIntoSlots1796732050440,
   DropMatsAndCompetitionDays1796732050441,
+  RemoveDrawAndNoContest1796745838094,
 ];
 
 // Tạo DataSource (kết nối TypeORM) tới `databaseUrl`, chỉ nạp entity và migration của competition.

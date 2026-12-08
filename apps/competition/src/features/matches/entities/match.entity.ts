@@ -17,8 +17,6 @@ import { Slot } from '../../schedules/entities/slot.entity';
 // Giá trị cho phép của các cột enum; DTO và hàm thuần dùng chung các mảng này.
 export const CORNERS = ['RED', 'BLUE'] as const;
 export type Corner = (typeof CORNERS)[number];
-export const WIN_CORNERS = ['RED', 'BLUE', 'DRAW'] as const;
-export type WinCorner = (typeof WIN_CORNERS)[number];
 // SCHEDULED chờ đấu, FIGHTING đang đấu (scoring đặt, từ đợt 2), FINISHED đã có kết quả, BYE đặc cách vào vòng sau.
 export const MATCH_STATUSES = [
   'SCHEDULED',
@@ -27,13 +25,12 @@ export const MATCH_STATUSES = [
   'BYE',
 ] as const;
 export type MatchStatus = (typeof MATCH_STATUSES)[number];
+// Trận luôn có người thắng, người thua (không hòa, không "không kết quả").
 export const MATCH_RESULT_TYPES = [
   'KO',
   'TKO',
   'SUBMISSION',
   'DECISION',
-  'DRAW',
-  'NC',
   'WALKOVER',
 ] as const;
 export type MatchResultType = (typeof MATCH_RESULT_TYPES)[number];
@@ -138,14 +135,14 @@ export class Match extends TimestampedEntity {
   @Column({ type: 'enum', enum: [...MATCH_STATUSES], default: 'SCHEDULED' })
   status!: MatchStatus;
 
-  // Góc thắng; DRAW chỉ có ở vòng tròn.
+  // Góc thắng, null đến khi có kết quả.
   @Column({
     name: 'win_corner',
     type: 'enum',
-    enum: [...WIN_CORNERS],
+    enum: [...CORNERS],
     nullable: true,
   })
-  winCorner!: WinCorner | null;
+  winCorner!: Corner | null;
 
   @Column({
     name: 'result_type',
