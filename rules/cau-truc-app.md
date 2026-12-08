@@ -64,6 +64,11 @@ Không có thư mục nào khác ở cấp `src/`. Thư mục nào chưa có fil
 8. **Gọi feature khác trong cùng app:** import module mà feature kia `exports`, inject class của nó. Không vòng
    (A → B → A). Không import file của app khác (AGENTS.md luật 2).
 9. Không tách feature chỉ để có thư mục: feature mới phải có bảng/khóa riêng hoặc API riêng.
+10. **Không chia nhỏ file hàm thuần** (người dùng chốt 08/12/2026). Code của feature viết trong module, controller,
+    service: hàm thuần chỉ service dùng thì `export function` ở cuối file service (spec gọi thẳng hàm đó trong
+    `<resource>.service.spec.ts`); hàm đổi response thì ở cuối controller (luật 7). Cần tách thật (≥ 2 feature cùng dùng,
+    service quá dài) thì gom vào **đúng một** file `<feature>.utils.ts` của feature, không tạo mỗi hàm một file
+    (`registration-person.ts`, `planned-time.ts`…). File đã có trước quy tắc này (`category-order.ts`) giữ nguyên.
 
 ## 3. Một feature gồm gì
 
@@ -83,6 +88,7 @@ features/<feature>/
 ├── entities/<resource>.entity.ts    # PostgreSQL (TypeORM)
 ├── schemas/<resource>.schema.ts     # MongoDB (Mongoose)
 ├── types/<feature>.types.ts         # kiểu, lỗi dùng ở ≥ 2 file
+├── <feature>.utils.ts               # hàm thuần, chỉ khi cần tách khỏi service (mục 2 luật 10), tối đa một file
 ├── *.spec.ts                        # cạnh file nó kiểm
 └── context.md
 ```
@@ -108,20 +114,21 @@ Thư mục, file: kebab-case. Tên hàm, biến, hằng theo mục "Đặt tên"
 
 ## 5. Code đặt ở đâu (tra nhanh)
 
-| Code                                                            | Chỗ                                                               |
-| --------------------------------------------------------------- | ----------------------------------------------------------------- |
-| Hằng số chỉ app này dùng                                        | `src/common/constants.ts`                                         |
-| Hằng số, tên message TCP, tên queue nhiều service dùng          | `libs/constants`                                                  |
-| Kiểu dữ liệu gửi qua TCP/RabbitMQ giữa service                  | `libs/contracts`                                                  |
-| Guard, decorator quyền (`@Public`, `@UserRoute`, `@AdminRoute`) | `libs/guards`                                                     |
-| Decorator validation tự viết của app                            | `src/common/validators.ts`                                        |
-| Biến môi trường                                                 | `src/config/env.validation.ts`                                    |
-| Migration, seed                                                 | `src/core/database/`                                              |
-| Health check                                                    | `src/core/health/`                                                |
-| Client TCP tới service khác                                     | Một feature dùng: trong feature; ≥ 2 feature: `src/core/clients/` |
-| Bảng outbox, worker gửi outbox                                  | Feature phát sự kiện                                              |
-| Lua script Redis                                                | Cạnh service dùng nó, `<name>.script.ts`                          |
-| Spec                                                            | Cạnh file nó kiểm                                                 |
+| Code                                                            | Chỗ                                                                  |
+| --------------------------------------------------------------- | -------------------------------------------------------------------- |
+| Hằng số chỉ app này dùng                                        | `src/common/constants.ts`                                            |
+| Hằng số, tên message TCP, tên queue nhiều service dùng          | `libs/constants`                                                     |
+| Kiểu dữ liệu gửi qua TCP/RabbitMQ giữa service                  | `libs/contracts`                                                     |
+| Guard, decorator quyền (`@Public`, `@UserRoute`, `@AdminRoute`) | `libs/guards`                                                        |
+| Decorator validation tự viết của app                            | `src/common/validators.ts`                                           |
+| Biến môi trường                                                 | `src/config/env.validation.ts`                                       |
+| Migration, seed                                                 | `src/core/database/`                                                 |
+| Health check                                                    | `src/core/health/`                                                   |
+| Client TCP tới service khác                                     | Một feature dùng: trong feature; ≥ 2 feature: `src/core/clients/`    |
+| Bảng outbox, worker gửi outbox                                  | Feature phát sự kiện                                                 |
+| Lua script Redis                                                | Cạnh service dùng nó, `<name>.script.ts`                             |
+| Spec                                                            | Cạnh file nó kiểm                                                    |
+| Hàm thuần của feature                                           | Cuối file service; cần tách thì `<feature>.utils.ts` (mục 2 luật 10) |
 
 ## 6. `context.md` mỗi feature
 
@@ -183,18 +190,18 @@ Lấy từ bảng trách nhiệm trong `README.md`. **Là gợi ý, chốt khi v
 | ------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------ |
 | `gateway`     | `core/health/`, `features/proxy/`                                                                                                                                                              | Không có nghiệp vụ, không DTO                                            |
 | `competition` | Đã có `clubs/`, `athletes/`, `disciplines/`, `events/`, `categories/`. Gợi ý tiếp: `registrations/`, `brackets/`, `schedules/` (ngày thi đấu, S2), `results/` (nhận E1), `contents/` (MongoDB) | `schedules/` phát E2 qua outbox                                          |
-| `commerce`    | Đã có `products/`, `cart/`, `orders/`, `payments/` (cửa hàng, IPN W1). Gợi ý tiếp: `tickets/` (vé, giữ chỗ), hoàn tiền tự động                                                                | `orders/` nhận E2; gọi S2 qua `competition.client.ts`                    |
+| `commerce`    | Đã có `products/`, `cart/`, `orders/`, `payments/` (cửa hàng, IPN W1). Gợi ý tiếp: `tickets/` (vé, giữ chỗ), hoàn tiền tự động                                                                 | `orders/` nhận E2; gọi S2 qua `competition.client.ts`                    |
 | `scoring`     | `matches/` (mở trận S1, ghi điểm, phát E1), `live/` (Socket.IO), `venue-sync/` (kênh V)                                                                                                        | Một codebase, ba vai trò: `app/app.module.ts` chọn feature theo cấu hình |
 
 ## 9. Trạng thái các app
 
-| App                   | Trạng thái                                                                                                                                                 |
-| --------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `identity`            | Theo cây này                                                                                                                                               |
-| `gateway`             | Theo cây này: `core/health/`, `features/proxy/`                                                                                                            |
-| `competition`         | Theo cây này: `core/health/`, `core/admin-routes/`, `core/database/` (migrate), 5 feature: `clubs/`, `athletes/`, `disciplines/`, `events/`, `categories/` |
-| `commerce`            | Theo cây này: `core/health/`, `core/admin-routes/`, `core/database/` (migrate), 4 feature: `products/`, `cart/`, `orders/`, `payments/` (job hết hạn)      |
-| `scoring`             | Còn khung Nx (`app/app.controller.ts`, `app.service.ts`); feature đầu tiên viết thẳng vào `features/`, xóa 2 file mẫu                                      |
+| App           | Trạng thái                                                                                                                                                 |
+| ------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `identity`    | Theo cây này                                                                                                                                               |
+| `gateway`     | Theo cây này: `core/health/`, `features/proxy/`                                                                                                            |
+| `competition` | Theo cây này: `core/health/`, `core/admin-routes/`, `core/database/` (migrate), 5 feature: `clubs/`, `athletes/`, `disciplines/`, `events/`, `categories/` |
+| `commerce`    | Theo cây này: `core/health/`, `core/admin-routes/`, `core/database/` (migrate), 4 feature: `products/`, `cart/`, `orders/`, `payments/` (job hết hạn)      |
+| `scoring`     | Còn khung Nx (`app/app.controller.ts`, `app.service.ts`); feature đầu tiên viết thẳng vào `features/`, xóa 2 file mẫu                                      |
 
 ## 10. Checklist thêm feature
 

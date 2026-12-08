@@ -10,10 +10,14 @@ import { validateEnv } from '../config/env.validation';
 import { AdminRouteCheckModule } from '../core/admin-routes/admin-route-check.module';
 import { HealthController } from '../core/health/health.controller';
 import { AthletesModule } from '../features/athletes/athletes.module';
+import { BracketsModule } from '../features/brackets/brackets.module';
 import { CategoriesModule } from '../features/categories/categories.module';
 import { ClubsModule } from '../features/clubs/clubs.module';
 import { DisciplinesModule } from '../features/disciplines/disciplines.module';
 import { EventsModule } from '../features/events/events.module';
+import { MatchesModule } from '../features/matches/matches.module';
+import { RegistrationsModule } from '../features/registrations/registrations.module';
+import { SchedulesModule } from '../features/schedules/schedules.module';
 
 @Module({
   imports: [
@@ -37,6 +41,10 @@ import { EventsModule } from '../features/events/events.module';
     DisciplinesModule,
     EventsModule,
     CategoriesModule,
+    MatchesModule,
+    BracketsModule,
+    SchedulesModule,
+    RegistrationsModule,
   ],
   controllers: [HealthController],
   providers: [

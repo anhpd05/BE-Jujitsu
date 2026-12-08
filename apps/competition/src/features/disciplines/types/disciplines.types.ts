@@ -7,6 +7,8 @@ export interface IDisciplineChanges {
   shortCode?: string;
   description?: string;
   displayOrder?: number;
+  roundCount?: number;
+  roundSeconds?: number;
   isActive?: boolean;
 }
 

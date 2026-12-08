@@ -540,6 +540,12 @@ curl -s -X POST http://localhost:3100/api/competition/admin/clubs \
 `comp.viewer.<số>@gmail.com` (mật khẩu `12345678`) để thử phân quyền: tài khoản này xem được CLB, giải nhưng thêm, sửa,
 xóa đều bị `403 PERMISSION_DENIED`.
 
+Giải "Đại hội Thể thao toàn quốc lần thứ X năm 2026 - Môn Jujitsu" (id 9) có dữ liệu như đang vận hành: 15 đoàn (6 đoàn
+cũ cùng Quân đội, Công an nhân dân, Huế, Quảng Ninh, Nghệ An, Khánh Hòa, Đồng Nai, Bắc Ninh, Thanh Hóa), khoảng 130 VĐV;
+120 VĐV có hồ sơ đã duyệt, 6 VĐV còn chờ duyệt, 2 VĐV bị từ chối, mỗi nội dung cá nhân có 5–10 VĐV. Nạp bằng
+`node scripts/competition-demo-data.mjs` (cần BE chạy ở máy dev, xem mục 1); script chỉ gọi API admin, chạy lại không
+tạo trùng.
+
 ## 11. Câu hỏi hay gặp
 
 - **Màn báo "không tìm thấy dữ liệu" / 404 ở mọi route `/api/...`:** server `npm run dev` chưa khởi động lại sau khi

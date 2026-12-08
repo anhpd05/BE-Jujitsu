@@ -5,6 +5,7 @@ import {
   Index,
   JoinColumn,
   ManyToOne,
+  OneToMany,
   PrimaryGeneratedColumn,
   type Relation,
 } from 'typeorm';
@@ -14,6 +15,7 @@ import {
   NAME_MAX_LENGTH,
 } from '../../../common/constants';
 import { Club } from '../../clubs/entities/club.entity';
+import { Registration } from '../../registrations/entities/registration.entity';
 
 // Giới tính VĐV; DTO dùng mảng này để kiểm giá trị client gửi. Cột giữ varchar(1): bảng đã có dữ liệu, đổi sang enum
 // thì TypeORM xóa rồi tạo lại cột (rules/kien-truc-code.md luật 10).
@@ -21,7 +23,7 @@ export const ATHLETE_GENDERS = ['M', 'F'] as const;
 export type AthleteGender = (typeof ATHLETE_GENDERS)[number];
 
 // Hồ sơ gốc của một VĐV, thuộc đúng một CLB; VĐV không có tài khoản, BTC nhập.
-// Hồ sơ đăng ký giải (sau này) đọc bản này và chụp lại lúc BTC duyệt.
+// Hồ sơ đăng ký giải đọc bản này; trường nào có trong `snapshot` của hồ sơ đăng ký thì ghi đè cho riêng giải đó.
 // Tên index, khóa ngoại ghi rõ để khớp tên trên DB; bỏ tên thì migration-generate sinh lệnh xóa rồi tạo lại.
 @Entity('athletes')
 @Index('idx_athletes_club_id', ['clubId'])
@@ -78,4 +80,8 @@ export class Athlete extends TimestampedEntity {
 
   @Column({ name: 'is_active', default: true })
   isActive!: boolean;
+
+  // Hồ sơ đăng ký giải của VĐV; AthletesService kiểm còn hồ sơ trước khi xóa VĐV.
+  @OneToMany(() => Registration, (registration) => registration.athlete)
+  registrations!: Relation<Registration[]>;
 }

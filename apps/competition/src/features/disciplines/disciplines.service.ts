@@ -6,6 +6,10 @@ import {
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { IsNull, Repository } from 'typeorm';
+import {
+  DEFAULT_ROUND_COUNT,
+  DEFAULT_ROUND_SECONDS,
+} from '../../common/constants';
 import { isUniqueViolation } from '../../common/utils';
 import type { CreateDisciplineDto } from './dto/create-discipline.dto';
 import { Discipline } from './entities/discipline.entity';
@@ -53,6 +57,8 @@ export class DisciplinesService {
       shortCode: input.short_code ?? '',
       description: input.description ?? '',
       displayOrder: input.display_order ?? 0,
+      roundCount: input.round_count ?? DEFAULT_ROUND_COUNT,
+      roundSeconds: input.round_seconds ?? DEFAULT_ROUND_SECONDS,
       isActive: input.is_active ?? true,
     });
     try {

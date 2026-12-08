@@ -65,3 +65,43 @@ export const PG_INT_MAX = 2_147_483_647;
 
 // Tuổi lớn nhất nhập được ở giới hạn tuổi của hạng mục; số lớn hơn là nhập nhầm.
 export const MAX_CATEGORY_AGE = 120;
+
+// Cấu hình hiệp của loại hình: mặc định khi BTC không nhập, và khoảng nhận được (scoring đợt 4 dùng để chạy đồng hồ).
+export const DEFAULT_ROUND_COUNT = 2; // số hiệp mặc định
+export const DEFAULT_ROUND_SECONDS = 180; // số giây mỗi hiệp mặc định
+export const MIN_ROUND_COUNT = 1; // số hiệp ít nhất
+export const MAX_ROUND_COUNT = 5; // số hiệp nhiều nhất
+export const MIN_ROUND_SECONDS = 30; // hiệp ngắn nhất (giây)
+export const MAX_ROUND_SECONDS = 900; // hiệp dài nhất (giây)
+
+// Độ dài, giới hạn cột của đăng ký, trận, sàn.
+export const SLOT_NAME_MAX_LENGTH = 50; // tên sàn
+export const REMOVED_REASON_MAX_LENGTH = 255; // lý do BTC gỡ hồ sơ đăng ký
+export const ADMIN_ID_MAX_LENGTH = 64; // id admin (IAuthUser.id) lưu ở người gỡ hồ sơ
+export const TEAM_MAX_MEMBERS = 20; // số thành viên tối đa của một đội (không tính trưởng đội)
+export const FINISH_TIME_MAX_LENGTH = 8; // thời điểm kết thúc trận trong hiệp, dạng M:SS hoặc MM:SS
+export const MATCH_DESCRIPTION_MAX_LENGTH = 1000; // mô tả cách thắng
+export const MAX_FINISH_ROUND = 20; // hiệp kết thúc lớn nhất nhập được (tính cả hiệp phụ)
+
+// Múi giờ của giải: tính tuổi VĐV theo năm của ngày bắt đầu giải và giờ dự kiến của trận theo giờ Việt Nam.
+export const EVENT_TIME_ZONE = 'Asia/Ho_Chi_Minh';
+
+// Luật bốc thăm sơ đồ: chỉ cảnh báo, không chặn.
+export const BRACKET_MIN_CLUBS = 3; // hạng mục nên có ít nhất từng này CLB
+export const BRACKET_MAX_PER_CLUB = 3; // mỗi CLB nên có nhiều nhất từng này VĐV trong một hạng mục
+
+// Số người tối đa của một lần bốc thăm hoặc xếp tay sơ đồ: bốc KO 256 người cỡ CLB ≤ 4 mất khoảng 10–40 ms, ca xấu
+// (nhiều CLB cỡ lẻ khác nhau) tới hàng chục giây; vượt mức thì 400 TOO_MANY_ENTRIES.
+export const BRACKET_MAX_ENTRIES = 256;
+
+// Ngưỡng cảnh báo lịch (không chặn): thời gian nghỉ tối thiểu của VĐV giữa hai trận (phút).
+export const WARN_MIN_ATHLETE_REST_MINUTES = 5; // giữa hai trận bất kỳ
+export const WARN_MIN_REST_BEFORE_FINAL_MINUTES = 10; // trước trận chung kết
+
+// Giới hạn bảng xếp sàn BTC gửi lên (cận dưới viết thẳng trong DTO).
+export const MAX_COMPETITION_DAYS = 30; // số ngày thi đấu của một giải
+export const MAX_MATCH_MINUTES = 120; // phút dự kiến mỗi trận trên sàn
+export const MAX_REST_MINUTES = 120; // phút nghỉ giữa hai trận trên sàn
+export const MAX_DELAY_MINUTES = 600; // phút trễ cộng thêm vào giờ bắt đầu sàn
+export const MAX_MATCHES_PER_SLOT = 500; // số trận tối đa trong hàng chờ một sàn
+export const MAX_SLOT_DISPLAY_ORDER = 100; // thứ tự hiển thị lớn nhất của sàn
