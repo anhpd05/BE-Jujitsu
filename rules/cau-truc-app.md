@@ -64,6 +64,11 @@ Không có thư mục nào khác ở cấp `src/`. Thư mục nào chưa có fil
 8. **Gọi feature khác trong cùng app:** import module mà feature kia `exports`, inject class của nó. Không vòng
    (A → B → A). Không import file của app khác (AGENTS.md luật 2).
 9. Không tách feature chỉ để có thư mục: feature mới phải có bảng/khóa riêng hoặc API riêng.
+10. **Không chia nhỏ file hàm thuần** (người dùng chốt 08/12/2026). Code của feature viết trong module, controller,
+    service: hàm thuần chỉ service dùng thì `export function` ở cuối file service (spec gọi thẳng hàm đó trong
+    `<resource>.service.spec.ts`); hàm đổi response thì ở cuối controller (luật 7). Cần tách thật (≥ 2 feature cùng dùng,
+    service quá dài) thì gom vào **đúng một** file `<feature>.utils.ts` của feature, không tạo mỗi hàm một file
+    (`registration-person.ts`, `planned-time.ts`…). File đã có trước quy tắc này (`category-order.ts`) giữ nguyên.
 
 ## 3. Một feature gồm gì
 
@@ -83,6 +88,7 @@ features/<feature>/
 ├── entities/<resource>.entity.ts    # PostgreSQL (TypeORM)
 ├── schemas/<resource>.schema.ts     # MongoDB (Mongoose)
 ├── types/<feature>.types.ts         # kiểu, lỗi dùng ở ≥ 2 file
+├── <feature>.utils.ts               # hàm thuần, chỉ khi cần tách khỏi service (mục 2 luật 10), tối đa một file
 ├── *.spec.ts                        # cạnh file nó kiểm
 └── context.md
 ```
@@ -122,6 +128,7 @@ Thư mục, file: kebab-case. Tên hàm, biến, hằng theo mục "Đặt tên"
 | Bảng outbox, worker gửi outbox                                  | Feature phát sự kiện                                              |
 | Lua script Redis                                                | Cạnh service dùng nó, `<name>.script.ts`                          |
 | Spec                                                            | Cạnh file nó kiểm                                                 |
+| Hàm thuần của feature                                           | Cuối file service; cần tách thì `<feature>.utils.ts` (mục 2 luật 10) |
 
 ## 6. `context.md` mỗi feature
 
