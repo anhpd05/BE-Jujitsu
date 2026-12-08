@@ -37,6 +37,12 @@ class CommerceEnv {
   })
   DATABASE_URL!: string;
 
+  // Redis của commerce (giỏ hàng của fan), ví dụ redis://redis-commerce:6379; không mật khẩu theo hạ tầng nhóm.
+  @Matches(/^rediss?:\/\/./, {
+    message: 'REDIS_URL phải bắt đầu bằng redis://',
+  })
+  REDIS_URL!: string;
+
   // Địa chỉ JWKS của identity, ví dụ http://identity:3001/api/.well-known/jwks.json
   @IsUrl(SERVICE_URL_OPTIONS) JWKS_URL!: string;
 

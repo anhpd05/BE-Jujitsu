@@ -39,9 +39,12 @@ export const PRODUCT_MAX_VARIANTS = 50;
 // Giá tối đa một biến thể (VND): chặn nhập nhầm số quá lớn làm tổng đơn tràn cột.
 export const PRICE_MAX_VND = 1_000_000_000;
 
-// Giỏ hàng: số lượng tối đa của một món và số món khác nhau tối đa.
+// Giỏ hàng (Redis): số lượng tối đa của một món, số món khác nhau tối đa, thời gian giữ giỏ không ai đụng tới.
 export const CART_MAX_QUANTITY_PER_ITEM = 99;
 export const CART_MAX_ITEMS = 50;
+export const CART_TTL_SECONDS = 30 * 24 * 60 * 60;
+// Khóa Redis của giỏ một fan: hash { id biến thể → số lượng }. Tên khóa đặt ở đây, không rải trong code.
+export const cartRedisKey = (userId: string) => `commerce:cart:${userId}`;
 
 // Đơn hàng: phí giao hàng cố định (chưa tính theo vùng), thời gian giữ hàng chờ thanh toán.
 export const SHIPPING_FEE_VND = 30_000;

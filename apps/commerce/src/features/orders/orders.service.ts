@@ -2,6 +2,7 @@ import {
   BadRequestException,
   ConflictException,
   Injectable,
+  Logger,
   NotFoundException,
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
@@ -17,7 +18,7 @@ import {
 } from '../../common/constants';
 import type { IPage } from '../../common/types';
 import { escapeLike, isUniqueViolation } from '../../common/utils';
-import { CartItem } from '../cart/entities/cart-item.entity';
+import { CartService } from '../cart/cart.service';
 import { ProductVariant } from '../products/entities/product-variant.entity';
 import { Product } from '../products/entities/product.entity';
 import { ShopOrderItem } from './entities/shop-order-item.entity';
@@ -34,9 +35,12 @@ import {
 // Mọi bước đổi trạng thái khóa dòng đơn (SELECT … FOR UPDATE) trong transaction để không đè IPN thanh toán chạy cùng lúc.
 @Injectable()
 export class OrdersService {
+  private readonly logger = new Logger(OrdersService.name);
+
   constructor(
     @InjectRepository(ShopOrder)
     private readonly orders: Repository<ShopOrder>,
+    private readonly cart: CartService,
   ) {}
 
   // Đặt đơn từ giỏ của fan: trừ kho có điều kiện, chụp tên + giá, bỏ món đã đặt khỏi giỏ, hạn thanh toán 15 phút.
@@ -51,10 +55,19 @@ export class OrdersService {
     );
     if (repeated) return repeated;
     try {
-      const orderId = await this.orders.manager.transaction((manager) =>
+      const placed = await this.orders.manager.transaction((manager) =>
         this.insertOrderFromCart(manager, userId, input),
       );
-      return this.getOrderById(orderId);
+      // Chỉ bỏ món khỏi giỏ khi đơn đã chốt: giỏ nằm ở Redis, không cùng transaction với đơn. Lỗi Redis ở bước này
+      // không được làm hỏng đơn đã tạo (fan chỉ còn món cũ trong giỏ).
+      await this.cart
+        .removeItems(userId, placed.variantIds)
+        .catch((err) =>
+          this.logger.warn(
+            `Đơn ${placed.orderId}: bỏ món khỏi giỏ lỗi: ${err instanceof Error ? err.message : String(err)}`,
+          ),
+        );
+      return this.getOrderById(placed.orderId);
     } catch (err) {
       // Hai yêu cầu cùng khóa chạy song song: bên thua trả đơn bên thắng vừa tạo.
       if (isUniqueViolation(err)) {
@@ -305,29 +318,36 @@ export class OrdersService {
     );
   }
 
-  // Tạo đơn trong transaction: đọc giỏ, trừ kho từng món (thứ tự theo id để hai đơn không khóa chéo), ghi đơn + dòng
-  // hàng, bỏ món đã đặt khỏi giỏ. Trả id đơn.
+  // Tạo đơn trong transaction: đọc giỏ (Redis), trừ kho từng món (thứ tự theo id để hai đơn không khóa chéo), ghi đơn +
+  // dòng hàng. Trả id đơn và các biến thể đã đặt (để bỏ khỏi giỏ sau khi transaction chốt).
   private async insertOrderFromCart(
     manager: EntityManager,
     userId: string,
     input: IOrderCreateInput,
-  ): Promise<number> {
-    const cartItems = await manager.find(CartItem, {
-      where: {
-        userId,
-        ...(input.variantIds ? { variantId: In(input.variantIds) } : {}),
-      },
-      relations: { variant: { product: true } },
-      order: { variantId: 'ASC' },
-    });
-    if (cartItems.length === 0) throw new BadRequestException('CART_EMPTY');
+  ): Promise<{ orderId: number; variantIds: number[] }> {
+    const inCart = await this.cart.readQuantities(userId);
+    // Chỉ đặt các biến thể fan chọn (không chọn thì cả giỏ); biến thể được chọn mà không có trong giỏ bị bỏ qua.
+    const chosen = [...inCart.entries()]
+      .filter(
+        ([variantId]) =>
+          !input.variantIds || input.variantIds.includes(variantId),
+      )
+      .sort(([a], [b]) => a - b);
+    if (chosen.length === 0) throw new BadRequestException('CART_EMPTY');
 
-    const lines = cartItems.map((cartItem) => {
-      const variant = cartItem.variant;
+    const variants = await manager.find(ProductVariant, {
+      where: { id: In(chosen.map(([variantId]) => variantId)) },
+      relations: { product: true },
+    });
+    const variantById = new Map(
+      variants.map((variant) => [variant.id, variant]),
+    );
+    const lines = chosen.map(([variantId, quantity]) => {
+      const variant = variantById.get(variantId);
       if (!variant?.product || !variant.isActive || !variant.product.isActive) {
         throw new ConflictException('VARIANT_NOT_FOR_SALE');
       }
-      return { variant, quantity: cartItem.quantity };
+      return { variant, quantity };
     });
     for (const { variant, quantity } of lines) {
       await takeStock(manager, variant.id, quantity);
@@ -363,10 +383,10 @@ export class OrdersService {
         }),
       ),
     );
-    await manager.softDelete(CartItem, {
-      id: In(cartItems.map((cartItem) => cartItem.id)),
-    });
-    return order.id;
+    return {
+      orderId: order.id,
+      variantIds: lines.map(({ variant }) => variant.id),
+    };
   }
 
   // Hủy đơn chưa thanh toán (đơn đã khóa): trả hàng về kho, ghi ai hủy và lý do.

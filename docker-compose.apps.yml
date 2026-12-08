@@ -121,6 +121,8 @@ services:
       PORT: 3004
       # postgresql://commerce_user:<COMMERCE_DB_PASSWORD trong /opt/vijj/.env>@postgresdb:5432/commerce_db ← điền trong Coolify
       DATABASE_URL: ${COMMERCE_DATABASE_URL:?}
+      # Giỏ hàng của fan; redis-commerce không mật khẩu, không ghi đĩa (giỏ mất khi Redis khởi động lại) ← điền trong Coolify
+      REDIS_URL: ${COMMERCE_REDIS_URL:?}
       # Khóa công khai của identity để kiểm access token
       JWKS_URL: http://identity:3001/api/.well-known/jwks.json
       # Địa chỉ công khai của API, dựng success/error/cancel_url gửi SePay

@@ -50,17 +50,16 @@ export class CartController {
 // Đổi giỏ sang response (snake_case): mỗi món có giá hiện tại, tồn kho và cờ còn mua được.
 function toCartResponse(cart: ICart) {
   return {
-    items: cart.lines.map(({ item, available }) => ({
-      variant_id: item.variantId,
-      product_id: item.variant?.productId ?? null,
-      product_name: item.variant?.product.name ?? null,
-      variant_name: item.variant?.name ?? null,
-      image_url: item.variant?.product.imageUrl ?? null,
-      price: item.variant?.price ?? null,
-      stock: item.variant?.stock ?? 0,
-      quantity: item.quantity,
-      line_total:
-        available && item.variant ? item.variant.price * item.quantity : 0,
+    items: cart.lines.map(({ variantId, quantity, variant, available }) => ({
+      variant_id: variantId,
+      product_id: variant?.productId ?? null,
+      product_name: variant?.product.name ?? null,
+      variant_name: variant?.name ?? null,
+      image_url: variant?.product.imageUrl ?? null,
+      price: variant?.price ?? null,
+      stock: variant?.stock ?? 0,
+      quantity,
+      line_total: available && variant ? variant.price * quantity : 0,
       available,
     })),
     items_total: cart.itemsTotal,

@@ -4,6 +4,7 @@ import { APP_GUARD } from '@nestjs/core';
 import { ScheduleModule } from '@nestjs/schedule';
 import { TerminusModule } from '@nestjs/terminus';
 import { TypeOrmModule } from '@nestjs/typeorm';
+import { RedisModule } from '@org/configuration/redis.module';
 import { buildTypeOrmModuleOptions } from '@org/configuration/typeorm.options';
 import { AccessTokenGuard, AccessTokenVerifier } from '@org/guards/auth.guard';
 import { JwksVerifier } from '@org/guards/jwks.verifier';
@@ -29,6 +30,8 @@ import { ProductsModule } from '../features/products/products.module';
       useFactory: (config: ConfigService) =>
         buildTypeOrmModuleOptions(config.getOrThrow<string>('DATABASE_URL')),
     }),
+    // Redis redis-commerce: giỏ hàng của fan (REDIS_CLIENT dùng chung cho mọi feature).
+    RedisModule,
     // Chạy job theo lịch (@Cron): hủy đơn hết hạn thanh toán.
     ScheduleModule.forRoot(),
     TerminusModule,

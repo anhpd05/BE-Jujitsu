@@ -103,6 +103,9 @@ Admin:
 `available: false` = ngừng bán / đã xóa / thiếu hàng: không tính tiền, đặt đơn sẽ bị từ chối. Thêm quá tồn kho →
 `409 OUT_OF_STOCK`; tối đa 50 món, 99 cái mỗi món.
 
+Giỏ lưu trong Redis (`redis-commerce`), hết hạn sau 30 ngày không đụng tới. Redis này không ghi xuống đĩa nên **giỏ có
+thể mất khi VPS khởi động lại**: app nên coi giỏ là tạm và đồng bộ lại từ `GET /me/cart` mỗi lần mở.
+
 ## 4. Đơn hàng (fan)
 
 **`POST /me/orders`** — header **`Idempotency-Key: <uuid>`** (bắt buộc; bấm lại / mạng gửi lại cùng khóa thì trả đúng

@@ -1,11 +1,12 @@
 # Cart
 
-Giỏ hàng của fan lưu trên server (đổi máy vẫn còn).
+Giỏ hàng của fan lưu trên server (Redis), đổi máy vẫn còn.
 
 ## Dữ liệu sở hữu
 
-- Bảng `cart_items` (xóa mềm): `user_id` (id fan trong JWT, không khóa ngoại), `variant_id`, `quantity`; unique
-  (fan, biến thể) giữa món chưa xóa.
+- Redis `redis-commerce`: hash `commerce:cart:<userId>` { id biến thể → số lượng }, hết hạn 30 ngày không ai đụng tới
+  (`CART_TTL_SECONDS`). `userId` là id fan trong JWT. Không có bảng Postgres.
+- `redis-commerce` không ghi xuống đĩa (`rules/ha-tang-docker.md`): giỏ mất khi Redis khởi động lại, trừ khi bật AOF.
 
 ## API (prefix `/api/commerce`, token fan `@UserRoute`)
 
@@ -17,9 +18,12 @@ Giỏ hàng của fan lưu trên server (đổi máy vẫn còn).
 
 ## Phụ thuộc
 
-- `products` (`Repository<ProductVariant>`). Được dùng bởi `orders` (đọc giỏ khi đặt, bỏ món đã đặt).
+- `products` (`Repository<ProductVariant>`), `REDIS_CLIENT` (`@org/configuration/redis.module`). Được dùng bởi
+  `orders` (`readQuantities` khi đặt, `removeItems` sau khi đơn đã chốt).
 
 ## Luật nghiệp vụ chính
 
 - Chỉ kiểm tồn kho khi thêm (409 `OUT_OF_STOCK`), không giữ hàng; tối đa 50 món, 99 cái mỗi món.
 - Món ngừng bán / đã xóa / thiếu hàng trả `available: false`, không tính vào tạm tính.
+- Đặt đơn: đọc giỏ → transaction Postgres (trừ kho, ghi đơn) → **sau khi chốt** mới bỏ món khỏi giỏ. Lỗi Redis ở bước
+  bỏ món chỉ ghi log, không làm hỏng đơn đã tạo.
