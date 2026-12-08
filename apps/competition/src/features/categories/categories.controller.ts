@@ -37,16 +37,17 @@ export class AdminCategoriesController {
   constructor(private readonly categories: CategoriesService) {}
 
   // Trả mọi hạng mục của giải đã sắp: loại hình, giới tính, tuổi, hạng cân (không phân trang), kèm số hồ sơ đăng ký
-  // total, approved (đã duyệt), pending (chờ duyệt); giải không có thì 404.
+  // total, approved (đã duyệt), pending (chờ duyệt) và progress (none/live/finished); giải không có thì 404.
   @AdminRoute('CATEGORIES_LIST')
   @Get('events/:eventId/categories')
   async listCategories(@Param('eventId', ParseDbIdPipe) eventId: number) {
     const items = await this.categories.listCategories(eventId);
-    return items.map(({ category, counts }) => ({
+    return items.map(({ category, counts, progress }) => ({
       ...toCategoryResponse(category),
       total: counts.total,
       approved: counts.approved,
       pending: counts.pending,
+      progress,
     }));
   }
 
@@ -68,11 +69,13 @@ export class AdminCategoriesController {
     };
   }
 
-  // Trả chi tiết một hạng mục kèm tên loại hình; không có thì 404.
+  // Trả chi tiết một hạng mục kèm tên loại hình và progress (none/live/finished); không có thì 404.
   @AdminRoute('CATEGORIES_DETAIL')
   @Get('categories/:id')
   async getCategory(@Param('id', ParseDbIdPipe) id: number) {
-    return toCategoryResponse(await this.categories.getCategory(id));
+    const { category, progress } =
+      await this.categories.getCategoryWithProgress(id);
+    return { ...toCategoryResponse(category), progress };
   }
 
   // Sửa hạng mục (không gồm khóa danh sách), trả hạng mục sau khi sửa; body rỗng thì 400, không có thì 404, tên trùng thì 409.

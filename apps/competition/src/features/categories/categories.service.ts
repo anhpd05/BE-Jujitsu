@@ -18,12 +18,15 @@ import { Discipline } from '../disciplines/entities/discipline.entity';
 import { Event } from '../events/entities/event.entity';
 import { compareCategories } from './category-order';
 import type { BulkCreateCategoriesDto } from './dto/bulk-create-categories.dto';
-import { Category } from './entities/category.entity';
+import { type BracketState, Category } from './entities/category.entity';
 import type {
+  CategoryProgress,
   IBulkCreateFailure,
   IBulkCreateResult,
   ICategoryChanges,
   ICategoryWithCounts,
+  ICategoryWithProgress,
+  IMatchStatusCounts,
   IRegistrationCounts,
 } from './types/categories.types';
 
@@ -57,17 +60,22 @@ export class CategoriesService {
   ) {}
 
   // Trả mọi hạng mục của giải (kể cả giải ẩn) đã sắp: loại hình, giới tính, tuổi, hạng cân, kèm số hồ sơ đăng ký
-  // (cá nhân, trưởng đội chưa xóa: tổng, đã duyệt, chờ duyệt); giải không có thì 404.
+  // (cá nhân, trưởng đội chưa xóa: tổng, đã duyệt, chờ duyệt) và tiến độ thi đấu; giải không có thì 404.
   async listCategories(eventId: number): Promise<ICategoryWithCounts[]> {
     const event = await this.events.findOneBy({ id: eventId });
     if (!event) throw new NotFoundException('EVENT_NOT_FOUND');
-    const [categories, counts] = await Promise.all([
+    const [categories, counts, matchCounts] = await Promise.all([
       this.findSortedCategories(eventId),
       this.countRegistrationsByCategory(eventId),
+      this.countMatchesByCategory({ eventId }),
     ]);
     return categories.map((category) => ({
       category,
       counts: counts.get(category.id) ?? { total: 0, approved: 0, pending: 0 },
+      progress: getCategoryProgress(
+        category.bracketState,
+        matchCounts.get(category.id),
+      ),
     }));
   }
 
@@ -90,6 +98,16 @@ export class CategoriesService {
     });
     if (!category) throw new NotFoundException('CATEGORY_NOT_FOUND');
     return category;
+  }
+
+  // Như getCategory, kèm tiến độ thi đấu của hạng mục.
+  async getCategoryWithProgress(id: number): Promise<ICategoryWithProgress> {
+    const category = await this.getCategory(id);
+    const matchCounts = await this.countMatchesByCategory({ id });
+    return {
+      category,
+      progress: getCategoryProgress(category.bracketState, matchCounts.get(id)),
+    };
   }
 
   // Tạo nhiều hạng mục một lần cho giải: dòng trùng tên (với hạng mục có sẵn hoặc dòng trước trong lô) bị bỏ vào
@@ -289,6 +307,55 @@ export class CategoriesService {
       ]),
     );
   }
+
+  // Đếm trận không BYE chưa xóa theo hạng mục (tổng, đã bắt đầu = đang đấu hoặc đã xong, đã xong) bằng một câu đọc, cho
+  // mọi hạng mục của giải (`eventId`) hoặc một hạng mục (`id`).
+  private async countMatchesByCategory(
+    filter: { eventId: number } | { id: number },
+  ): Promise<Map<number, IMatchStatusCounts>> {
+    const rows = await this.categories
+      .createQueryBuilder('category')
+      // Có ngoặc vì TypeORM nối thêm "AND match.deletedAt IS NULL" vào điều kiện join mà không bọc ngoặc.
+      .leftJoin('category.matches', 'match', '(match.status <> :bye)')
+      .select('category.id', 'id')
+      .addSelect('COUNT(match.id)', 'total')
+      .addSelect(
+        'COUNT(match.id) FILTER (WHERE match.status IN (:...started))',
+        'started',
+      )
+      .addSelect(
+        'COUNT(match.id) FILTER (WHERE match.status = :finished)',
+        'finished',
+      )
+      .where(
+        'eventId' in filter
+          ? 'category.eventId = :eventId'
+          : 'category.id = :id',
+        filter,
+      )
+      .setParameters({
+        bye: 'BYE',
+        started: ['FIGHTING', 'FINISHED'],
+        finished: 'FINISHED',
+      })
+      .groupBy('category.id')
+      .getRawMany<{
+        id: number;
+        total: string;
+        started: string;
+        finished: string;
+      }>();
+    return new Map(
+      rows.map((row) => [
+        Number(row.id),
+        {
+          total: Number(row.total),
+          started: Number(row.started),
+          finished: Number(row.finished),
+        },
+      ]),
+    );
+  }
 }
 
 // Đọc hạng mục (không khóa) để biết giải, khóa dòng giải, rồi đọc lại hạng mục (có thể vừa bị xóa trước khi lấy được
@@ -356,4 +423,18 @@ function assertAgeRange(ageMin: number | null, ageMax: number | null): void {
   if (ageMin !== null && ageMax !== null && ageMin > ageMax) {
     throw new BadRequestException('AGE_RANGE_INVALID');
   }
+}
+
+/**
+ * Tiến độ thi đấu của hạng mục từ trạng thái trận (trừ BYE): sơ đồ chưa công bố hoặc chưa trận nào bắt đầu → `none`;
+ * mọi trận đã xong → `finished`; còn lại (có trận đang đấu hoặc đã xong) → `live`.
+ */
+export function getCategoryProgress(
+  bracketState: BracketState,
+  counts: IMatchStatusCounts | undefined,
+): CategoryProgress {
+  if (bracketState !== 'PUBLISHED' || !counts || counts.started === 0) {
+    return 'none';
+  }
+  return counts.finished === counts.total ? 'finished' : 'live';
 }

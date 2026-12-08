@@ -7,7 +7,7 @@ import { type DataSource, QueryFailedError, type Repository } from 'typeorm';
 import { POSTGRES_UNIQUE_VIOLATION } from '../../common/constants';
 import { Discipline } from '../disciplines/entities/discipline.entity';
 import { Event } from '../events/entities/event.entity';
-import { CategoriesService } from './categories.service';
+import { CategoriesService, getCategoryProgress } from './categories.service';
 import type { BulkCreateCategoriesDto } from './dto/bulk-create-categories.dto';
 import type { Category } from './entities/category.entity';
 
@@ -326,5 +326,31 @@ describe('CategoriesService.listCategories', () => {
       { total: 3, approved: 1, pending: 2 },
       { total: 0, approved: 0, pending: 0 },
     ]);
+  });
+});
+
+describe('getCategoryProgress', () => {
+  const counts = (total: number, started: number, finished: number) => ({
+    total,
+    started,
+    finished,
+  });
+
+  it('sơ đồ chưa công bố → none dù có trận đã xong', () => {
+    expect(getCategoryProgress('DRAFT', counts(3, 3, 3))).toBe('none');
+  });
+
+  it('đã công bố, chưa trận nào bắt đầu hoặc chưa có trận → none', () => {
+    expect(getCategoryProgress('PUBLISHED', counts(3, 0, 0))).toBe('none');
+    expect(getCategoryProgress('PUBLISHED', undefined)).toBe('none');
+  });
+
+  it('có trận đang đấu hoặc đã xong nhưng chưa xong hết → live', () => {
+    expect(getCategoryProgress('PUBLISHED', counts(3, 1, 0))).toBe('live');
+    expect(getCategoryProgress('PUBLISHED', counts(3, 2, 2))).toBe('live');
+  });
+
+  it('mọi trận (trừ BYE) đã xong → finished', () => {
+    expect(getCategoryProgress('PUBLISHED', counts(3, 3, 3))).toBe('finished');
   });
 });
