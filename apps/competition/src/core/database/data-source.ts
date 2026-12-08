@@ -10,12 +10,13 @@ import { Discipline } from '../../features/disciplines/entities/discipline.entit
 import { Event } from '../../features/events/entities/event.entity';
 import { Match } from '../../features/matches/entities/match.entity';
 import { Registration } from '../../features/registrations/entities/registration.entity';
-import { CompetitionDay } from '../../features/schedules/entities/competition-day.entity';
-import { Mat } from '../../features/schedules/entities/mat.entity';
+import { Slot } from '../../features/schedules/entities/slot.entity';
 import { InitCompetition1763950000000 } from './1763950000000-init-competition';
 import { AlignClubsAthletesAndAddEventsCategories1795506381719 } from './1795506381719-AlignClubsAthletesAndAddEventsCategories';
 import { ClubShortNameUniqueAmongLiveClubs1795506500000 } from './1795506500000-ClubShortNameUniqueAmongLiveClubs';
 import { AddRegistrationsMatchesSchedules1796225777721 } from './1796225777721-AddRegistrationsMatchesSchedules';
+import { MergeDaysIntoSlots1796732050440 } from './1796732050440-MergeDaysIntoSlots';
+import { DropMatsAndCompetitionDays1796732050441 } from './1796732050441-DropMatsAndCompetitionDays';
 
 export const COMPETITION_ENTITIES = [
   Club,
@@ -24,8 +25,7 @@ export const COMPETITION_ENTITIES = [
   Event,
   Category,
   Registration,
-  CompetitionDay,
-  Mat,
+  Slot,
   Match,
 ];
 
@@ -35,6 +35,8 @@ export const COMPETITION_MIGRATIONS = [
   AlignClubsAthletesAndAddEventsCategories1795506381719,
   ClubShortNameUniqueAmongLiveClubs1795506500000,
   AddRegistrationsMatchesSchedules1796225777721,
+  MergeDaysIntoSlots1796732050440,
+  DropMatsAndCompetitionDays1796732050441,
 ];
 
 // Tạo DataSource (kết nối TypeORM) tới `databaseUrl`, chỉ nạp entity và migration của competition.

@@ -75,7 +75,7 @@ export const MIN_ROUND_SECONDS = 30; // hiệp ngắn nhất (giây)
 export const MAX_ROUND_SECONDS = 900; // hiệp dài nhất (giây)
 
 // Độ dài, giới hạn cột của đăng ký, trận, sàn.
-export const MAT_NAME_MAX_LENGTH = 50; // tên sàn
+export const SLOT_NAME_MAX_LENGTH = 50; // tên sàn
 export const REMOVED_REASON_MAX_LENGTH = 255; // lý do BTC gỡ hồ sơ đăng ký
 export const ADMIN_ID_MAX_LENGTH = 64; // id admin (IAuthUser.id) lưu ở người gỡ hồ sơ
 export const FINISH_TIME_MAX_LENGTH = 8; // thời điểm kết thúc trận trong hiệp, dạng M:SS hoặc MM:SS
@@ -98,5 +98,5 @@ export const MAX_COMPETITION_DAYS = 30; // số ngày thi đấu của một gi�
 export const MAX_MATCH_MINUTES = 120; // phút dự kiến mỗi trận trên sàn
 export const MAX_REST_MINUTES = 120; // phút nghỉ giữa hai trận trên sàn
 export const MAX_DELAY_MINUTES = 600; // phút trễ cộng thêm vào giờ bắt đầu sàn
-export const MAX_MATCHES_PER_MAT = 500; // số trận tối đa trong hàng chờ một sàn
-export const MAX_MAT_DISPLAY_ORDER = 100; // thứ tự hiển thị lớn nhất của sàn
+export const MAX_MATCHES_PER_SLOT = 500; // số trận tối đa trong hàng chờ một sàn
+export const MAX_SLOT_DISPLAY_ORDER = 100; // thứ tự hiển thị lớn nhất của sàn

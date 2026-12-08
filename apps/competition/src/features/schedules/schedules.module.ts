@@ -1,12 +1,11 @@
 import { Module } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
-import { CompetitionDay } from './entities/competition-day.entity';
-import { Mat } from './entities/mat.entity';
+import { Slot } from './entities/slot.entity';
 
-// Ngày thi đấu, sàn và lịch. Hiện chỉ đăng ký entity; service, controller thêm sau. Export TypeOrmModule để feature
-// khác inject Repository<CompetitionDay>, Repository<Mat>.
+// Sàn theo ngày (slot) và lịch. Hiện chỉ đăng ký entity; service, controller thêm sau. Export TypeOrmModule để feature
+// khác inject Repository<Slot>.
 @Module({
-  imports: [TypeOrmModule.forFeature([CompetitionDay, Mat])],
+  imports: [TypeOrmModule.forFeature([Slot])],
   exports: [TypeOrmModule],
 })
 export class SchedulesModule {}

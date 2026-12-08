@@ -8,35 +8,36 @@ import {
   PrimaryGeneratedColumn,
   type Relation,
 } from 'typeorm';
-import { MAT_NAME_MAX_LENGTH } from '../../../common/constants';
+import { SLOT_NAME_MAX_LENGTH } from '../../../common/constants';
 import { Event } from '../../events/entities/event.entity';
-import { CompetitionDay } from './competition-day.entity';
 
-// Một sàn đấu trong một ngày thi đấu. Hàng chờ của sàn là các trận trỏ về sàn (matches.mat_id đã công bố,
-// matches.draft_mat_id nháp). Giờ dự kiến của trận tính từ giờ bắt đầu, phút mỗi trận, phút nghỉ và độ trễ của sàn.
-@Entity('mats')
-@Index('idx_mats_event_id', ['eventId'])
-@Index('idx_mats_day_id', ['dayId'])
-export class Mat extends TimestampedEntity {
+// Một sàn đấu (slot) trong một ngày thi đấu của giải. Ngày không có bảng riêng: mỗi sàn mang số ngày và ngày lịch
+// của nó, các sàn cùng day_number phải cùng date (service kiểm khi lưu). Hàng chờ của sàn là các trận trỏ về sàn
+// (matches.slot_id đã công bố, matches.draft_slot_id nháp). Giờ dự kiến của trận tính từ giờ bắt đầu, phút mỗi trận,
+// phút nghỉ và độ trễ của sàn.
+@Entity('slots')
+@Index('idx_slots_event_id', ['eventId'])
+export class Slot extends TimestampedEntity {
   @PrimaryGeneratedColumn()
   id!: number;
 
   @Column({ name: 'event_id' })
   eventId!: number;
 
-  // Relation<> vì các entity import lẫn nhau. RESTRICT: xóa cứng giải, ngày còn sàn bị chặn.
+  // Relation<> vì các entity import lẫn nhau. RESTRICT: xóa cứng giải còn sàn bị chặn.
   @ManyToOne(() => Event, { onDelete: 'RESTRICT' })
-  @JoinColumn({ name: 'event_id', foreignKeyConstraintName: 'fk_mats_event' })
+  @JoinColumn({ name: 'event_id', foreignKeyConstraintName: 'fk_slots_event' })
   event!: Relation<Event>;
 
-  @Column({ name: 'day_id' })
-  dayId!: number;
+  // Ngày thứ mấy của giải, bắt đầu từ 1.
+  @Column({ name: 'day_number', type: 'smallint' })
+  dayNumber!: number;
 
-  @ManyToOne(() => CompetitionDay, (day) => day.mats, { onDelete: 'RESTRICT' })
-  @JoinColumn({ name: 'day_id', foreignKeyConstraintName: 'fk_mats_day' })
-  day!: Relation<CompetitionDay>;
+  // Ngày lịch của sàn. Cột date: TypeORM trả chuỗi 'YYYY-MM-DD', không đổi sang Date nên không lệch múi giờ.
+  @Column({ type: 'date' })
+  date!: string;
 
-  @Column({ length: MAT_NAME_MAX_LENGTH })
+  @Column({ length: SLOT_NAME_MAX_LENGTH })
   name!: string;
 
   // Giờ bắt đầu sàn: lưu 'HH:MM:00', đọc ra chuỗi 'HH:MM:SS' (response cắt còn 'HH:MM').

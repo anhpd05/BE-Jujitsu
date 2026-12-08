@@ -12,7 +12,7 @@ import { FINISH_TIME_MAX_LENGTH } from '../../../common/constants';
 import { Category } from '../../categories/entities/category.entity';
 import { Event } from '../../events/entities/event.entity';
 import { Registration } from '../../registrations/entities/registration.entity';
-import { Mat } from '../../schedules/entities/mat.entity';
+import { Slot } from '../../schedules/entities/slot.entity';
 
 // Giá trị cho phép của các cột enum; DTO và hàm thuần dùng chung các mảng này.
 export const CORNERS = ['RED', 'BLUE'] as const;
@@ -41,13 +41,13 @@ export type MatchResultType = (typeof MATCH_RESULT_TYPES)[number];
 // Một trận của sơ đồ một hạng mục, sinh khi bốc thăm (bốc lại thì trận cũ bị xóa mềm). Loại trực tiếp (KO) lưu chiều
 // xuôi: người thắng vào trận next_match_id ở góc next_corner. Vòng tròn (RR) không có trận kế.
 // Trận BYE là một dòng status = 'BYE' (góc đỏ là người có mặt), không vào hàng chờ sàn.
-// Hai cặp cột sàn: mat_id/queue_position là lịch đã công bố (khán giả, scoring đọc), draft_mat_id/draft_queue_position
+// Hai cặp cột sàn: slot_id/queue_position là lịch đã công bố (khán giả, scoring đọc), draft_slot_id/draft_queue_position
 // là bảng xếp sàn nháp của BTC.
 @Entity('matches')
 @Index('idx_matches_event_id', ['eventId'])
 @Index('idx_matches_category_id', ['categoryId'])
-@Index('idx_matches_mat_id', ['matId'])
-@Index('idx_matches_draft_mat_id', ['draftMatId'])
+@Index('idx_matches_slot_id', ['slotId'])
+@Index('idx_matches_draft_slot_id', ['draftSlotId'])
 @Index('idx_matches_red_registration_id', ['redRegistrationId'])
 @Index('idx_matches_blue_registration_id', ['blueRegistrationId'])
 // Postgres không coi hai NULL là trùng nên trận chưa đánh số không va chạm nhau.
@@ -177,26 +177,26 @@ export class Match extends TimestampedEntity {
   boutNumber!: number | null;
 
   // Sàn và vị trí trong hàng chờ (từ 0) của lịch đã công bố.
-  @Column({ name: 'mat_id', type: 'int', nullable: true })
-  matId!: number | null;
+  @Column({ name: 'slot_id', type: 'int', nullable: true })
+  slotId!: number | null;
 
-  @ManyToOne(() => Mat, { nullable: true, onDelete: 'RESTRICT' })
-  @JoinColumn({ name: 'mat_id', foreignKeyConstraintName: 'fk_matches_mat' })
-  mat!: Relation<Mat> | null;
+  @ManyToOne(() => Slot, { nullable: true, onDelete: 'RESTRICT' })
+  @JoinColumn({ name: 'slot_id', foreignKeyConstraintName: 'fk_matches_slot' })
+  slot!: Relation<Slot> | null;
 
   @Column({ name: 'queue_position', type: 'smallint', nullable: true })
   queuePosition!: number | null;
 
   // Sàn và vị trí trong hàng chờ của bảng xếp sàn nháp; công bố thì chép sang cặp cột trên.
-  @Column({ name: 'draft_mat_id', type: 'int', nullable: true })
-  draftMatId!: number | null;
+  @Column({ name: 'draft_slot_id', type: 'int', nullable: true })
+  draftSlotId!: number | null;
 
-  @ManyToOne(() => Mat, { nullable: true, onDelete: 'RESTRICT' })
+  @ManyToOne(() => Slot, { nullable: true, onDelete: 'RESTRICT' })
   @JoinColumn({
-    name: 'draft_mat_id',
-    foreignKeyConstraintName: 'fk_matches_draft_mat',
+    name: 'draft_slot_id',
+    foreignKeyConstraintName: 'fk_matches_draft_slot',
   })
-  draftMat!: Relation<Mat> | null;
+  draftSlot!: Relation<Slot> | null;
 
   @Column({ name: 'draft_queue_position', type: 'smallint', nullable: true })
   draftQueuePosition!: number | null;
