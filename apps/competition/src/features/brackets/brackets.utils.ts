@@ -7,8 +7,6 @@ import type {
   IPlannedMatch,
 } from './types/brackets.types';
 
-// Thuật toán bốc thăm chép từ mma-be (`api/services/MMA/bracket-algorithms.js`), đổi sang ô đánh số từ 0.
-
 /** Nguồn ngẫu nhiên mặc định của bốc thăm: số trong [0, 1) lấy từ crypto, lưới đều 47 bit. */
 export function cryptoRandom(): number {
   return randomInt(2 ** 47) / 2 ** 47;
@@ -43,12 +41,13 @@ export function meetRound(slotA: number, slotB: number): number {
 
 /**
  * Bốc thăm loại trực tiếp. Trả `slots` (registrationId, `null` là BYE); cặp vòng 1 là ô `(2i, 2i+1)`.
- * - Ô BYE cố định theo cấu trúc (b ô cuối của `quadrantOrder`, mỗi cặp tối đa một BYE), nên BYE rải đều các nhánh.
- * - Người được BYE rút đều trong mọi tập giữ số cặp cùng CLB ở vòng 1 tối thiểu `max(0, F − size/2)` (F = số người của
- *   CLB đông nhất).
- * - Tách CLB: đặt từng người vào ô xa đồng đội đã đặt nhất, rồi đổi chỗ hai người khác CLB khi số cặp đồng đội gặp nhau
- *   ở vòng 1, rồi vòng 2… giảm được. Hai người cùng CLB rơi hai nửa nhánh, chỉ gặp nhau ở chung kết. Phép đổi được đổi
- *   cả người được BYE (khác mma-be): A2 B2 C2 D1 mà D được BYE thì không thể tách cả ba cặp, đổi BYE sang A thì tách được.
+ * - Ô BYE cố định theo cấu trúc: b ô cuối của `quadrantOrder` (mỗi cặp tối đa một BYE, BYE chia đều hai nửa mọi khối).
+ * - Sơ đồ hợp lệ: ở mọi nút của cây, người mỗi CLB chia cho hai nhánh con lệch nhau tối đa 1. Cách chia này luôn làm
+ *   được và cho số cặp đồng đội gặp nhau ở từng vòng ít nhất có thể (CLB 2 người luôn chỉ gặp ở chung kết).
+ * - Bốc đều trên mọi sơ đồ hợp lệ (như bốc thăm giấy, sai luật thì bốc lại): mỗi nút đếm chính xác số cách xếp còn lại
+ *   rồi chọn cách chia theo đúng trọng số; người trong CLB vào các ô của CLB ngẫu nhiên; cuối cùng lật ngẫu nhiên hai
+ *   nửa mọi khối (không đổi vòng gặp nhau, làm ô đầu nhánh, vị trí BYE và góc của người được BYE ngẫu nhiên).
+ * - Không tách CLB: mỗi người một nhóm, mọi hoán vị như nhau.
  */
 export function drawKnockoutSlots(
   entries: IDrawEntry[],
@@ -57,73 +56,44 @@ export function drawKnockoutSlots(
 ): (number | null)[] {
   assertEnoughEntries(entries.length);
   const size = getBracketSize(entries.length);
-  const byeCount = size - entries.length;
-  const firstRoundMatchCount = (entries.length - byeCount) / 2;
+  const byeSlots = new Set(quadrantOrder(size).slice(entries.length));
+  // openBefore[i] = số ô có người trong [0, i).
+  const openBefore = [0];
+  for (let slot = 0; slot < size; slot++) {
+    openBefore.push(openBefore[slot] + (byeSlots.has(slot) ? 0 : 1));
+  }
+  const layout: ILayout = {
+    capacityOf: (start, length) =>
+      openBefore[start + length] - openBefore[start],
+    memo: new Map(),
+  };
 
-  // Không tách CLB: mỗi người một nhóm, coi như không ai cùng CLB.
   const groups = avoidSameClub
     ? groupByClub(entries)
     : entries.map((entry) => [entry]);
-  // Xáo trước rồi sắp ổn định theo cỡ giảm dần: các nhóm cùng cỡ có thứ tự ngẫu nhiên.
-  shuffleInPlace(groups, random);
-  for (const group of groups) shuffleInPlace(group, random);
-  groups.sort((a, b) => b.length - a.length);
-
-  const minFirstRoundClashes = Math.max(0, groups[0].length - size / 2);
-  const byeCounts = drawByeCounts(
-    groups.map((group) => group.length),
-    byeCount,
-    firstRoundMatchCount + minFirstRoundClashes,
+  const groupOfSlot: (number | null)[] = new Array(size).fill(null);
+  placeGroups(
+    layout,
+    0,
+    size,
+    groups.map((group, index) => ({ group: index, count: group.length })),
+    groupOfSlot,
     random,
   );
-  const byeReceivers = new Set(
-    groups.flatMap((group, index) => group.slice(0, byeCounts[index])),
-  );
-  // Xáo lại trong nhóm để thứ tự đặt không lộ ai được BYE.
-  for (const group of groups) shuffleInPlace(group, random);
 
-  const order = quadrantOrder(size);
-  const byeSlots = new Set(order.slice(size - byeCount));
-  const isReceiverSlot = (slot: number) => byeSlots.has(slot ^ 1);
-  const slots: (IDrawEntry | null)[] = new Array(size).fill(null);
-
-  for (const entry of groups.flat()) {
-    const wantsReceiverSlot = byeReceivers.has(entry);
-    let bestSlot = -1;
-    let bestScore = -1;
-    for (const slot of order) {
-      if (
-        slots[slot] !== null ||
-        byeSlots.has(slot) ||
-        isReceiverSlot(slot) !== wantsReceiverSlot
-      ) {
-        continue;
-      }
-      // Điểm của ô = vòng sớm nhất gặp đồng đội đã đặt; chưa có đồng đội thì mọi ô bằng nhau (lấy ô trước trong order).
-      let score = Infinity;
-      if (avoidSameClub) {
-        slots.forEach((placed, placedSlot) => {
-          if (placed?.clubId === entry.clubId) {
-            score = Math.min(score, meetRound(slot, placedSlot));
-          }
-        });
-      }
-      if (score > bestScore) {
-        bestSlot = slot;
-        bestScore = score;
-      }
-    }
-    slots[bestSlot] = entry;
-  }
-
-  if (avoidSameClub) {
-    improveBySwaps(
-      slots,
-      order.filter((slot) => !byeSlots.has(slot)),
+  const slots: (number | null)[] = new Array(size).fill(null);
+  groups.forEach((group, index) => {
+    const people = shuffleInPlace(
+      group.map((entry) => entry.registrationId),
+      random,
     );
-  }
+    let next = 0;
+    groupOfSlot.forEach((owner, slot) => {
+      if (owner === index) slots[slot] = people[next++];
+    });
+  });
   flipBranches(slots, 0, size, random);
-  return slots.map((entry) => entry?.registrationId ?? null);
+  return slots;
 }
 
 /** Vòng tròn (circle method) trên danh sách đã xáo: mỗi cặp `[đỏ, xanh]` gặp đúng một lần, n lẻ thì mỗi vòng một người nghỉ. */
@@ -281,141 +251,201 @@ function groupByClub(entries: IDrawEntry[]): IDrawEntry[][] {
   return [...groups.values()];
 }
 
+// Cấu trúc ô của một lần bốc: số ô có người của khối, bộ nhớ đếm số cách xếp.
+interface ILayout {
+  capacityOf: (start: number, length: number) => number;
+  memo: Map<string, bigint>;
+}
+
+// Số người của một nhóm (CLB) cần xếp trong một khối.
+interface IGroupCount {
+  group: number;
+  count: number;
+}
+
+// Một cách chia ở một nút: với mỗi số người lẻ x, bao nhiêu nhóm có x người đưa phần hơn sang trái; `ways` = số cách
+// chọn các nhóm đó.
+interface ISplit {
+  extraLeft: Map<number, number>;
+  ways: bigint;
+}
+
 /**
- * Số người được BYE của từng nhóm, rút đều trên mọi tập người được BYE hợp lệ: mỗi nhóm còn tối đa
- * `maxFirstRoundPerGroup` người phải đấu vòng 1. Nhóm g người nhận k BYE có C(g, k) cách, nên rút k theo trọng số
- * C(g, k) × số cách của các nhóm phía sau.
+ * Xếp các nhóm vào khối [start, start + length): chọn cách chia ở nút theo trọng số = số cách chọn nhóm × số cách xếp
+ * của hai nhánh con, chọn nhóm nhận phần hơn đều trong các nhóm cùng số người, rồi đệ quy. Kết quả ghi vào
+ * `groupOfSlot`.
  */
-function drawByeCounts(
-  groupSizes: number[],
-  byeCount: number,
-  maxFirstRoundPerGroup: number,
+function placeGroups(
+  layout: ILayout,
+  start: number,
+  length: number,
+  groupCounts: IGroupCount[],
+  groupOfSlot: (number | null)[],
   random: () => number,
-): number[] {
-  // ways[i][r] = số cách chọn r người được BYE từ nhóm i tới hết.
-  const ways = Array.from({ length: groupSizes.length + 1 }, () =>
-    new Array<bigint>(byeCount + 1).fill(0n),
+): void {
+  const present = groupCounts.filter((item) => item.count > 0);
+  if (length === 1) {
+    if (present.length > 0) groupOfSlot[start] = present[0].group;
+    return;
+  }
+  const half = length / 2;
+  const counts = toCountMultiset(present);
+  const options = listSplits(counts, layout.capacityOf(start, half)).map(
+    (split) => ({
+      split,
+      weight:
+        split.ways *
+        countLayouts(layout, start, half, halveCounts(counts, split, true)) *
+        countLayouts(
+          layout,
+          start + half,
+          half,
+          halveCounts(counts, split, false),
+        ),
+    }),
   );
-  ways[groupSizes.length][0] = 1n;
-  for (let group = groupSizes.length - 1; group >= 0; group--) {
-    const size = groupSizes[group];
-    for (let remaining = 0; remaining <= byeCount; remaining++) {
-      let total = 0n;
-      for (
-        let take = Math.max(0, size - maxFirstRoundPerGroup);
-        take <= Math.min(size, remaining);
-        take++
-      ) {
-        total += binomial(size, take) * ways[group + 1][remaining - take];
-      }
-      ways[group][remaining] = total;
-    }
-  }
-  // Không có tập hợp lệ thì phép rút bên dưới lặp mãi; tối thiểu ở vòng 1 được chọn để luôn có.
-  if (ways[0][byeCount] === 0n) {
-    throw new Error('drawByeCounts: không có tập người được BYE hợp lệ');
-  }
+  let pick = randomBigIntBelow(
+    options.reduce((total, option) => total + option.weight, 0n),
+    random,
+  );
+  const chosen =
+    options.find((option) => {
+      if (pick < option.weight) return true;
+      pick -= option.weight;
+      return false;
+    }) ?? options[options.length - 1];
 
-  const counts: number[] = [];
-  let remaining = byeCount;
-  groupSizes.forEach((size, group) => {
-    let pick = randomBigIntBelow(ways[group][remaining], random);
-    for (
-      let take = Math.max(0, size - maxFirstRoundPerGroup);
-      take <= Math.min(size, remaining);
-      take++
-    ) {
-      const weight = binomial(size, take) * ways[group + 1][remaining - take];
-      if (pick < weight) {
-        counts.push(take);
-        remaining -= take;
-        return;
-      }
-      pick -= weight;
-    }
-  });
-  return counts;
+  const left: IGroupCount[] = [];
+  const right: IGroupCount[] = [];
+  for (const [count, items] of groupBy(present, (item) => item.count)) {
+    const small = Math.floor(count / 2);
+    const extraLeft = chosen.split.extraLeft.get(count) ?? 0;
+    shuffleInPlace(items, random).forEach((item, index) => {
+      const leftCount =
+        count % 2 === 1 && index < extraLeft ? small + 1 : small;
+      left.push({ group: item.group, count: leftCount });
+      right.push({ group: item.group, count: count - leftCount });
+    });
+  }
+  placeGroups(layout, start, half, left, groupOfSlot, random);
+  placeGroups(layout, start + half, half, right, groupOfSlot, random);
+}
+
+// Số cách xếp các nhóm (đếm phân biệt nhóm, chưa tính hoán vị người trong nhóm) vào khối, theo luật chia đều mọi nút.
+function countLayouts(
+  layout: ILayout,
+  start: number,
+  length: number,
+  counts: Map<number, number>,
+): bigint {
+  if (length === 1) return 1n;
+  const key = `${start}:${length}|${[...counts]
+    .sort((a, b) => a[0] - b[0])
+    .join(';')}`;
+  const cached = layout.memo.get(key);
+  if (cached !== undefined) return cached;
+  const half = length / 2;
+  let total = 0n;
+  for (const split of listSplits(counts, layout.capacityOf(start, half))) {
+    total +=
+      split.ways *
+      countLayouts(layout, start, half, halveCounts(counts, split, true)) *
+      countLayouts(
+        layout,
+        start + half,
+        half,
+        halveCounts(counts, split, false),
+      );
+  }
+  layout.memo.set(key, total);
+  return total;
 }
 
 /**
- * Tìm kiếm cục bộ: mỗi lượt áp phép đổi chỗ hai người khác CLB (kể cả người được BYE với người đấu vòng 1) làm vector
- * đồng đội giảm nhiều nhất theo thứ tự từ điển, vòng 1 trước. Vector giảm hẳn sau mỗi lượt nên vòng lặp dừng; số cặp
- * cùng CLB ở vòng 1 không bao giờ tăng. Vector sau phép đổi tính từ đồng đội của hai người bị đổi, không đếm lại cả sơ đồ.
+ * Mọi cách chia `counts` (số người → số nhóm có ngần ấy người) cho hai nhánh con: nhóm chẵn chia đôi, nhóm lẻ đưa phần
+ * hơn sang trái hoặc phải, sao cho bên trái đúng `leftCapacity` người.
  */
-function improveBySwaps(
-  slots: (IDrawEntry | null)[],
-  occupiedSlots: number[],
-): void {
-  let current = countTeammateMeetings(slots);
-  for (;;) {
-    const slotsByClub = groupSlotsByClub(slots);
-    let bestSwap: [number, number] | null = null;
-    let bestCounts = current;
-    for (let i = 0; i < occupiedSlots.length; i++) {
-      for (let j = i + 1; j < occupiedSlots.length; j++) {
-        const slotA = occupiedSlots[i];
-        const slotB = occupiedSlots[j];
-        const clubA = slots[slotA]?.clubId ?? -1;
-        const clubB = slots[slotB]?.clubId ?? -1;
-        if (clubA === clubB) continue;
-        const counts = [...current];
-        moveMeetings(counts, slotsByClub.get(clubA) ?? [], slotA, slotB);
-        moveMeetings(counts, slotsByClub.get(clubB) ?? [], slotB, slotA);
-        if (isLexLess(counts, bestCounts)) {
-          bestCounts = counts;
-          bestSwap = [slotA, slotB];
-        }
-      }
-    }
-    if (!bestSwap) return;
-    swapItems(slots, bestSwap[0], bestSwap[1]);
-    current = bestCounts;
+function listSplits(
+  counts: Map<number, number>,
+  leftCapacity: number,
+): ISplit[] {
+  const oddCounts = [...counts.keys()].filter((count) => count % 2 === 1);
+  let baseLeft = 0;
+  for (const [count, groupCount] of counts) {
+    baseLeft += Math.floor(count / 2) * groupCount;
   }
+  const splits: ISplit[] = [];
+  const choose = (
+    index: number,
+    remaining: number,
+    extraLeft: Map<number, number>,
+    ways: bigint,
+  ) => {
+    if (index === oddCounts.length) {
+      if (remaining === 0) splits.push({ extraLeft: new Map(extraLeft), ways });
+      return;
+    }
+    const count = oddCounts[index];
+    const groupCount = counts.get(count) ?? 0;
+    for (let taken = 0; taken <= Math.min(groupCount, remaining); taken++) {
+      extraLeft.set(count, taken);
+      choose(
+        index + 1,
+        remaining - taken,
+        extraLeft,
+        ways * binomial(groupCount, taken),
+      );
+    }
+    extraLeft.delete(count);
+  };
+  if (leftCapacity >= baseLeft)
+    choose(0, leftCapacity - baseLeft, new Map(), 1n);
+  return splits;
 }
 
-// Người ở ô `from` chuyển sang ô `to`: bỏ các lần gặp đồng đội tính từ `from`, thêm các lần tính từ `to`.
-function moveMeetings(
-  counts: number[],
-  clubSlots: number[],
-  from: number,
-  to: number,
-): void {
-  for (const other of clubSlots) {
-    if (other === from) continue;
-    counts[meetRound(from, other)] -= 1;
-    counts[meetRound(to, other)] += 1;
+// Số người của các nhóm ở nhánh con trái (`toLeft`) hoặc phải theo cách chia `split`.
+function halveCounts(
+  counts: Map<number, number>,
+  split: ISplit,
+  toLeft: boolean,
+): Map<number, number> {
+  const result = new Map<number, number>();
+  const add = (count: number, groupCount: number) => {
+    if (count > 0 && groupCount > 0) {
+      result.set(count, (result.get(count) ?? 0) + groupCount);
+    }
+  };
+  for (const [count, groupCount] of counts) {
+    const small = Math.floor(count / 2);
+    if (count % 2 === 0) {
+      add(small, groupCount);
+      continue;
+    }
+    const extraLeft = split.extraLeft.get(count) ?? 0;
+    const larger = toLeft ? extraLeft : groupCount - extraLeft;
+    add(small + 1, larger);
+    add(small, groupCount - larger);
   }
+  return result;
 }
 
-// counts[r] = số cặp người cùng CLB gặp nhau ở vòng r (index 0 bỏ trống).
-function countTeammateMeetings(slots: (IDrawEntry | null)[]): number[] {
-  const counts = new Array<number>(Math.log2(slots.length) + 1).fill(0);
-  for (const clubSlots of groupSlotsByClub(slots).values()) {
-    for (let i = 0; i < clubSlots.length; i++) {
-      for (let j = i + 1; j < clubSlots.length; j++) {
-        counts[meetRound(clubSlots[i], clubSlots[j])] += 1;
-      }
-    }
+function toCountMultiset(groupCounts: IGroupCount[]): Map<number, number> {
+  const counts = new Map<number, number>();
+  for (const { count } of groupCounts) {
+    counts.set(count, (counts.get(count) ?? 0) + 1);
   }
   return counts;
 }
 
-function groupSlotsByClub(slots: (IDrawEntry | null)[]): Map<number, number[]> {
-  const slotsByClub = new Map<number, number[]>();
-  slots.forEach((entry, slot) => {
-    if (!entry) return;
-    const clubSlots = slotsByClub.get(entry.clubId);
-    if (clubSlots) clubSlots.push(slot);
-    else slotsByClub.set(entry.clubId, [slot]);
-  });
-  return slotsByClub;
-}
-
-function isLexLess(a: number[], b: number[]): boolean {
-  for (let round = 1; round < a.length; round++) {
-    if (a[round] !== b[round]) return a[round] < b[round];
+function groupBy<T, K>(items: T[], keyOf: (item: T) => K): Map<K, T[]> {
+  const groups = new Map<K, T[]>();
+  for (const item of items) {
+    const key = keyOf(item);
+    const group = groups.get(key);
+    if (group) group.push(item);
+    else groups.set(key, [item]);
   }
-  return false;
+  return groups;
 }
 
 // Lật ngẫu nhiên hai nửa của khối [start, start + length) rồi đệ quy xuống từng nửa.
