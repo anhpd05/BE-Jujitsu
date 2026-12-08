@@ -304,6 +304,46 @@ export const ALL_PERMISSIONS = {
     name: 'Mở khóa danh sách hạng mục',
     requires: ['CATEGORIES_LIST', 'EVENTS_LIST'],
   },
+  ANNOUNCEMENTS_LIST: {
+    appService: 'competition',
+    module: 'announcements',
+    method: 'GET',
+    path: '/competition/admin/events/:eventId/announcements',
+    name: 'Xem thông báo của giải',
+    requires: ['EVENTS_LIST'],
+  },
+  ANNOUNCEMENTS_CREATE: {
+    appService: 'competition',
+    module: 'announcements',
+    method: 'POST',
+    path: '/competition/admin/events/:eventId/announcements',
+    name: 'Đăng thông báo (kèm gửi thông báo đẩy)',
+    requires: ['ANNOUNCEMENTS_LIST', 'EVENTS_LIST'],
+  },
+  ANNOUNCEMENTS_UPDATE: {
+    appService: 'competition',
+    module: 'announcements',
+    method: 'PATCH',
+    path: '/competition/admin/announcements/:id',
+    name: 'Sửa thông báo (gồm ẩn/hiện, thứ tự)',
+    requires: ['ANNOUNCEMENTS_LIST', 'EVENTS_LIST'],
+  },
+  ANNOUNCEMENTS_DELETE: {
+    appService: 'competition',
+    module: 'announcements',
+    method: 'DELETE',
+    path: '/competition/admin/announcements/:id',
+    name: 'Xóa thông báo',
+    requires: ['ANNOUNCEMENTS_LIST', 'EVENTS_LIST'],
+  },
+  ANNOUNCEMENTS_PUSH: {
+    appService: 'competition',
+    module: 'announcements',
+    method: 'POST',
+    path: '/competition/admin/announcements/:id/push',
+    name: 'Gửi lại thông báo đẩy',
+    requires: ['ANNOUNCEMENTS_LIST', 'EVENTS_LIST'],
+  },
 } as const satisfies Record<string, IPermissionDef>;
 
 // Tên một quyền trong danh mục, vd 'USERS_LIST'.

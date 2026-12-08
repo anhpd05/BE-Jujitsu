@@ -397,15 +397,65 @@ trạng thái không đổi gì. Khóa = ngừng nhận đăng ký (và cần tr
 
 **`DELETE /admin/categories/:id`** → 204 (xóa mềm).
 
+### 4.6 Thông báo của giải + thông báo đẩy (`/admin/events/:eventId/announcements`, `/admin/announcements/:id`)
+
+| Route                                       | Quyền                  | Ghi chú                                                     |
+| ------------------------------------------- | ---------------------- | ----------------------------------------------------------- |
+| `GET /admin/events/:eventId/announcements`  | `ANNOUNCEMENTS_LIST`   | Mảng theo thứ tự hiển thị, cả tin đang ẩn                   |
+| `POST /admin/events/:eventId/announcements` | `ANNOUNCEMENTS_CREATE` | Body có `send_push` để gửi thông báo đẩy ngay sau khi lưu   |
+| `PATCH /admin/announcements/:id`            | `ANNOUNCEMENTS_UPDATE` | Sửa trường bất kỳ, gồm `is_visible`, `position` (tính từ 1) |
+| `DELETE /admin/announcements/:id`           | `ANNOUNCEMENTS_DELETE` | 204, xóa mềm, đánh lại thứ tự                               |
+| `POST /admin/announcements/:id/push`        | `ANNOUNCEMENTS_PUSH`   | Gửi đẩy cho tin chưa gửi được (`NONE` hoặc `FAILED`)        |
+
+Thông báo lưu ở Mongo `competition_content_db` (collection `announcements`), nên **`id` là chuỗi ObjectId 24 ký tự hex**,
+không phải số; `/:id` sai dạng → `400 INVALID_ID`.
+
+Body tạo: `{ type?: "SCHEDULE"|"RESULT"|"GENERAL"|"RULE", title, body?, image_url?, is_visible?, position?, send_push? }`.
+Response (admin):
+
+```json
+{
+  "id": "6b102561011e72bdd560b60e",
+  "event_id": 6,
+  "type": "SCHEDULE",
+  "title": "Lịch cân ngày 1",
+  "body": "Cân từ 7h00\nMang CCCD",
+  "image_url": null,
+  "created_at": "2026-12-02T13:48:26.000Z",
+  "display_order": 0,
+  "is_visible": true,
+  "push_status": "SENT",
+  "pushed_at": "2026-12-02T13:48:26.000Z",
+  "updated_at": "2026-12-02T13:48:26.000Z"
+}
+```
+
+Luật:
+
+- Cần nội dung chữ hoặc ảnh → `400 ANNOUNCEMENT_EMPTY`.
+- Gửi đẩy chỉ khi tin đang hiện **và** giải `is_public` → `409 PUSH_REQUIRES_PUBLIC` (kiểm trước khi lưu).
+- Gửi một lần: đã `SENT` thì `409 ANNOUNCEMENT_ALREADY_PUSHED`; sửa tin không tự gửi lại.
+- Firebase lỗi thì tin vẫn được lưu, `push_status = FAILED`; BTC bấm gửi lại.
+
+**Cho người làm app mobile** (Firebase Cloud Messaging, không cần đăng nhập):
+
+1. App đăng ký topic `event_<id>` khi fan theo dõi một giải (`FirebaseMessaging.instance.subscribeToTopic("event_6")`),
+   bỏ theo dõi thì `unsubscribeFromTopic`.
+2. Thông báo đến có `notification.title/body` (hệ điều hành tự hiện) và `data`:
+   `{ "type": "ANNOUNCEMENT", "event_id": "6", "announcement_id": "6b102561011e72bdd560b60e", "announcement_type": "SCHEDULE" }`.
+3. Fan bấm vào thông báo → đọc `data.event_id` → gọi `GET /api/competition/public/events/:eventId/announcements`
+   và mở tin có `id = data.announcement_id`.
+
 ## 5. Endpoint công khai (không cần token)
 
 Chỉ thấy giải có `is_public = true`. Giải ẩn hoặc không có đều trả `404 EVENT_NOT_FOUND` (không lộ giải ẩn có tồn tại).
 
-| Route                                    | Trả                                                             |
-| ---------------------------------------- | --------------------------------------------------------------- |
-| `GET /public/events`                     | Mảng giải đang hiện, bắt đầu muộn nhất trước (không phân trang) |
-| `GET /public/events/:id`                 | Một giải                                                        |
-| `GET /public/events/:eventId/categories` | Mảng hạng mục của giải, đã sắp (cùng dạng mục 4.5)              |
+| Route                                       | Trả                                                                                 |
+| ------------------------------------------- | ----------------------------------------------------------------------------------- |
+| `GET /public/events`                        | Mảng giải đang hiện, bắt đầu muộn nhất trước (không phân trang)                     |
+| `GET /public/events/:id`                    | Một giải                                                                            |
+| `GET /public/events/:eventId/categories`    | Mảng hạng mục của giải, đã sắp (cùng dạng mục 4.5)                                  |
+| `GET /public/events/:eventId/announcements` | Tin đang hiện của giải, theo thứ tự hiển thị (không có `push_status`, `is_visible`) |
 
 ```json
 {
@@ -451,6 +501,10 @@ FE đổi `message` (chữ hoa) sang câu tiếng Việt. Gợi ý nội dung:
 | `EVENT_HAS_CATEGORIES`        | 409  | Xóa giải còn hạng mục                                         | Giải còn nội dung thi đấu, xóa các nội dung trước.           |
 | `CATEGORY_NAME_EXISTS`        | 409  | Tên hạng mục trùng trong giải (cũng là `reason` của `failed`) | Trùng tên nội dung đã có trong giải.                         |
 | `CATEGORY_LOCKED`             | 409  | Đổi loại hình khi đã khóa danh sách                           | Nội dung đã khóa danh sách, mở khóa trước khi đổi loại hình. |
+| `ANNOUNCEMENT_EMPTY`          | 400  | Thông báo không có chữ lẫn ảnh                                | Cần ít nhất nội dung chữ hoặc một ảnh.                       |
+| `ANNOUNCEMENT_NOT_FOUND`      | 404  |                                                               | Không tìm thấy thông báo.                                    |
+| `PUSH_REQUIRES_PUBLIC`        | 409  | Gửi đẩy khi tin đang ẩn hoặc giải đang ẩn                     | Chỉ gửi đẩy khi thông báo đang hiển thị và giải công khai.   |
+| `ANNOUNCEMENT_ALREADY_PUSHED` | 409  | Gửi đẩy tin đã gửi thành công                                 | Thông báo này đã được gửi đẩy rồi.                           |
 
 ## 7. Đổi từ mock FE sang BE
 

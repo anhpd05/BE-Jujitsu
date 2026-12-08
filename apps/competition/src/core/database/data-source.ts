@@ -11,6 +11,8 @@ import { Event } from '../../features/events/entities/event.entity';
 import { InitCompetition1763950000000 } from './1763950000000-init-competition';
 import { AlignClubsAthletesAndAddEventsCategories1795506381719 } from './1795506381719-AlignClubsAthletesAndAddEventsCategories';
 import { ClubShortNameUniqueAmongLiveClubs1795506500000 } from './1795506500000-ClubShortNameUniqueAmongLiveClubs';
+import { AddEventAnnouncements1796218940294 } from './1796218940294-AddEventAnnouncements';
+import { MoveAnnouncementsToMongo1796220000000 } from './1796220000000-MoveAnnouncementsToMongo';
 
 export const COMPETITION_ENTITIES = [
   Club,
@@ -25,6 +27,8 @@ export const COMPETITION_MIGRATIONS = [
   InitCompetition1763950000000,
   AlignClubsAthletesAndAddEventsCategories1795506381719,
   ClubShortNameUniqueAmongLiveClubs1795506500000,
+  AddEventAnnouncements1796218940294,
+  MoveAnnouncementsToMongo1796220000000,
 ];
 
 // Tạo DataSource (kết nối TypeORM) tới `databaseUrl`, chỉ nạp entity và migration của competition.

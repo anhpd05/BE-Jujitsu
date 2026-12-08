@@ -65,3 +65,14 @@ export const PG_INT_MAX = 2_147_483_647;
 
 // Tuổi lớn nhất nhập được ở giới hạn tuổi của hạng mục; số lớn hơn là nhập nhầm.
 export const MAX_CATEGORY_AGE = 120;
+
+// Thông báo của giải: độ dài tiêu đề, nội dung; số ký tự nội dung đưa vào thông báo đẩy (màn khóa điện thoại cắt bớt).
+export const ANNOUNCEMENT_TITLE_MAX_LENGTH = 200;
+export const ANNOUNCEMENT_BODY_MAX_LENGTH = 5000;
+export const PUSH_BODY_MAX_LENGTH = 180;
+
+// Topic FCM của một giải: app gọi subscribeToTopic(`event_<id>`) khi fan theo dõi giải đó.
+export const eventPushTopic = (eventId: number) => `event_${eventId}`;
+
+// Mongo: quá thời gian này chưa chọn được server thì lệnh báo lỗi thay vì treo.
+export const MONGO_SERVER_SELECTION_TIMEOUT_MS = 10_000;
