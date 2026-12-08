@@ -38,9 +38,13 @@ Thanh toán qua cổng SePay (PG): form thanh toán đã ký, IPN, trang trả v
 
 ## Luật nghiệp vụ chính
 
-- Chỉ IPN đổi trạng thái tiền (trang success chỉ hiển thị). Nhận `ORDER_PAID` + `CAPTURED` + `APPROVED`, so tiền = `total`.
+- Chỉ tiền SePay đã thu mới đổi trạng thái đơn (trang success chỉ hiển thị): qua IPN, hoặc qua job khi IPN không tới.
+  IPN nhận `ORDER_PAID` + `CAPTURED` + `APPROVED`, so tiền = `total`.
 - Một transaction: ghi payment (trùng → bỏ qua, 200), khóa đơn, chờ → `PAID`, đã hủy → `REFUND_PENDING`.
 - Sai secret 401; mã đơn lạ, lệch tiền: 200 (lỗi vĩnh viễn); lỗi DB: 500 để SePay gửi lại. Ghi log IPN không được
   (DB chết) cũng 500.
-- Job mỗi phút: đơn quá 15 phút → hỏi SePay; đã thu → gia hạn chờ IPN; chưa → `CANCELLED` (SYSTEM) + trả kho; không
-  hỏi được thì đợi, quá hạn 30 phút thì vẫn hủy.
+- Job mỗi phút: đơn quá 15 phút → hỏi SePay (`order/detail`). Đã thu → ghi từng giao dịch PAYMENT + APPROVED qua cùng
+  hàm với IPN (`recordPayment`, `raw_payload = { lookup }`; IPN tới sau là `DUPLICATE`); đơn vẫn chưa `PAID` (lệch tiền)
+  → hủy (SYSTEM), trả kho, `REFUND_PENDING`. Chưa thu → `CANCELLED` (SYSTEM) + trả kho. Không hỏi được thì đợi, quá hạn
+  30 phút thì vẫn hủy.
+- `SEPAY_ENV` bắt buộc; key `spsk_live_…` phải đi với `production`, `spsk_test_…` với `sandbox`, sai thì không khởi động.

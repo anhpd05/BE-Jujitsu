@@ -4,6 +4,11 @@ import {
   SEPAY_REQUEST_TIMEOUT_MS,
 } from '../../common/constants';
 import type { SepayEnvironment } from '../../config/env.validation';
+import {
+  type ISepayPaidNotice,
+  isRecord,
+  readLookupPayments,
+} from './sepay-ipn';
 
 // Thông tin một đơn cần trả tiền, để dựng form thanh toán SePay.
 export interface ICheckoutRequest {
@@ -22,9 +27,11 @@ export interface ICheckoutForm {
   fields: Record<string, string>;
 }
 
-// Kết quả hỏi SePay một đơn: đã thu tiền (CAPTURED), chưa thu, không có đơn bên SePay, hoặc không hỏi được (lỗi mạng).
+// Kết quả hỏi SePay một đơn: đã thu tiền (CAPTURED, kèm các khoản đã thu và body gốc để lưu đối soát), chưa thu, không
+// có đơn bên SePay, hoặc không hỏi được (lỗi mạng, SePay lỗi, CAPTURED mà không đọc được giao dịch nào).
 export type SepayOrderLookup =
-  'CAPTURED' | 'NOT_CAPTURED' | 'NOT_FOUND' | 'UNKNOWN';
+  | { status: 'CAPTURED'; payments: ISepayPaidNotice[]; raw: unknown }
+  | { status: 'NOT_CAPTURED' | 'NOT_FOUND' | 'UNKNOWN' };
 
 // Hợp đồng với cổng thanh toán SePay; service chỉ biết lớp này để test thay bằng bản giả.
 export abstract class SepayGateway {
@@ -91,25 +98,20 @@ export class SdkSepayGateway extends SepayGateway {
           signal: AbortSignal.timeout(SEPAY_REQUEST_TIMEOUT_MS),
         },
       );
-      if (response.status === 404) return 'NOT_FOUND';
-      if (!response.ok) return 'UNKNOWN';
-      const status = readOrderStatus(await response.json());
-      return status === 'CAPTURED' ? 'CAPTURED' : 'NOT_CAPTURED';
+      if (response.status === 404) return { status: 'NOT_FOUND' };
+      if (!response.ok) return { status: 'UNKNOWN' };
+      const body: unknown = await response.json();
+      const order =
+        isRecord(body) && isRecord(body['data']) ? body['data'] : body;
+      if (!isRecord(order) || order['order_status'] !== 'CAPTURED') {
+        return { status: 'NOT_CAPTURED' };
+      }
+      const payments = readLookupPayments(orderCode, order);
+      return payments.length > 0
+        ? { status: 'CAPTURED', payments, raw: body }
+        : { status: 'UNKNOWN' };
     } catch {
-      return 'UNKNOWN';
+      return { status: 'UNKNOWN' };
     }
   }
-}
-
-// Đọc order_status trong body tra đơn ({ data: { order_status } } hoặc { order_status }); không có thì null.
-function readOrderStatus(body: unknown): string | null {
-  const order = isRecord(body) && isRecord(body['data']) ? body['data'] : body;
-  return isRecord(order) && typeof order['order_status'] === 'string'
-    ? order['order_status']
-    : null;
-}
-
-// Kiểm giá trị là object thường (không phải null, mảng).
-export function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === 'object' && value !== null && !Array.isArray(value);
 }

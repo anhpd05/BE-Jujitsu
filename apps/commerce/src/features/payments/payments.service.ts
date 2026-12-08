@@ -95,7 +95,9 @@ export class PaymentsService {
     let outcome: IpnOutcome;
     try {
       const notice = readPaidNotice(body);
-      outcome = notice ? await this.applyPaidNotice(notice, body) : 'IGNORED';
+      outcome = notice
+        ? await this.recordPayment(notice, { ipn: body })
+        : 'IGNORED';
     } catch (err) {
       const message = err instanceof Error ? err.message : String(err);
       // Ghi ERROR không được (DB vẫn chết) thì chỉ log console: lỗi cần trả cho SePay là lỗi gốc.
@@ -133,9 +135,11 @@ export class PaymentsService {
 
   // Ghi khoản tiền và đổi đơn trong một transaction (đơn bị khóa): đủ tiền + đang chờ → PAID; đơn đã hủy → chờ hoàn
   // tiền; lệch số tiền → ghi lại, đơn giữ nguyên. Đơn ở trạng thái khác (đã PAID trước đó) cũng ghi là phải hoàn.
-  private async applyPaidNotice(
+  // Gọi từ IPN và từ job hủy đơn (SePay đã thu mà IPN chưa tới); `source` là body gốc lưu vào raw_payload để đối soát.
+  // Cùng transaction.id ghi lần hai (IPN tới sau job, hoặc ngược lại) → DUPLICATE, không làm gì.
+  async recordPayment(
     notice: ISepayPaidNotice,
-    rawPayload: unknown,
+    source: { ipn: unknown } | { lookup: unknown },
   ): Promise<IpnOutcome> {
     try {
       return await this.payments.manager.transaction(async (manager) => {
@@ -161,7 +165,7 @@ export class PaymentsService {
             paymentMethod: notice.paymentMethod,
             amount: notice.amount,
             result,
-            rawPayload: { ipn: rawPayload },
+            rawPayload: source,
           }),
         );
         if (result === 'APPLIED') await this.orders.markPaid(manager, order);

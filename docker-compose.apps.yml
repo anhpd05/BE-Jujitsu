@@ -127,8 +127,9 @@ services:
       JWKS_URL: http://identity:3001/api/.well-known/jwks.json
       # Địa chỉ công khai của API, dựng success/error/cancel_url gửi SePay
       PUBLIC_API_URL: https://api.anhpddev.com
-      # Cổng thanh toán SePay: sandbox khi thử, production khi nhận tiền thật ← điền trong Coolify
-      SEPAY_ENV: ${COMMERCE_SEPAY_ENV:-sandbox}
+      # Cổng thanh toán SePay: sandbox khi thử, production khi nhận tiền thật; bắt buộc, phải khớp loại key
+      # (spsk_live_… → production) ← điền trong Coolify
+      SEPAY_ENV: ${COMMERCE_SEPAY_ENV:?}
       SEPAY_MERCHANT_ID: ${COMMERCE_SEPAY_MERCHANT_ID:?}
       SEPAY_SECRET_KEY: ${COMMERCE_SEPAY_SECRET_KEY:?}
       # Cùng giá trị với ô secret ở my.sepay.vn → Cổng thanh toán → Cấu hình → IPN (≥ 16 ký tự)
