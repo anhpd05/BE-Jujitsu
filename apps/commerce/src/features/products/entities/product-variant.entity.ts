@@ -12,9 +12,12 @@ import { VARIANT_NAME_MAX_LENGTH } from '../../../common/constants';
 import { Product } from './product.entity';
 
 // Một biến thể bán được của sản phẩm (size S, màu đỏ…): có giá và tồn kho riêng.
-// Tên biến thể không trùng trong cùng sản phẩm (biến thể chưa xóa; so không phân biệt hoa thường, index ở migration).
+// Tên biến thể không trùng trong cùng sản phẩm (biến thể chưa xóa; so không phân biệt hoa thường): index
+// uq_product_variants_product_name_ci trên lower("name") tạo ở migration VariantNameUniquePerProduct. Decorator không
+// khai được biểu thức, nên chỉ khai tên với synchronize: false để migration-generate bỏ qua, không sinh lệnh DROP.
 @Entity('product_variants')
 @Index('idx_product_variants_product_id', ['productId'])
+@Index('uq_product_variants_product_name_ci', { synchronize: false })
 export class ProductVariant extends TimestampedEntity {
   @PrimaryGeneratedColumn()
   id!: number;
