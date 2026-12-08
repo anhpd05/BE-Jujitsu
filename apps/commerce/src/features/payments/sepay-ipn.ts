@@ -50,3 +50,36 @@ export function readPaidNotice(body: unknown): ISepayPaidNotice | null {
     amount,
   };
 }
+
+// Mã nhận diện đọc từ body IPN bất kỳ (kể cả không hợp lệ) để ghi log: thiếu, sai kiểu thì null, cắt còn 64 ký tự.
+export interface ISepayIpnRefs {
+  notificationType: string | null;
+  orderCode: string | null;
+  providerTransactionId: string | null;
+}
+
+export function readIpnRefs(body: unknown): ISepayIpnRefs {
+  if (!isRecord(body)) {
+    return {
+      notificationType: null,
+      orderCode: null,
+      providerTransactionId: null,
+    };
+  }
+  const order = body['order'];
+  const transaction = body['transaction'];
+  return {
+    notificationType: shortText(body['notification_type']),
+    orderCode: isRecord(order)
+      ? shortText(order['order_invoice_number'])
+      : null,
+    providerTransactionId: isRecord(transaction)
+      ? shortText(transaction['id'])
+      : null,
+  };
+}
+
+// Chuỗi khác rỗng, cắt vừa cột varchar(64) để insert log không bao giờ lỗi vì dữ liệu dài.
+function shortText(value: unknown): string | null {
+  return typeof value === 'string' && value !== '' ? value.slice(0, 64) : null;
+}

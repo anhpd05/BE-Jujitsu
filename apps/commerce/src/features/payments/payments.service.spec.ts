@@ -4,6 +4,7 @@ import { QueryFailedError, type Repository } from 'typeorm';
 import type { ShopOrder } from '../orders/entities/shop-order.entity';
 import type { OrdersService } from '../orders/orders.service';
 import type { Payment } from './entities/payment.entity';
+import type { PaymentIpnLog } from './entities/payment-ipn-log.entity';
 import { PaymentsService } from './payments.service';
 import type { SepayGateway } from './sepay-gateway';
 
@@ -31,10 +32,11 @@ function buildPaidIpn(
 }
 
 // Dựng PaymentsService với DB, OrdersService giả. `order` là đơn tìm thấy khi khóa theo mã (null = không có);
-// `duplicate` = insert payment báo trùng unique (IPN gửi lại).
+// `duplicate` = insert payment báo trùng unique (IPN gửi lại); `dbError` = transaction ghi tiền lỗi hạ tầng.
 function createPaymentsServiceWithMocks(options: {
   order: Partial<ShopOrder> | null;
   duplicate?: boolean;
+  dbError?: boolean;
 }) {
   const manager = {
     findOne: jest.fn(async () => options.order),
@@ -47,10 +49,16 @@ function createPaymentsServiceWithMocks(options: {
   };
   const payments = {
     manager: {
-      transaction: jest.fn(async (work: (m: typeof manager) => unknown) =>
-        work(manager),
-      ),
+      transaction: jest.fn(async (work: (m: typeof manager) => unknown) => {
+        if (options.dbError) throw new Error('connection terminated');
+        return work(manager);
+      }),
     },
+  };
+  const ipnLogs = {
+    create: jest.fn((data: object) => data),
+    save: jest.fn(async (data: object) => ({ ...data, id: 41 })),
+    update: jest.fn(async () => undefined),
   };
   const orders = {
     markPaid: jest.fn(async () => undefined),
@@ -59,11 +67,12 @@ function createPaymentsServiceWithMocks(options: {
   const config = { getOrThrow: jest.fn(() => IPN_SECRET) };
   const service = new PaymentsService(
     payments as unknown as Repository<Payment>,
+    ipnLogs as unknown as Repository<PaymentIpnLog>,
     orders as unknown as OrdersService,
     {} as SepayGateway,
     config as unknown as ConfigService,
   );
-  return { service, orders, manager };
+  return { service, orders, manager, ipnLogs };
 }
 
 const PENDING_ORDER = {
@@ -74,17 +83,31 @@ const PENDING_ORDER = {
 };
 
 describe('PaymentsService.handleIpn', () => {
-  it('sai X-Secret-Key → 401, không chạm DB', async () => {
-    const { service, manager } = createPaymentsServiceWithMocks({
+  it('sai X-Secret-Key → 401, vẫn ghi log INVALID_SECRET nhưng không lưu secret, không xử lý đơn', async () => {
+    const { service, manager, ipnLogs } = createPaymentsServiceWithMocks({
       order: PENDING_ORDER,
     });
-    await expect(service.handleIpn('wrong', buildPaidIpn())).rejects.toThrow(
-      UnauthorizedException,
-    );
+    await expect(
+      service.handleIpn('attacker-guess-secret', buildPaidIpn(), '203.0.113.7'),
+    ).rejects.toThrow(UnauthorizedException);
     await expect(service.handleIpn(undefined, buildPaidIpn())).rejects.toThrow(
       UnauthorizedException,
     );
     expect(manager.findOne).not.toHaveBeenCalled();
+    expect(ipnLogs.save).toHaveBeenCalledWith(
+      expect.objectContaining({
+        secretValid: false,
+        forwardedFor: '203.0.113.7',
+        orderCode: 'DH261208ABCDEFGH',
+      }),
+    );
+    expect(JSON.stringify(ipnLogs.save.mock.calls)).not.toContain(
+      'attacker-guess-secret',
+    );
+    expect(ipnLogs.update).toHaveBeenCalledWith(41, {
+      outcome: 'INVALID_SECRET',
+      error: null,
+    });
   });
 
   it('thông báo không phải ORDER_PAID đã duyệt → IGNORED', async () => {
@@ -99,20 +122,32 @@ describe('PaymentsService.handleIpn', () => {
     expect(orders.markPaid).not.toHaveBeenCalled();
   });
 
-  it('đủ tiền, đơn đang chờ → APPLIED và ghi đơn PAID', async () => {
-    const { service, orders, manager } = createPaymentsServiceWithMocks({
-      order: PENDING_ORDER,
-    });
+  it('đủ tiền, đơn đang chờ → APPLIED, ghi đơn PAID và log đủ mã nhận diện', async () => {
+    const { service, orders, manager, ipnLogs } =
+      createPaymentsServiceWithMocks({ order: PENDING_ORDER });
     expect(await service.handleIpn(IPN_SECRET, buildPaidIpn())).toBe('APPLIED');
     expect(orders.markPaid).toHaveBeenCalledTimes(1);
     expect(manager.create).toHaveBeenCalledWith(
       expect.anything(),
       expect.objectContaining({ amount: 480000, result: 'APPLIED' }),
     );
+    expect(ipnLogs.save).toHaveBeenCalledWith(
+      expect.objectContaining({
+        secretValid: true,
+        notificationType: 'ORDER_PAID',
+        orderCode: 'DH261208ABCDEFGH',
+        providerTransactionId: '384c66dd-41e6-4316-a544-b4141682595c',
+        payload: buildPaidIpn(),
+      }),
+    );
+    expect(ipnLogs.update).toHaveBeenCalledWith(41, {
+      outcome: 'APPLIED',
+      error: null,
+    });
   });
 
-  it('IPN gửi lại cùng transaction.id → DUPLICATE, không ghi PAID lần hai', async () => {
-    const { service, orders } = createPaymentsServiceWithMocks({
+  it('IPN gửi lại cùng transaction.id → DUPLICATE, không ghi PAID lần hai, vẫn có dòng log', async () => {
+    const { service, orders, ipnLogs } = createPaymentsServiceWithMocks({
       order: PENDING_ORDER,
       duplicate: true,
     });
@@ -120,6 +155,25 @@ describe('PaymentsService.handleIpn', () => {
       'DUPLICATE',
     );
     expect(orders.markPaid).not.toHaveBeenCalled();
+    expect(ipnLogs.update).toHaveBeenCalledWith(41, {
+      outcome: 'DUPLICATE',
+      error: null,
+    });
+  });
+
+  it('lỗi DB khi ghi tiền → ném lỗi (500, SePay gửi lại) và log ERROR kèm thông báo', async () => {
+    const { service, orders, ipnLogs } = createPaymentsServiceWithMocks({
+      order: PENDING_ORDER,
+      dbError: true,
+    });
+    await expect(service.handleIpn(IPN_SECRET, buildPaidIpn())).rejects.toThrow(
+      'connection terminated',
+    );
+    expect(orders.markPaid).not.toHaveBeenCalled();
+    expect(ipnLogs.update).toHaveBeenCalledWith(41, {
+      outcome: 'ERROR',
+      error: 'connection terminated',
+    });
   });
 
   it('lệch số tiền → AMOUNT_MISMATCH, đơn giữ nguyên', async () => {

@@ -126,7 +126,7 @@ services:
       # Khóa công khai của identity để kiểm access token
       JWKS_URL: http://identity:3001/api/.well-known/jwks.json
       # Địa chỉ công khai của API, dựng success/error/cancel_url gửi SePay
-      PUBLIC_API_URL: https://api.aixstar.bond
+      PUBLIC_API_URL: https://api.anhpddev.com
       # Cổng thanh toán SePay: sandbox khi thử, production khi nhận tiền thật ← điền trong Coolify
       SEPAY_ENV: ${COMMERCE_SEPAY_ENV:-sandbox}
       SEPAY_MERCHANT_ID: ${COMMERCE_SEPAY_MERCHANT_ID:?}
