@@ -2,6 +2,7 @@ import { validateEnv } from './env.validation';
 
 const VALID = {
   DATABASE_URL: 'postgresql://u:p@127.0.0.1:5432/competition_db',
+  MONGO_URL: 'mongodb://u:p@127.0.0.1:27019/competition_content_db',
   JWKS_URL: 'http://localhost:3001/api/.well-known/jwks.json',
 };
 
@@ -15,6 +16,7 @@ describe('validateEnv', () => {
     // Gọi validateEnv với env rỗng, để cả 2 lần expect cùng kiểm một lỗi.
     const validateEmptyEnv = () => validateEnv({});
     expect(validateEmptyEnv).toThrow('DATABASE_URL');
+    expect(validateEmptyEnv).toThrow('MONGO_URL');
     expect(validateEmptyEnv).toThrow('JWKS_URL');
   });
 
@@ -36,5 +38,10 @@ describe('validateEnv', () => {
     expect(() => validateEnv({ ...VALID, JWKS_URL: 'identity' })).toThrow(
       'JWKS_URL',
     );
+  });
+
+  it('thiếu MONGO_URL → lỗi', () => {
+    const { MONGO_URL: _missing, ...withoutMongo } = VALID;
+    expect(() => validateEnv(withoutMongo)).toThrow(/MONGO_URL/);
   });
 });

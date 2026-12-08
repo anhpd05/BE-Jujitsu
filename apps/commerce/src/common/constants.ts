@@ -46,8 +46,9 @@ export const CART_TTL_SECONDS = 30 * 24 * 60 * 60;
 // Khóa Redis của giỏ một fan: hash { id biến thể → số lượng }. Tên khóa đặt ở đây, không rải trong code.
 export const cartRedisKey = (userId: string) => `commerce:cart:${userId}`;
 
-// Đơn hàng: phí giao hàng cố định (chưa tính theo vùng), thời gian giữ hàng chờ thanh toán.
-export const SHIPPING_FEE_VND = 30_000;
+// Đơn hàng: phí giao hàng (hiện miễn phí, chưa tính theo vùng), thời gian giữ hàng chờ thanh toán. Đơn vẫn ghi
+// shipping_fee nên muốn thu phí lại chỉ cần đổi số ở đây.
+export const SHIPPING_FEE_VND = 0;
 export const ORDER_PAYMENT_WINDOW_MINUTES = 15;
 // Mã đơn: tiền tố + yymmdd + phần ngẫu nhiên (chữ hoa và số, bỏ ký tự dễ nhầm 0/O, 1/I).
 export const ORDER_CODE_PREFIX = 'DH';

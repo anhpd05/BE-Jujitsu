@@ -1,7 +1,6 @@
 import { timingSafeEqual } from 'node:crypto';
-import { isRecord } from './sepay-gateway';
 
-// Phần IPN của SePay mà commerce dùng (xem developer.sepay.vn → Cổng thanh toán → IPN). Số tiền SePay gửi dạng chuỗi.
+// Một khoản tiền SePay đã thu (từ IPN hoặc từ API tra đơn) mà commerce ghi nhận. Số tiền SePay gửi dạng chuỗi.
 export interface ISepayPaidNotice {
   orderCode: string;
   transactionId: string;
@@ -32,13 +31,38 @@ export function readPaidNotice(body: unknown): ISepayPaidNotice | null {
   const transaction = body['transaction'];
   if (!isRecord(order) || !isRecord(transaction)) return null;
   if (order['order_status'] !== 'CAPTURED') return null;
-  if (transaction['transaction_status'] !== 'APPROVED') return null;
-
-  const orderCode = order['order_invoice_number'];
-  const transactionId = transaction['id'];
-  const amount = Number(
-    transaction['transaction_amount'] ?? order['order_amount'],
+  return toPaidNotice(
+    order['order_invoice_number'],
+    transaction,
+    order['order_amount'],
   );
+}
+
+// Các khoản đã thu trong kết quả tra đơn của SePay (order.transactions): chỉ giao dịch PAYMENT + APPROVED đủ trường.
+// transactions[].id trùng transaction.id của IPN, nên ghi theo đây rồi IPN tới sau sẽ bị chặn trùng.
+export function readLookupPayments(
+  orderCode: string,
+  order: Record<string, unknown>,
+): ISepayPaidNotice[] {
+  const transactions = order['transactions'];
+  if (!Array.isArray(transactions)) return [];
+  return transactions.flatMap((transaction: unknown) => {
+    if (!isRecord(transaction) || transaction['transaction_type'] !== 'PAYMENT')
+      return [];
+    return toPaidNotice(orderCode, transaction) ?? [];
+  });
+}
+
+// Dựng khoản tiền từ một giao dịch SePay đã duyệt; thiếu mã đơn, mã giao dịch hay số tiền hợp lệ thì null.
+// `fallbackAmount`: IPN có order_amount dự phòng khi giao dịch không ghi số tiền.
+function toPaidNotice(
+  orderCode: unknown,
+  transaction: Record<string, unknown>,
+  fallbackAmount?: unknown,
+): ISepayPaidNotice | null {
+  if (transaction['transaction_status'] !== 'APPROVED') return null;
+  const transactionId = transaction['id'];
+  const amount = Number(transaction['transaction_amount'] ?? fallbackAmount);
   if (typeof orderCode !== 'string' || orderCode === '') return null;
   if (typeof transactionId !== 'string' || transactionId === '') return null;
   if (!Number.isFinite(amount) || amount < 0) return null;
@@ -49,4 +73,42 @@ export function readPaidNotice(body: unknown): ISepayPaidNotice | null {
     paymentMethod: typeof paymentMethod === 'string' ? paymentMethod : null,
     amount,
   };
+}
+
+// Kiểm giá trị là object thường (không phải null, mảng).
+export function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value);
+}
+
+// Mã nhận diện đọc từ body IPN bất kỳ (kể cả không hợp lệ) để ghi log: thiếu, sai kiểu thì null, cắt còn 64 ký tự.
+export interface ISepayIpnRefs {
+  notificationType: string | null;
+  orderCode: string | null;
+  providerTransactionId: string | null;
+}
+
+export function readIpnRefs(body: unknown): ISepayIpnRefs {
+  if (!isRecord(body)) {
+    return {
+      notificationType: null,
+      orderCode: null,
+      providerTransactionId: null,
+    };
+  }
+  const order = body['order'];
+  const transaction = body['transaction'];
+  return {
+    notificationType: shortText(body['notification_type']),
+    orderCode: isRecord(order)
+      ? shortText(order['order_invoice_number'])
+      : null,
+    providerTransactionId: isRecord(transaction)
+      ? shortText(transaction['id'])
+      : null,
+  };
+}
+
+// Chuỗi khác rỗng, cắt vừa cột varchar(64) để insert log không bao giờ lỗi vì dữ liệu dài.
+function shortText(value: unknown): string | null {
+  return typeof value === 'string' && value !== '' ? value.slice(0, 64) : null;
 }

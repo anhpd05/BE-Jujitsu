@@ -7,6 +7,7 @@ import { Athlete } from '../../features/athletes/entities/athlete.entity';
 import { Category } from '../../features/categories/entities/category.entity';
 import { Club } from '../../features/clubs/entities/club.entity';
 import { Discipline } from '../../features/disciplines/entities/discipline.entity';
+import { EventReferee } from '../../features/event-referees/entities/event-referee.entity';
 import { Event } from '../../features/events/entities/event.entity';
 import { Match } from '../../features/matches/entities/match.entity';
 import { Registration } from '../../features/registrations/entities/registration.entity';
@@ -18,6 +19,8 @@ import { AddRegistrationsMatchesSchedules1796225777721 } from './1796225777721-A
 import { MergeDaysIntoSlots1796732050440 } from './1796732050440-MergeDaysIntoSlots';
 import { DropMatsAndCompetitionDays1796732050441 } from './1796732050441-DropMatsAndCompetitionDays';
 import { RemoveDrawAndNoContest1796745838094 } from './1796745838094-RemoveDrawAndNoContest';
+import { Referee } from '../../features/referees/entities/referee.entity';
+import { AddRefereesAndEventReferees1796752558975 } from './1796752558975-AddRefereesAndEventReferees';
 
 export const COMPETITION_ENTITIES = [
   Club,
@@ -28,6 +31,8 @@ export const COMPETITION_ENTITIES = [
   Registration,
   Slot,
   Match,
+  Referee,
+  EventReferee,
 ];
 
 // Theo thứ tự chạy; khai tường minh, không dùng glob vì webpack gộp code vào một file.
@@ -39,6 +44,7 @@ export const COMPETITION_MIGRATIONS = [
   MergeDaysIntoSlots1796732050440,
   DropMatsAndCompetitionDays1796732050441,
   RemoveDrawAndNoContest1796745838094,
+  AddRefereesAndEventReferees1796752558975,
 ];
 
 // Tạo DataSource (kết nối TypeORM) tới `databaseUrl`, chỉ nạp entity và migration của competition.

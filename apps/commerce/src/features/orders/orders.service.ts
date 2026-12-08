@@ -7,7 +7,7 @@ import {
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { randomInt } from 'node:crypto';
-import { type EntityManager, In, IsNull, Repository } from 'typeorm';
+import { type EntityManager, In, Repository } from 'typeorm';
 import {
   ORDER_CODE_ALPHABET,
   ORDER_CODE_PREFIX,
@@ -263,12 +263,27 @@ export class OrdersService {
     });
   }
 
-  // Gia hạn chờ thanh toán thêm một khung (SePay báo đã thu tiền nhưng IPN chưa tới); job hết hạn gọi.
-  async extendPaymentWindow(code: string, now: Date): Promise<void> {
-    await this.orders.update(
-      { code, status: 'PENDING_PAYMENT', deletedAt: IsNull() },
-      { expiresAt: paymentDeadline(now) },
-    );
+  // Đơn quá hạn mà SePay đã thu tiền nhưng vẫn chưa PAID (khoản thu lệch số tiền đơn): hủy (SYSTEM), trả hàng về kho rồi
+  // chuyển REFUND_PENDING để admin hoàn tiền. Đơn đã đổi trạng thái (IPN hay job vừa ghi PAID) hoặc chưa tới hạn thì bỏ qua.
+  async refundUnmatchedPayment(code: string, now: Date): Promise<boolean> {
+    return this.orders.manager.transaction(async (manager) => {
+      const order = await lockOrderByCode(manager, code);
+      if (order.status !== 'PENDING_PAYMENT' || order.expiresAt >= now) {
+        return false;
+      }
+      await this.cancelUnpaidOrder(
+        manager,
+        order,
+        'SYSTEM',
+        'SePay đã thu nhưng số tiền không khớp đơn, cần hoàn',
+      );
+      await manager.update(
+        ShopOrder,
+        { id: order.id },
+        { status: 'REFUND_PENDING', paidAt: now },
+      );
+      return true;
+    });
   }
 
   // Ghi đơn sang PAID trong transaction của IPN (đơn đã khóa): cộng số đã bán của biến thể và sản phẩm.

@@ -13,7 +13,7 @@ async function runMigrations() {
     });
     const [{ count: tableCount }] = await dataSource.query(
       `SELECT count(*)::int AS count FROM information_schema.tables
-       WHERE table_schema = 'public' AND table_name IN ('products','product_variants','shop_orders','shop_order_items','payments')`,
+       WHERE table_schema = 'public' AND table_name IN ('products','product_variants','shop_orders','shop_order_items','payments','payment_ipn_logs')`,
     );
     console.log(
       `Đã áp ${appliedMigrations.length} migration, bảng: ${tableCount}`,

@@ -10,22 +10,28 @@ import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import { API_GLOBAL_PREFIX } from '../../common/constants';
 import { isUniqueViolation } from '../../common/utils';
+import {
+  type OrderStatus,
+  ShopOrder,
+} from '../orders/entities/shop-order.entity';
 import { lockOrderByCode, OrdersService } from '../orders/orders.service';
 import { Payment, type PaymentResult } from './entities/payment.entity';
+import {
+  type IpnLogOutcome,
+  type IpnOutcome,
+  PaymentIpnLog,
+} from './entities/payment-ipn-log.entity';
 import { type ICheckoutForm, SepayGateway } from './sepay-gateway';
 import {
   type ISepayPaidNotice,
   isValidIpnSecret,
+  readIpnRefs,
   readPaidNotice,
 } from './sepay-ipn';
 
 // Trang SePay đưa fan về sau khi trả: thành công, lỗi, fan bấm hủy.
 export const CHECKOUT_RETURN_RESULTS = ['success', 'error', 'cancel'] as const;
 export type CheckoutReturnResult = (typeof CHECKOUT_RETURN_RESULTS)[number];
-
-// Kết quả xử lý một IPN, để log và test.
-export type IpnOutcome =
-  'IGNORED' | 'DUPLICATE' | 'ORDER_NOT_FOUND' | PaymentResult;
 
 // Thanh toán qua cổng SePay: dựng form thanh toán đã ký cho đơn của fan, nhận IPN (nguồn sự thật duy nhất về tiền: trang
 // success chỉ để hiển thị), ghi khoản tiền và đổi trạng thái đơn trong cùng một transaction.
@@ -35,6 +41,8 @@ export class PaymentsService {
 
   constructor(
     @InjectRepository(Payment) private readonly payments: Repository<Payment>,
+    @InjectRepository(PaymentIpnLog)
+    private readonly ipnLogs: Repository<PaymentIpnLog>,
     private readonly orders: OrdersService,
     private readonly gateway: SepayGateway,
     private readonly config: ConfigService,
@@ -60,30 +68,78 @@ export class PaymentsService {
     });
   }
 
-  // Xử lý một IPN của SePay. Sai X-Secret-Key → 401. Chỉ ghi nhận ORDER_PAID đã duyệt; mỗi transaction.id ghi một lần
-  // (gửi lại thì bỏ qua). Lỗi hạ tầng thì ném để SePay gửi lại.
+  // Xử lý một IPN của SePay. Mọi lần gọi đều ghi một dòng payment_ipn_logs trước khi xử lý (ghi không được thì 500 để
+  // SePay gửi lại), xử lý xong cập nhật kết quả. Sai X-Secret-Key → 401. Chỉ ghi nhận ORDER_PAID đã duyệt; mỗi
+  // transaction.id ghi một lần (gửi lại thì bỏ qua). Lỗi hạ tầng thì ném để SePay gửi lại.
   async handleIpn(
     secretHeader: string | undefined,
     body: unknown,
+    forwardedFor?: string,
   ): Promise<IpnOutcome> {
     const expected = this.config.getOrThrow<string>('SEPAY_IPN_SECRET');
-    if (!isValidIpnSecret(secretHeader, expected)) {
+    const secretValid = isValidIpnSecret(secretHeader, expected);
+    const log = await this.ipnLogs.save(
+      this.ipnLogs.create({
+        forwardedFor: forwardedFor?.slice(0, 255) ?? null,
+        secretValid,
+        ...readIpnRefs(body),
+        outcome: 'RECEIVED',
+        payload: body ?? null,
+      }),
+    );
+    if (!secretValid) {
+      await this.finishIpnLog(log.id, 'INVALID_SECRET');
       throw new UnauthorizedException('INVALID_IPN_SECRET');
     }
-    const notice = readPaidNotice(body);
-    if (!notice) return 'IGNORED';
-    const outcome = await this.applyPaidNotice(notice, body);
-    this.logger.log(
-      `IPN ${notice.orderCode} giao dịch ${notice.transactionId}: ${outcome}`,
-    );
+
+    let outcome: IpnOutcome;
+    try {
+      const notice = readPaidNotice(body);
+      outcome = notice
+        ? await this.recordPayment(notice, { ipn: body })
+        : 'IGNORED';
+    } catch (err) {
+      const message = err instanceof Error ? err.message : String(err);
+      // Ghi ERROR không được (DB vẫn chết) thì chỉ log console: lỗi cần trả cho SePay là lỗi gốc.
+      await this.finishIpnLog(log.id, 'ERROR', message).catch(() =>
+        this.logger.error(`Không ghi được kết quả log IPN ${log.id}`),
+      );
+      throw err;
+    }
+    await this.finishIpnLog(log.id, outcome);
+    this.logger.log(`IPN log ${log.id}: ${outcome}`);
     return outcome;
+  }
+
+  // Trạng thái hiện tại của đơn theo mã, cho trang trả về (công khai nên chỉ trả trạng thái); không có thì 404.
+  async getOrderStatus(code: string): Promise<OrderStatus> {
+    const order = await this.payments.manager.findOne(ShopOrder, {
+      where: { code },
+      select: { id: true, status: true },
+    });
+    if (!order) throw new NotFoundException('ORDER_NOT_FOUND');
+    return order.status;
+  }
+
+  // Ghi kết quả cuối vào dòng log IPN.
+  private async finishIpnLog(
+    id: number,
+    outcome: IpnLogOutcome,
+    error?: string,
+  ): Promise<void> {
+    await this.ipnLogs.update(id, {
+      outcome,
+      error: error?.slice(0, 500) ?? null,
+    });
   }
 
   // Ghi khoản tiền và đổi đơn trong một transaction (đơn bị khóa): đủ tiền + đang chờ → PAID; đơn đã hủy → chờ hoàn
   // tiền; lệch số tiền → ghi lại, đơn giữ nguyên. Đơn ở trạng thái khác (đã PAID trước đó) cũng ghi là phải hoàn.
-  private async applyPaidNotice(
+  // Gọi từ IPN và từ job hủy đơn (SePay đã thu mà IPN chưa tới); `source` là body gốc lưu vào raw_payload để đối soát.
+  // Cùng transaction.id ghi lần hai (IPN tới sau job, hoặc ngược lại) → DUPLICATE, không làm gì.
+  async recordPayment(
     notice: ISepayPaidNotice,
-    rawPayload: unknown,
+    source: { ipn: unknown } | { lookup: unknown },
   ): Promise<IpnOutcome> {
     try {
       return await this.payments.manager.transaction(async (manager) => {
@@ -109,7 +165,7 @@ export class PaymentsService {
             paymentMethod: notice.paymentMethod,
             amount: notice.amount,
             result,
-            rawPayload: { ipn: rawPayload },
+            rawPayload: source,
           }),
         );
         if (result === 'APPLIED') await this.orders.markPaid(manager, order);

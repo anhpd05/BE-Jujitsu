@@ -1,5 +1,8 @@
 # API commerce (cửa hàng) — cho FE CMS và app mobile
 
+> Làm **app / web của fan** (đăng ký, giỏ hàng, đặt đơn, thanh toán): xem [api-commerce-user.md](api-commerce-user.md), đi từ
+> đầu tới cuối kèm response thật. File này là bản tham chiếu đầy đủ, gồm cả phần quản trị đơn của BTC.
+
 Prefix: `/api/commerce` (qua gateway, ví dụ `https://api.aixstar.bond/api/commerce/...`). Body và response
 **snake_case**, tiền là số nguyên **VND**, giờ là ISO 8601 UTC. Lỗi theo dạng Nest `{ statusCode, message, error }`,
 `message` là mã lỗi (mục 7).
@@ -123,7 +126,7 @@ thể mất khi VPS khởi động lại**: app nên coi giỏ là tạm và đ�
 }
 ```
 
-`variant_ids` không gửi = đặt cả giỏ. Món đã đặt bị bỏ khỏi giỏ. Phí giao cố định 30.000đ. Response (201):
+`variant_ids` không gửi = đặt cả giỏ. Món đã đặt bị bỏ khỏi giỏ. Phí giao hiện miễn phí (`shipping_fee` = 0, hằng `SHIPPING_FEE_VND`). Response (201):
 
 ```json
 {
@@ -140,8 +143,8 @@ thể mất khi VPS khởi động lại**: app nên coi giỏ là tạm và đ�
     }
   ],
   "items_total": 1370000,
-  "shipping_fee": 30000,
-  "total": 1400000,
+  "shipping_fee": 0,
+  "total": 1370000,
   "delivery_info": {
     "full_name": "…",
     "phone": "…",
