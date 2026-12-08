@@ -1,5 +1,8 @@
 # API commerce (cửa hàng) — cho FE CMS và app mobile
 
+> Làm **app / web của fan** (đăng ký, giỏ hàng, đặt đơn, thanh toán): xem [api-commerce-user.md](api-commerce-user.md), đi từ
+> đầu tới cuối kèm response thật. File này là bản tham chiếu đầy đủ, gồm cả phần quản trị đơn của BTC.
+
 Prefix: `/api/commerce` (qua gateway, ví dụ `https://api.aixstar.bond/api/commerce/...`). Body và response
 **snake_case**, tiền là số nguyên **VND**, giờ là ISO 8601 UTC. Lỗi theo dạng Nest `{ statusCode, message, error }`,
 `message` là mã lỗi (mục 7).
