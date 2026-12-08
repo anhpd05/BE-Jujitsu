@@ -123,7 +123,7 @@ thể mất khi VPS khởi động lại**: app nên coi giỏ là tạm và đ�
 }
 ```
 
-`variant_ids` không gửi = đặt cả giỏ. Món đã đặt bị bỏ khỏi giỏ. Phí giao cố định 30.000đ. Response (201):
+`variant_ids` không gửi = đặt cả giỏ. Món đã đặt bị bỏ khỏi giỏ. Phí giao hiện miễn phí (`shipping_fee` = 0, hằng `SHIPPING_FEE_VND`). Response (201):
 
 ```json
 {
@@ -140,8 +140,8 @@ thể mất khi VPS khởi động lại**: app nên coi giỏ là tạm và đ�
     }
   ],
   "items_total": 1370000,
-  "shipping_fee": 30000,
-  "total": 1400000,
+  "shipping_fee": 0,
+  "total": 1370000,
   "delivery_info": {
     "full_name": "…",
     "phone": "…",

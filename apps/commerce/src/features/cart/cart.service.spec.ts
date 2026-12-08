@@ -128,7 +128,7 @@ describe('CartService.readQuantities', () => {
 });
 
 describe('CartService.getCart', () => {
-  it('món đủ hàng được tính tiền kèm phí giao; món thiếu hàng available=false và không tính', async () => {
+  it('món đủ hàng được tính tiền (miễn phí giao); món thiếu hàng available=false và không tính', async () => {
     const enough = createCartServiceWithMocks({
       stored: { '7': '2' },
       variant: SELLABLE_VARIANT,
@@ -140,7 +140,8 @@ describe('CartService.getCart', () => {
       available: true,
     });
     expect(cart.itemsTotal).toBe(900000);
-    expect(cart.total).toBe(930000);
+    expect(cart.shippingFee).toBe(0);
+    expect(cart.total).toBe(900000);
 
     const short = createCartServiceWithMocks({
       stored: { '7': '9' },
