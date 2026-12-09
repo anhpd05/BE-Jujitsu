@@ -1,4 +1,10 @@
-import type { MatchStatus } from '../../matches/entities/match.entity';
+import type { CategoryGender } from '../../categories/entities/category.entity';
+import type { EventStatus } from '../../events/entities/event.entity';
+import type {
+  Corner,
+  MatchResultType,
+  MatchStatus,
+} from '../../matches/entities/match.entity';
 import type { Slot } from '../entities/slot.entity';
 
 /** Sàn khi đánh số trận: ngày, thứ tự hiển thị, đã bắt đầu (có trận đã công bố đang đấu hoặc đã đấu) hay chưa. */
@@ -117,4 +123,84 @@ export interface IPublishResult {
   written: number;
   renumbered: number;
   warnings: string[];
+}
+
+/** Sàn khi dựng gói ngày cho scoring; giờ bắt đầu dạng `HH:MM:SS` như cột `time` (hoặc `HH:MM`). */
+export interface IDayPackageSlotInput {
+  id: number;
+  name: string;
+  dayNumber: number;
+  date: string;
+  startTime: string;
+  displayOrder: number;
+}
+
+/** Sàn khi dựng lịch công khai; giờ bắt đầu dạng `HH:MM:SS` như cột `time` (hoặc `HH:MM`). */
+export interface IPublicScheduleSlotInput {
+  id: number;
+  name: string;
+  dayNumber: number;
+  date: string;
+  startTime: string;
+  matchMinutes: number;
+  restMinutes: number;
+  delayMinutes: number;
+  displayOrder: number;
+}
+
+/** Một góc của trận trong lịch công khai: tên, năm sinh (`'—'` khi chưa có), mã ngắn của đơn vị. */
+export interface IPublicScheduleSide {
+  name: string;
+  year: string;
+  club_short: string;
+}
+
+/** Một trận trong lịch công khai (snake_case); góc chưa có người thì `red`/`blue` là `null` và có số trận nguồn. */
+export interface IPublicScheduleMatch {
+  id: number;
+  bout: number | null;
+  round_label: string;
+  category_name: string;
+  discipline: string;
+  gender: CategoryGender | null;
+  weight_class: string | null;
+  age_group: string;
+  status: MatchStatus;
+  time: string;
+  win_corner: Corner | null;
+  result_type: MatchResultType | null;
+  red: IPublicScheduleSide | null;
+  blue: IPublicScheduleSide | null;
+  red_feeder_bout: number | null;
+  blue_feeder_bout: number | null;
+}
+
+/** Một sàn trong lịch công khai: giờ bắt đầu, giờ kết thúc dự kiến (`HH:MM`) và các trận theo hàng chờ. */
+export interface IPublicScheduleSlot {
+  id: number;
+  name: string;
+  start_time: string;
+  end_time: string;
+  match_minutes: number;
+  matches: IPublicScheduleMatch[];
+}
+
+export interface IPublicScheduleDay {
+  day: number;
+  date: string;
+  slots: IPublicScheduleSlot[];
+}
+
+/** Lịch đã công bố của giải cho trang công khai; `days` rỗng và `not_published` khi giải chưa công bố lần nào. */
+export interface IPublicSchedule {
+  event: {
+    id: number;
+    name: string;
+    start_time: string;
+    status: EventStatus;
+    schedule_published_at: string | null;
+  };
+  not_published: boolean;
+  live_match_ids: number[];
+  days: IPublicScheduleDay[];
 }

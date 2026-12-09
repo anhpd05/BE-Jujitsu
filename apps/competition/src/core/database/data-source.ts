@@ -31,6 +31,7 @@ import { ProRankRow } from '../../features/pro/entities/pro-rank-row.entity';
 import { ProRankTable } from '../../features/pro/entities/pro-rank-table.entity';
 import { AddRefereesAndEventReferees1796752558975 } from './1796752558975-AddRefereesAndEventReferees';
 import { AddProLeaguesAndFighters1796789124308 } from './1796789124308-AddProLeaguesAndFighters';
+import { AddMatchOpenId1796792801285 } from './1796792801285-AddMatchOpenId';
 import { AddWeighIns1796810295854 } from './1796810295854-AddWeighIns';
 
 export const COMPETITION_ENTITIES = [
@@ -66,6 +67,7 @@ export const COMPETITION_MIGRATIONS = [
   RemoveDrawAndNoContest1796745838094,
   AddRefereesAndEventReferees1796752558975,
   AddProLeaguesAndFighters1796789124308,
+  AddMatchOpenId1796792801285,
   AddWeighIns1796810295854,
 ];
 

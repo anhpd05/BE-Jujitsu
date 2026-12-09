@@ -110,6 +110,12 @@ services:
       JWKS_URL: http://identity:3001/api/.well-known/jwks.json
       # Ghi body request vào log (trường nhạy cảm bị che); tắt bằng LOG_REQUEST_BODY=false trong Coolify
       LOG_REQUEST_BODY: ${LOG_REQUEST_BODY:-true}
+      # RabbitMQ cho tin "trận đã xong" từ scoring (E1): amqp://<RABBITMQ_USER>:<RABBITMQ_PASSWORD trong /opt/vijj/.env>@rabbitmq:5672
+      # ← điền trong Coolify. Bắt buộc: thiếu thì competition không khởi động.
+      RABBITMQ_URL: ${COMPETITION_RABBITMQ_URL:?}
+      # Cổng TCP 4002 cho scoring gọi (bắt đầu trận, gói ngày): nghe mọi địa chỉ trong mạng Docker để container scoring gọi
+      # được. KHÔNG thêm `ports:` cho 4002: cổng này không có xác thực, không được lộ ra host.
+      TCP_HOST: '0.0.0.0'
       # Thông báo đẩy qua Firebase: false (mặc định) = chỉ ghi log. Bật bằng COMPETITION_PUSH_ENABLED=true trong Coolify
       # sau khi đã đặt file service account vào /opt/vijj/keys/competition/firebase-sa.json.
       PUSH_ENABLED: ${COMPETITION_PUSH_ENABLED:-false}

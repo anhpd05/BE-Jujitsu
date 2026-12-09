@@ -82,9 +82,16 @@ Những luật hay bị vi phạm nhất:
 
 Người đọc là sinh viên mới làm quen microservice.
 
-- Đầu mỗi hàm có 1–2 dòng comment nói **hàm làm gì** bằng lời dễ hiểu: nhận gì, trả gì, khi nào báo lỗi (ví dụ
-  `// Ghi danh sách quyền vào bảng: quyền mới thì thêm, quyền đã có thì cập nhật`). Không chép lại tên hàm.
-- Comment trong thân hàm tối đa 2–3 dòng, chỉ nói **vì sao** (và dữ liệu đi đâu khi không hiển nhiên).
+- **Comment đầu hàm (hoặc đầu class, hằng): chỉ 1–2 dòng cô đọng** nói nó làm gì: nhận gì, trả gì, khi nào báo lỗi
+  (ví dụ `// Ghi danh sách quyền vào bảng: quyền mới thì thêm, quyền đã có thì cập nhật`). Không chép lại tên hàm,
+  không dồn luật, lý do, ví dụ lên đầu hàm: đọc đầu hàm mà chưa thấy code thì không hiểu được.
+- **Phần giải thích chính nằm trong thân hàm**, ngay trên (hoặc cuối) dòng code nó nói tới: dòng này viết vậy để làm gì,
+  ý nghĩa ra sao, bỏ đi thì hỏng gì, kèm ví dụ khi cần. Mỗi comment tối đa 2–3 dòng.
+  - Hàm nhiều bước: `// Bước 1: …`, `// Bước 2: …` ngay trên đoạn code của bước, nói bước làm gì và ra kết quả gì
+    (trả gì, lỗi gì). Ví dụ `// Bước 2: chỉ nhận trận đã có trong lịch công bố. Chưa có → 409 MATCH_NOT_PUBLISHED.`
+  - Tham số cấu hình (option của queue, pipe…): comment cuối từng dòng nói ý nghĩa, ví dụ
+    `'x-delivery-limit': 3, // tin bị trả lại quá 3 lần thì RabbitMQ thôi giao, chuyển sang DLQ`.
+  - Mẫu đầy đủ: `libs/messaging/src/lib/rabbitmq-tcp.transport.ts`.
 - Không vẽ sơ đồ đánh số ①②③, không có đoạn "Tóm lại 3 điều".
 
 ## Đặt tên

@@ -81,7 +81,7 @@ export class AdminBracketsController {
     );
   }
 
-  // Đổi góc đỏ ↔ xanh của các trận vòng tròn chưa đấu, trả sơ đồ.
+  // Đổi góc đỏ ↔ xanh của các trận vòng tròn chưa đấu và chưa có trong lịch công bố, trả sơ đồ.
   @AdminRoute('BRACKETS_SWAP_CORNERS')
   @Put('categories/:id/bracket/corners')
   async swapRoundRobinCorners(

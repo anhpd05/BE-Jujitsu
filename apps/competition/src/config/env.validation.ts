@@ -1,10 +1,14 @@
 // @Type của class-transformer cần Reflect.getMetadata; app có sẵn qua Nest, test chạy riêng file này thì không.
 import 'reflect-metadata';
-import { validateEnvClass } from '@org/configuration/env-validation';
+import {
+  parseEnvNumber,
+  validateEnvClass,
+} from '@org/configuration/env-validation';
 import { Transform, Type } from 'class-transformer';
 import {
   IsBoolean,
   IsInt,
+  IsIP,
   IsString,
   IsUrl,
   Matches,
@@ -42,6 +46,23 @@ class CompetitionEnv {
 
   // Địa chỉ JWKS của identity, ví dụ http://identity:3001/api/.well-known/jwks.json
   @IsUrl(SERVICE_URL_OPTIONS) JWKS_URL!: string;
+
+  // Host của cổng TCP (S1, gói ngày): máy dev 127.0.0.1; container 0.0.0.0 để container khác gọi được. Cổng này không
+  // có xác thực: không publish ra host.
+  @IsIP() TCP_HOST = '127.0.0.1';
+
+  @Transform(parseEnvNumber)
+  @IsInt()
+  @Min(1)
+  @Max(65535)
+  TCP_PORT = 4002;
+
+  // RabbitMQ (E1). Máy dev: amqp://<user>:<pass>@<IP Tailscale>:5672 (để ở BE-Jujitsu/.env gốc, Nx tự nạp);
+  // container: amqp://<user>:<pass>@rabbitmq:5672
+  @Matches(/^amqps?:\/\/./, {
+    message: 'RABBITMQ_URL phải bắt đầu bằng amqp://',
+  })
+  RABBITMQ_URL!: string;
 
   // true = gửi thông báo đẩy thật qua Firebase; không đặt hoặc false = chỉ ghi log (máy dev chưa có khóa).
   // Chỉ nhận đúng chữ true/false; giá trị khác giữ nguyên để @IsBoolean báo lỗi thay vì âm thầm thành false.

@@ -13,17 +13,24 @@ import {
   Not,
   Repository,
 } from 'typeorm';
+import type {
+  IMatchFinishedEvent,
+  IMatchOpeningReply,
+  IMatchOpeningRequest,
+} from '@org/messaging/scoring-competition.contract';
 import { compareCategories } from '../categories/category-order';
 import { Event } from '../events/entities/event.entity';
-import { type Corner, Match } from './entities/match.entity';
+import { type Corner, Match, type MatchStatus } from './entities/match.entity';
 import { formatRoundLabel, getRegistrationPerson } from './matches.utils';
 import type {
   IFeederInfo,
   IMatchView,
   INextMatchState,
   INotice,
+  IOpeningTarget,
   IRecordResultInput,
   IResultTarget,
+  IScoringResultTarget,
 } from './types/matches.types';
 
 // Quan hệ nạp kèm khi dựng response trận: hạng mục + loại hình (sắp, nhãn), hồ sơ hai góc + VĐV + CLB, sàn đã công bố.
@@ -127,6 +134,7 @@ export class MatchesService {
   async recordResult(
     id: number,
     input: IRecordResultInput,
+    openId?: string,
   ): Promise<INotice[]> {
     const found = await this.matches.findOne({
       where: { id },
@@ -154,6 +162,11 @@ export class MatchesService {
       }
       if (match.category.bracketState !== 'PUBLISHED') {
         throw new ConflictException('BRACKET_NOT_PUBLISHED');
+      }
+      // Kết quả từ sân (có openId): kiểm lại "trận còn trong lịch công bố" dưới khóa giải, vì giữa lúc
+      // applyScoringResult kiểm và lúc khóa, BTC có thể vừa công bố lại lịch và gỡ trận khỏi sàn.
+      if (openId !== undefined && match.slotId === null) {
+        throw new ConflictException('MATCH_NOT_PUBLISHED');
       }
       const isKnockout = match.category.bracketType === 'SINGLE_ELIMINATION';
       const next =
@@ -200,6 +213,8 @@ export class MatchesService {
           finishRound: input.finishRound,
           finishTime: input.finishTime,
           winMethodDesc: input.description,
+          // Kết quả từ sân (E1) ghi luôn mã lần bắt đầu; BTC nhập tay không truyền openId nên mã đang lưu giữ nguyên.
+          ...(openId === undefined ? {} : { openId }),
         },
       );
       if (next) {
@@ -215,6 +230,103 @@ export class MatchesService {
         }
       }
       return notices;
+    });
+  }
+
+  // Ghi kết quả trận sân gửi qua E1; trả 'applied' (đã ghi) hoặc 'duplicate' (tin trùng, bỏ qua).
+  // Lỗi 404, 409 ném ra để consumer chuyển tin vào DLQ.
+  async applyScoringResult(
+    event: IMatchFinishedEvent,
+  ): Promise<'applied' | 'duplicate'> {
+    // Bước 1: đọc trận và kết quả đang lưu. Không có trận → 404 MATCH_NOT_FOUND.
+    const match = await this.matches.findOne({
+      where: { id: event.matchId },
+      select: {
+        id: true,
+        slotId: true,
+        status: true,
+        winCorner: true,
+        resultType: true,
+        finishRound: true,
+        finishTime: true,
+        winMethodDesc: true,
+      },
+    });
+    if (!match) throw new NotFoundException('MATCH_NOT_FOUND');
+    // Bước 2: chỉ nhận trận đã có trong lịch công bố (trận sân đang chấm). Chưa có → 409 MATCH_NOT_PUBLISHED.
+    if (match.slotId === null) {
+      throw new ConflictException('MATCH_NOT_PUBLISHED');
+    }
+    // Bước 3: trận đã xong với đúng kết quả này (sân gửi lại tin) → 'duplicate', không ghi gì. Kiểm ngoài khóa giải vẫn
+    // an toàn vì consumer xử lý từng tin một (prefetch 1, chỉ một competition nghe).
+    const input: IRecordResultInput = {
+      winCorner: event.winCorner,
+      resultType: event.resultType,
+      finishRound: event.finishRound,
+      finishTime: event.finishTime,
+      description: event.description,
+    };
+    if (decideScoringResult(match, input) === 'duplicate') return 'duplicate';
+    // Bước 4: ghi kết quả kèm mã lần bắt đầu, đè cả kết quả BTC đã nhập (sân là nơi chấm thật) → 'applied'.
+    await this.recordResult(event.matchId, input, event.openId);
+    return 'applied';
+  }
+
+  // Lệnh "bắt đầu trận" từ sân (S1 match.start): chuyển trận sang đang đấu và lưu mã lần bắt đầu.
+  // Có đổi hay không do planMatchStart quyết. Trả về trạng thái trận sau khi xử lý để sân biết kết quả.
+  async startFromScoring({
+    matchId,
+    openId,
+  }: IMatchOpeningRequest): Promise<IMatchOpeningReply> {
+    return this.changeOpening(matchId, (match) =>
+      planMatchStart(match, openId) ? { status: 'FIGHTING', openId } : null,
+    );
+  }
+
+  // Lệnh "hủy bắt đầu" từ sân (S1 match.abort): đưa trận về chờ đấu và xóa mã, chỉ khi mã gửi tới đúng là mã đang lưu.
+  // Mã không khớp (lệnh cũ tới muộn) thì giữ nguyên trận.
+  async abortFromScoring({
+    matchId,
+    openId,
+  }: IMatchOpeningRequest): Promise<IMatchOpeningReply> {
+    return this.changeOpening(matchId, (match) =>
+      planMatchAbort(match, openId)
+        ? { status: 'SCHEDULED', openId: null }
+        : null,
+    );
+  }
+
+  // Phần chung của bắt đầu và hủy bắt đầu trận: `plan` quyết đổi gì (null là không đổi); trả trạng thái và mã đang lưu
+  // sau khi xử lý. Không có trận thì 404 MATCH_NOT_FOUND.
+  private async changeOpening(
+    id: number,
+    plan: (
+      match: Match,
+    ) => { status: MatchStatus; openId: string | null } | null,
+  ): Promise<IMatchOpeningReply> {
+    // Bước 1: tìm trận để biết thuộc giải nào. Không có → 404.
+    const found = await this.matches.findOne({
+      where: { id },
+      select: { id: true, eventId: true },
+    });
+    if (!found) throw new NotFoundException('MATCH_NOT_FOUND');
+    return this.dataSource.transaction(async (manager) => {
+      // Bước 2: khóa giải, để lệnh này và lệnh khác tới cùng lúc (ví dụ BTC đang nhập kết quả) chạy lần lượt.
+      await manager.findOne(Event, {
+        where: { id: found.eventId },
+        lock: { mode: 'pessimistic_write' },
+      });
+      // Bước 3: đọc lại trận sau khi khóa, vì trong lúc chờ khóa trận có thể vừa bị người khác đổi.
+      const match = await manager.findOne(Match, { where: { id } });
+      if (!match) throw new NotFoundException('MATCH_NOT_FOUND');
+      // Bước 4: hỏi `plan` có đổi gì không; có thì ghi.
+      const change = plan(match);
+      if (change) {
+        await manager.update(Match, { id, deletedAt: IsNull() }, change);
+      }
+      // Bước 5: trả trạng thái sau khi xử lý, ví dụ { matchId: 52, status: 'FIGHTING', openId: 'open-a' }.
+      const after = change ?? { status: match.status, openId: match.openId };
+      return { matchId: id, status: after.status, openId: after.openId };
     });
   }
 }
@@ -260,4 +372,58 @@ export function planResultChanges(
     tone: 'warn',
   });
   return { nextCornerValue: nextMatch ? winnerId : null, notices };
+}
+
+/**
+ * Lệnh "bắt đầu trận" mang mã `openId` có làm đổi trận không: true là ghi "đang đấu + mã này", false là giữ nguyên.
+ * Trận không bắt đầu được thì 409.
+ */
+export function planMatchStart(
+  target: IOpeningTarget,
+  openId: string,
+): boolean {
+  // Bước 1: trận BYE (miễn đấu) không có gì để đấu → 409 MATCH_IS_BYE.
+  if (target.status === 'BYE') throw new ConflictException('MATCH_IS_BYE');
+  // Bước 2: trận đã xong → false, trận chỉ đi một chiều, không quay lại đang đấu.
+  if (target.status === 'FINISHED') return false;
+  // Bước 3: trận đang đấu: cùng mã → false (sân gửi lại lệnh cũ); mã khác → true (laptop sân mở lại, lưu mã mới).
+  if (target.status === 'FIGHTING') return target.openId !== openId;
+  // Bước 4: trận chờ đấu phải có trong lịch công bố và đủ hai góc, không thì 409; đủ điều kiện → true.
+  if (target.slotId === null)
+    throw new ConflictException('MATCH_NOT_PUBLISHED');
+  if (target.redRegistrationId === null || target.blueRegistrationId === null) {
+    throw new ConflictException('MATCH_NOT_READY');
+  }
+  return true;
+}
+
+/**
+ * Lệnh "hủy bắt đầu" mang mã `openId` có đưa trận về chờ đấu không: chỉ khi trận đang đấu và mã khớp mã đang lưu.
+ * Ví dụ trận đang lưu mã B2, lệnh hủy mang mã A1 của lần bắt đầu trước tới muộn → false, không phá lần bắt đầu B2.
+ */
+export function planMatchAbort(
+  target: IOpeningTarget,
+  openId: string,
+): boolean {
+  return target.status === 'FIGHTING' && target.openId === openId;
+}
+
+/**
+ * Kết quả `incoming` từ sân (E1) có phải ghi không: 'apply' là ghi, 'duplicate' là tin trùng, bỏ qua.
+ */
+export function decideScoringResult(
+  current: IScoringResultTarget,
+  incoming: IRecordResultInput,
+): 'apply' | 'duplicate' {
+  // Bước 1: trùng khi trận đã xong với đúng 5 trường kết quả. Không so mã lần bắt đầu: sân mở lại laptop (mã mới) rồi
+  // gửi lại cùng kết quả vẫn là tin trùng.
+  const same =
+    current.status === 'FINISHED' &&
+    current.winCorner === incoming.winCorner &&
+    current.resultType === incoming.resultType &&
+    current.finishRound === incoming.finishRound &&
+    current.finishTime === incoming.finishTime &&
+    current.winMethodDesc === incoming.description;
+  // Bước 2: còn lại luôn ghi, kể cả khi đè kết quả BTC nhập tay (sân là nơi chấm thật).
+  return same ? 'duplicate' : 'apply';
 }

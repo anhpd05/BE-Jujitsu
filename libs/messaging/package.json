@@ -12,20 +12,17 @@
     }
   },
   "nx": {
-    "name": "messaging",
-    "targets": {
-      "test": {
-        "options": {
-          "passWithNoTests": true
-        }
-      }
-    }
+    "name": "messaging"
   },
   "dependencies": {
     "@nestjs/common": "^11.0.0",
+    "@nestjs/microservices": "11.2.9",
+    "amqplib": "^2.4.0",
+    "rxjs": "^7.8.0",
     "tslib": "^2.3.0"
   },
   "devDependencies": {
+    "@nestjs/core": "^11.0.0",
     "@nestjs/testing": "^11.0.0"
   }
 }

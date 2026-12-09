@@ -8,7 +8,10 @@ import {
   PrimaryGeneratedColumn,
   type Relation,
 } from 'typeorm';
-import { FINISH_TIME_MAX_LENGTH } from '../../../common/constants';
+import {
+  FINISH_TIME_MAX_LENGTH,
+  OPEN_ID_MAX_LENGTH,
+} from '../../../common/constants';
 import { Category } from '../../categories/entities/category.entity';
 import { Event } from '../../events/entities/event.entity';
 import { Registration } from '../../registrations/entities/registration.entity';
@@ -136,6 +139,17 @@ export class Match extends TimestampedEntity {
 
   @Column({ type: 'enum', enum: [...MATCH_STATUSES], default: 'SCHEDULED' })
   status!: MatchStatus;
+
+  // Mã của lần bắt đầu trận hiện tại, do laptop ở sân tạo khi trọng tài bấm "Bắt đầu" (lệnh match.start).
+  // Trống khi trận chưa bắt đầu hoặc vừa bị hủy bắt đầu.
+  // Dùng để nhận ra lệnh cũ tới muộn: trận đang lưu mã B2 mà lệnh hủy mang mã A1 (của lần bắt đầu trước) thì bỏ qua.
+  @Column({
+    name: 'open_id',
+    type: 'varchar',
+    length: OPEN_ID_MAX_LENGTH,
+    nullable: true,
+  })
+  openId!: string | null;
 
   // Góc thắng, null đến khi có kết quả.
   @Column({
