@@ -147,3 +147,9 @@ export const PUSH_BODY_MAX_LENGTH = 180;
 
 // Topic FCM của một giải: app gọi subscribeToTopic(`event_<id>`) khi fan theo dõi giải đó.
 export const eventPushTopic = (eventId: number) => `event_${eventId}`;
+
+// Cân võ sĩ: số cân tối đa (khớp numeric(5,2)), số dòng cân một lần lưu, giờ cân HH:MM.
+export const WEIGH_KG_MAX = 999.99;
+export const WEIGH_ENTRIES_MAX = 500;
+export const WEIGH_TIME_PATTERN = /^([01]\d|2[0-3]):[0-5]\d$/;
+export const WEIGH_WALKOVER_DESCRIPTION = 'Thắng do đối thủ rớt cân';
