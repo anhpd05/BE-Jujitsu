@@ -39,7 +39,7 @@ Thêm/sửa gửi đủ trường (PATCH ghi đè cả bản ghi, form CMS gửi
 - Thành tích võ sĩ = `base_*` + kết quả trên thẻ đấu, tính mỗi lần đọc. Sửa võ sĩ gửi thành tích tổng; tổng thấp hơn số
   trận đã ghi → 400 `RECORD_BELOW_CARD`.
 - Xóa: league còn event → 409 `LEAGUE_IN_USE`; võ sĩ đang trên thẻ đấu → 409 `FIGHTER_IN_USE`; event có kết quả →
-  409 `EVENT_HAS_RESULTS`; trận có kết quả → 409 `BOUT_HAS_RESULT`; xóa kết quả đã tính điểm → 409 `RESULT_COUNTED`.
+  409 `EVENT_HAS_RESULTS`; trận có kết quả → 409 `BOUT_HAS_RESULT`; sửa hoặc xóa kết quả đã tính điểm → 409 `RESULT_COUNTED`.
 - Thẻ đấu: event `ENDED` không thêm trận (409 `EVENT_ENDED`); hai góc khác võ sĩ (400 `SAME_FIGHTER`); một võ sĩ một
   trận mỗi event (409 `FIGHTER_ALREADY_ON_CARD`); chỉ một main event, main event mới đứng cuối, trận thường chen trước
   main event. Sửa thẻ khóa dòng event (`pessimistic_write`).
