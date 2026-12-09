@@ -44,7 +44,12 @@ const SETTLE_WAIT_MS = 1500; // queue đã trống thì chờ thêm để compet
 const DEMO_PAUSE_MS = 5000; // demo: dừng sau khi bắt đầu trận để kịp nhìn FE
 const CORNER_VALUES = ['RED', 'BLUE'];
 // Kết quả gửi kèm mọi tin E1 của script: giống hệt nhau để tin gửi lại là tin trùng.
-const RESULT = { resultType: 'SUBMISSION', finishRound: 2, finishTime: '1:45', description: 'Thử E1 từ script' };
+const RESULT = {
+  resultType: 'SUBMISSION',
+  finishRound: 2,
+  finishTime: '1:45',
+  description: 'Thử E1 từ script',
+};
 const SHOW_FIELDS = [
   'id',
   'event_id',
@@ -113,7 +118,9 @@ async function tcpSend(pattern, data) {
   });
   try {
     await client.connect();
-    return await firstValueFrom(client.send(pattern, data).pipe(timeout(TCP_TIMEOUT_MS)));
+    return await firstValueFrom(
+      client.send(pattern, data).pipe(timeout(TCP_TIMEOUT_MS)),
+    );
   } finally {
     client.close();
   }
@@ -125,7 +132,8 @@ async function probeTcp() {
     await tcpSend('ping', {});
     return { ok: false, reason: 'lệnh ping không lẽ có handler' };
   } catch (error) {
-    if (typeof error === 'string' && error.includes('no matching')) return { ok: true };
+    if (typeof error === 'string' && error.includes('no matching'))
+      return { ok: true };
     return { ok: false, reason: safeMessage(error) };
   }
 }
@@ -159,7 +167,8 @@ async function check() {
       queueError = safeMessage(error);
     }
     const consumers = queues?.main.consumerCount ?? 0;
-    if ((tcp.ok && consumers === 1) || consumers > 1 || Date.now() >= deadline) break;
+    if ((tcp.ok && consumers === 1) || consumers > 1 || Date.now() >= deadline)
+      break;
     await sleep(CHECK_INTERVAL_MS);
   }
 
@@ -170,9 +179,15 @@ async function check() {
     return false;
   }
   const { main, dead } = queues;
-  pass(MATCH_FINISHED_QUEUE, `messages=${main.messageCount} consumers=${main.consumerCount}`);
+  pass(
+    MATCH_FINISHED_QUEUE,
+    `messages=${main.messageCount} consumers=${main.consumerCount}`,
+  );
   if (main.consumerCount !== 1) {
-    fail('consumers', `cần đúng 1 competition nghe queue chung, đang có ${main.consumerCount}`);
+    fail(
+      'consumers',
+      `cần đúng 1 competition nghe queue chung, đang có ${main.consumerCount}`,
+    );
   }
   pass(DEAD_LETTER_QUEUE, `messages=${dead.messageCount}`);
   return tcp.ok && main.consumerCount === 1;
@@ -188,7 +203,8 @@ async function api(method, path, body, token) {
     body: body === undefined ? undefined : JSON.stringify(body),
   });
   const text = await response.text();
-  if (!response.ok) throw new Error(`${method} ${path} → ${response.status} ${text}`);
+  if (!response.ok)
+    throw new Error(`${method} ${path} → ${response.status} ${text}`);
   return text ? JSON.parse(text) : null;
 }
 
@@ -197,8 +213,14 @@ async function loginAdmin() {
   const identityEnv = readEnvFile(IDENTITY_ENV_FILE);
   const email = identityEnv.SEED_SUPER_ADMIN_EMAIL;
   const password = identityEnv.SEED_SUPER_ADMIN_PASSWORD;
-  if (!email || !password) throw new Error(`thiếu SEED_SUPER_ADMIN_EMAIL / SEED_SUPER_ADMIN_PASSWORD ở ${IDENTITY_ENV_FILE}`);
-  const login = await api('POST', '/identity/admin/auth/login', { email, password });
+  if (!email || !password)
+    throw new Error(
+      `thiếu SEED_SUPER_ADMIN_EMAIL / SEED_SUPER_ADMIN_PASSWORD ở ${IDENTITY_ENV_FILE}`,
+    );
+  const login = await api('POST', '/identity/admin/auth/login', {
+    email,
+    password,
+  });
   return login.access_token;
 }
 
@@ -210,7 +232,12 @@ async function find(eventId, day) {
     return;
   }
   const token = await loginAdmin();
-  const matches = await api('GET', `/competition/admin/events/${eventId}/matches?published=1`, undefined, token);
+  const matches = await api(
+    'GET',
+    `/competition/admin/events/${eventId}/matches?published=1`,
+    undefined,
+    token,
+  );
   const ready = matches.filter(
     (match) =>
       match.status === 'SCHEDULED' &&
@@ -226,7 +253,9 @@ async function find(eventId, day) {
   }
   console.log(`READY ${ready.length}`);
   if (ready.length === 0) {
-    console.log('Ngày này chưa có trận chờ đấu trong lịch đã công bố: vào FE màn Lịch, công bố ngày rồi chạy lại');
+    console.log(
+      'Ngày này chưa có trận chờ đấu trong lịch đã công bố: vào FE màn Lịch, công bố ngày rồi chạy lại',
+    );
   }
 }
 
@@ -234,7 +263,10 @@ async function find(eventId, day) {
 // JSON, thoát mã 1 và trả null.
 async function sendOpening(pattern, matchId, openId) {
   if (!matchId || !openId) {
-    fail(pattern, `cách dùng: ${pattern === 'match.start' ? 'start' : 'abort'} <matchId> <openId>`);
+    fail(
+      pattern,
+      `cách dùng: ${pattern === 'match.start' ? 'start' : 'abort'} <matchId> <openId>`,
+    );
     return null;
   }
   try {
@@ -253,10 +285,12 @@ const start = (matchId, openId) => sendOpening('match.start', matchId, openId);
 const abort = (matchId, openId) => sendOpening('match.abort', matchId, openId);
 
 // Đọc một trận qua gateway (route admin, cần token).
-const readMatch = (matchId, token) => api('GET', `/competition/admin/matches/${matchId}`, undefined, token);
+const readMatch = (matchId, token) =>
+  api('GET', `/competition/admin/matches/${matchId}`, undefined, token);
 
 // Chỉ lấy các trường SHOW_FIELDS của trận để in gọn.
-const pickShown = (match) => Object.fromEntries(SHOW_FIELDS.map((field) => [field, match[field]]));
+const pickShown = (match) =>
+  Object.fromEntries(SHOW_FIELDS.map((field) => [field, match[field]]));
 
 async function show(matchId) {
   if (!matchId) {
@@ -291,7 +325,10 @@ async function publish(matchId, openId, winCorner) {
       waiting = (await channel.checkQueue(MATCH_FINISHED_QUEUE)).messageCount;
     }
     if (waiting > 0) {
-      fail('publish', `sau ${POLL_TIMEOUT_MS / 1000} giây queue vẫn còn ${waiting} tin: competition có đang nghe không?`);
+      fail(
+        'publish',
+        `sau ${POLL_TIMEOUT_MS / 1000} giây queue vẫn còn ${waiting} tin: competition có đang nghe không?`,
+      );
       return false;
     }
     await sleep(SETTLE_WAIT_MS);
@@ -312,33 +349,57 @@ async function finish(matchId, openId, winCorner) {
   const token = await loginAdmin();
   const deadline = Date.now() + POLL_TIMEOUT_MS;
   let match = await readMatch(matchId, token);
-  while (!(match.status === 'FINISHED' && match.win_corner === winCorner) && Date.now() < deadline) {
+  while (
+    !(match.status === 'FINISHED' && match.win_corner === winCorner) &&
+    Date.now() < deadline
+  ) {
     await sleep(POLL_INTERVAL_MS);
     match = await readMatch(matchId, token);
   }
   if (match.status !== 'FINISHED' || match.win_corner !== winCorner) {
-    fail('finish', `trận chưa ghi kết quả: ${JSON.stringify(pickShown(match))}`);
+    fail(
+      'finish',
+      `trận chưa ghi kết quả: ${JSON.stringify(pickShown(match))}`,
+    );
     return false;
   }
   pass('finish', JSON.stringify(pickShown(match)));
 
-  const winnerId = winCorner === 'RED' ? match.red_registration_id : match.blue_registration_id;
-  const all = await api('GET', `/competition/admin/events/${match.event_id}/matches`, undefined, token);
+  const winnerId =
+    winCorner === 'RED'
+      ? match.red_registration_id
+      : match.blue_registration_id;
+  const all = await api(
+    'GET',
+    `/competition/admin/events/${match.event_id}/matches`,
+    undefined,
+    token,
+  );
   const later = all.filter(
-    (other) => other.category_id === match.category_id && other.round_number > match.round_number,
+    (other) =>
+      other.category_id === match.category_id &&
+      other.round_number > match.round_number,
   );
   if (match.round_robin || later.length === 0) {
     skip('next', 'hạng mục vòng tròn hoặc trận chung kết: không có trận kế');
     return true;
   }
   const next = later.find(
-    (other) => other.red_registration_id === winnerId || other.blue_registration_id === winnerId,
+    (other) =>
+      other.red_registration_id === winnerId ||
+      other.blue_registration_id === winnerId,
   );
   if (next) {
-    pass('next', `hồ sơ ${winnerId} đã vào trận ${next.id} #${next.bout} ${next.round_label}`);
+    pass(
+      'next',
+      `hồ sơ ${winnerId} đã vào trận ${next.id} #${next.bout} ${next.round_label}`,
+    );
     return true;
   }
-  fail('next', `không thấy hồ sơ ${winnerId} ở trận vòng sau của hạng mục ${match.category_id}`);
+  fail(
+    'next',
+    `không thấy hồ sơ ${winnerId} ở trận vòng sau của hạng mục ${match.category_id}`,
+  );
   return false;
 }
 
@@ -351,15 +412,29 @@ async function dayPackage(eventId, day) {
   }
   let result;
   try {
-    result = await tcpSend('day-package.get', { eventId: Number(eventId), day: Number(day) });
+    result = await tcpSend('day-package.get', {
+      eventId: Number(eventId),
+      day: Number(day),
+    });
   } catch (error) {
-    fail('package', JSON.stringify(error instanceof Error ? safeMessage(error) : error));
+    fail(
+      'package',
+      JSON.stringify(error instanceof Error ? safeMessage(error) : error),
+    );
     return null;
   }
-  const total = result.slots.reduce((sum, slot) => sum + slot.matches.length, 0);
-  pass('package', `${result.event_name} ngày ${result.day} (${result.date}), ${result.slots.length} sàn, ${total} trận`);
+  const total = result.slots.reduce(
+    (sum, slot) => sum + slot.matches.length,
+    0,
+  );
+  pass(
+    'package',
+    `${result.event_name} ngày ${result.day} (${result.date}), ${result.slots.length} sàn, ${total} trận`,
+  );
   for (const slot of result.slots) {
-    console.log(`  ${slot.name} ${slot.start_time} started=${slot.started} ${slot.matches.length} trận`);
+    console.log(
+      `  ${slot.name} ${slot.start_time} started=${slot.started} ${slot.matches.length} trận`,
+    );
     for (const match of slot.matches.slice(0, PACKAGE_PRINT_LIMIT)) {
       console.log(
         `    ${match.id} #${match.bout} ${match.round_label} ${match.red.name} vs ${match.blue.name} [${match.status}] ${match.round_count}x${match.round_seconds}s`,
@@ -388,12 +463,17 @@ async function demo(eventId, day) {
   if (!result) return;
   const picked = result.slots
     .flatMap((slot) => slot.matches)
-    .find((match) => match.status === 'SCHEDULED' && match.red.known && match.blue.known);
+    .find(
+      (match) =>
+        match.status === 'SCHEDULED' && match.red.known && match.blue.known,
+    );
   if (!picked) {
     fail('pick', 'ngày không còn trận chờ đấu đủ hai góc');
     return;
   }
-  console.log(`PICK ${picked.id} #${picked.bout} ${picked.red.name} vs ${picked.blue.name}`);
+  console.log(
+    `PICK ${picked.id} #${picked.bout} ${picked.red.name} vs ${picked.blue.name}`,
+  );
 
   const openId = `demo-${Date.now()}`;
   const started = await sendOpening('match.start', picked.id, openId);
@@ -402,7 +482,9 @@ async function demo(eventId, day) {
     return;
   }
   pass('start', `openId=${openId}`);
-  console.log(`FE admin: màn Trận, trận #${picked.bout} hiện "Đang đấu"; màn Lịch hiện "Đang diễn ra"`);
+  console.log(
+    `FE admin: màn Trận, trận #${picked.bout} hiện "Đang đấu"; màn Lịch hiện "Đang diễn ra"`,
+  );
   await sleep(DEMO_PAUSE_MS);
 
   const again = await sendOpening('match.start', picked.id, openId);
@@ -419,8 +501,15 @@ async function demo(eventId, day) {
   if (!(await publish(picked.id, `${openId}-dup`, 'RED'))) return;
   const after = await sendOpening('match.start', picked.id, openId);
   const deadAfter = await deadLetterCount();
-  if (after?.status === 'FINISHED' && after.openId === openId && deadAfter === deadBefore) {
-    pass('duplicate', 'tin trùng không được ghi: mã lần bắt đầu giữ nguyên, DLQ không thêm tin');
+  if (
+    after?.status === 'FINISHED' &&
+    after.openId === openId &&
+    deadAfter === deadBefore
+  ) {
+    pass(
+      'duplicate',
+      'tin trùng không được ghi: mã lần bắt đầu giữ nguyên, DLQ không thêm tin',
+    );
   } else if (after?.openId === `${openId}-dup`) {
     fail('duplicate', 'tin trùng đã bị ghi');
   } else {
@@ -428,7 +517,17 @@ async function demo(eventId, day) {
   }
 }
 
-const COMMANDS = { check, find, start, abort, show, publish, finish, package: dayPackage, demo };
+const COMMANDS = {
+  check,
+  find,
+  start,
+  abort,
+  show,
+  publish,
+  finish,
+  package: dayPackage,
+  demo,
+};
 
 async function main() {
   const [name, ...args] = process.argv.slice(2);

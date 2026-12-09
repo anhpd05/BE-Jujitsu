@@ -1388,11 +1388,11 @@ liệu nằm ở `libs/messaging/src/lib/scoring-competition.contract.ts`; scori
 
 ### 12.1 Biến môi trường của competition
 
-| Biến           | Giá trị                                                                        |
-| -------------- | ------------------------------------------------------------------------------ |
-| `TCP_HOST`     | Máy dev `127.0.0.1` (mặc định); trong container `0.0.0.0`                      |
-| `TCP_PORT`     | `4002` (mặc định)                                                              |
-| `RABBITMQ_URL` | Bắt buộc. Máy dev đặt ở `BE-Jujitsu/.env` gốc (Nx tự nạp cho mọi app)          |
+| Biến           | Giá trị                                                               |
+| -------------- | --------------------------------------------------------------------- |
+| `TCP_HOST`     | Máy dev `127.0.0.1` (mặc định); trong container `0.0.0.0`             |
+| `TCP_PORT`     | `4002` (mặc định)                                                     |
+| `RABBITMQ_URL` | Bắt buộc. Máy dev đặt ở `BE-Jujitsu/.env` gốc (Nx tự nạp cho mọi app) |
 
 RabbitMQ không tới được lúc khởi động thì competition dừng kèm lỗi (không treo chờ); trên VPS Docker tự bật lại.
 
@@ -1403,11 +1403,11 @@ xác thực.
 
 ### 12.2 Lệnh TCP (scoring writer → competition, cổng 4002)
 
-| Lệnh              | Payload               | Trả về                                                         |
-| ----------------- | --------------------- | -------------------------------------------------------------- |
+| Lệnh              | Payload               | Trả về                                                                 |
+| ----------------- | --------------------- | ---------------------------------------------------------------------- |
 | `match.start`     | `{ matchId, openId }` | `{ matchId, status, openId }`: trạng thái và mã đang lưu sau khi xử lý |
-| `match.abort`     | `{ matchId, openId }` | `{ matchId, status, openId }`                                  |
-| `day-package.get` | `{ eventId, day }`    | Gói dữ liệu một ngày đã công bố (bên dưới)                     |
+| `match.abort`     | `{ matchId, openId }` | `{ matchId, status, openId }`                                          |
+| `day-package.get` | `{ eventId, day }`    | Gói dữ liệu một ngày đã công bố (bên dưới)                             |
 
 `openId` là mã lần bắt đầu trận do laptop sân tạo, dài 1–64 ký tự. `day` từ 1 tới 366.
 
@@ -1429,24 +1429,24 @@ Gói ngày:
 
 Lỗi trả dạng `{ code, status }` (`status` theo HTTP):
 
-| Mã                    | Khi nào                                                          |
-| --------------------- | ---------------------------------------------------------------- |
+| Mã                    | Khi nào                                                                  |
+| --------------------- | ------------------------------------------------------------------------ |
 | `VALIDATION_FAILED`   | Payload sai khuôn; kèm `fields` là tên các trường sai, không có `status` |
-| `MATCH_NOT_FOUND`     | 404, trận không có                                               |
-| `MATCH_IS_BYE`        | 409, bắt đầu trận BYE                                            |
-| `MATCH_NOT_PUBLISHED` | 409, bắt đầu trận chờ đấu chưa nằm trong lịch đã công bố         |
-| `MATCH_NOT_READY`     | 409, bắt đầu trận chờ đấu còn thiếu người ở một góc              |
-| `EVENT_NOT_FOUND`     | 404, giải không có                                               |
-| `DAY_NOT_FOUND`       | 404, ngày không có sàn nào                                       |
-| `DAY_NOT_PUBLISHED`   | 409, ngày có sàn nhưng chưa có trận nào đã công bố               |
-| `INTERNAL_ERROR`      | Lỗi lạ phía competition (đã ghi log)                             |
+| `MATCH_NOT_FOUND`     | 404, trận không có                                                       |
+| `MATCH_IS_BYE`        | 409, bắt đầu trận BYE                                                    |
+| `MATCH_NOT_PUBLISHED` | 409, bắt đầu trận chờ đấu chưa nằm trong lịch đã công bố                 |
+| `MATCH_NOT_READY`     | 409, bắt đầu trận chờ đấu còn thiếu người ở một góc                      |
+| `EVENT_NOT_FOUND`     | 404, giải không có                                                       |
+| `DAY_NOT_FOUND`       | 404, ngày không có sàn nào                                               |
+| `DAY_NOT_PUBLISHED`   | 409, ngày có sàn nhưng chưa có trận nào đã công bố                       |
+| `INTERNAL_ERROR`      | Lỗi lạ phía competition (đã ghi log)                                     |
 
 ### 12.3 Trận đi một chiều
 
-| Lệnh                 | Trận chờ đấu          | Trận đang đấu                                                      | Trận đã xong |
-| -------------------- | --------------------- | ------------------------------------------------------------------ | ------------ |
-| `match.start` (mã X) | Thành đang đấu, lưu X | Cùng X: không đổi. Khác X: lưu X (laptop sân sập rồi mở lại)       | Không đổi    |
-| `match.abort` (mã X) | Không đổi             | Mã đang lưu = X: thành chờ đấu, xóa mã. Khác X: không đổi          | Không đổi    |
+| Lệnh                 | Trận chờ đấu          | Trận đang đấu                                                | Trận đã xong |
+| -------------------- | --------------------- | ------------------------------------------------------------ | ------------ |
+| `match.start` (mã X) | Thành đang đấu, lưu X | Cùng X: không đổi. Khác X: lưu X (laptop sân sập rồi mở lại) | Không đổi    |
+| `match.abort` (mã X) | Không đổi             | Mã đang lưu = X: thành chờ đấu, xóa mã. Khác X: không đổi    | Không đổi    |
 
 Gửi lại cùng lệnh bao nhiêu lần cũng ra cùng kết quả. Lệnh hủy mang mã cũ tới muộn không phá lần bắt đầu mới.
 

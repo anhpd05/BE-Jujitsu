@@ -114,13 +114,13 @@ Ghi chú:
 
 Mỗi service là một app Nx, một process NestJS, sở hữu kho dữ liệu riêng.
 
-| Service       | Cổng                                  | Trách nhiệm                                                                                    | Lưu trữ                                                   | Trạng thái                                                                                                                                                                                |
-| ------------- | ------------------------------------- | ---------------------------------------------------------------------------------------------- | --------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `gateway`     | 3000 trên VPS, 3100 máy dev           | Điểm vào duy nhất: kiểm JWT, CORS, proxy, rate limit, timeout 10 s. Không có nghiệp vụ         | không có                                                  | **Đã làm**                                                                                                                                                                                |
-| `identity`    | 3001                                  | Tài khoản, vai trò, phân quyền, cấp JWT RS256, JWKS, phiên đăng nhập, chặn dò mật khẩu         | Postgres `identity_db`, `redis-identity`                  | **Đã làm** (auth, session, permissions; roles/users/admins mới có entity và repository)                                                                                                   |
+| Service       | Cổng                                  | Trách nhiệm                                                                                    | Lưu trữ                                                   | Trạng thái                                                                                                                                                                                                                                        |
+| ------------- | ------------------------------------- | ---------------------------------------------------------------------------------------------- | --------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `gateway`     | 3000 trên VPS, 3100 máy dev           | Điểm vào duy nhất: kiểm JWT, CORS, proxy, rate limit, timeout 10 s. Không có nghiệp vụ         | không có                                                  | **Đã làm**                                                                                                                                                                                                                                        |
+| `identity`    | 3001                                  | Tài khoản, vai trò, phân quyền, cấp JWT RS256, JWKS, phiên đăng nhập, chặn dò mật khẩu         | Postgres `identity_db`, `redis-identity`                  | **Đã làm** (auth, session, permissions; roles/users/admins mới có entity và repository)                                                                                                                                                           |
 | `competition` | 3002 (+ TCP 4002)                     | Giải đấu, vận động viên, sơ đồ nhánh, lịch, kết quả chính thức, nội dung                       | Postgres `competition_db`, Mongo `competition_content_db` | Có khung nền (env, DB, health, guard JWKS) và 13 feature (gồm `announcements/`: thông báo của giải, Mongo + gửi đẩy FCM); đợt 1 (đăng ký, bốc thăm, trận, lịch theo sàn) đã chạy trên VPS; đợt 2 nghe S1 + gói ngày qua TCP 4002, E1 qua RabbitMQ |
-| `commerce`    | 3004                                  | Vé, giữ chỗ, đơn hàng, saga thanh toán SePay, hoàn tiền                                        | Postgres `commerce_db`, Redis                             | Cửa hàng: `products/`, `cart/`, `orders/`, `payments/` (cổng SePay, IPN, job hết hạn); chưa có vé                                                                                         |
-| `scoring`     | writer 3005, live 3003, venue tại sân | Một codebase, ba vai trò: ghi điểm, phát điểm trực tiếp (Socket.IO), chấm điểm offline tại sân | Mongo `scoring_db`, Redis                                 | Còn khung Nx (compose đang chạy cổng 3005)                                                                                                                                                |
+| `commerce`    | 3004                                  | Vé, giữ chỗ, đơn hàng, saga thanh toán SePay, hoàn tiền                                        | Postgres `commerce_db`, Redis                             | Cửa hàng: `products/`, `cart/`, `orders/`, `payments/` (cổng SePay, IPN, job hết hạn); chưa có vé                                                                                                                                                 |
+| `scoring`     | writer 3005, live 3003, venue tại sân | Một codebase, ba vai trò: ghi điểm, phát điểm trực tiếp (Socket.IO), chấm điểm offline tại sân | Mongo `scoring_db`, Redis                                 | Còn khung Nx (compose đang chạy cổng 3005)                                                                                                                                                                                                        |
 
 Mô tả ngắn từng service:
 
@@ -147,11 +147,11 @@ Mô tả ngắn từng service:
 
 Gợi ý chia feature cho service chưa viết (chưa chốt, xem `rules/cau-truc-app.md` mục 8):
 
-| Service       | Feature gợi ý                                                                                                                                                                                                                                                                                                      |
-| ------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Service       | Feature gợi ý                                                                                                                                                                                                                                                                                                                                                                                                |
+| ------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | `competition` | Đã có `clubs/`, `athletes/`, `disciplines/`, `events/`, `categories/`, `registrations/`, `brackets/`, `matches/` (`matches.consumer.ts` nhận E1, `matches.tcp.controller.ts` nhận S1), `schedules/` (`schedules.tcp.controller.ts` trả gói ngày), `referees/`, `event-referees/`, `videos/`, `announcements/` (Mongo, gửi đẩy FCM). Gợi ý tiếp: cân trong `registrations/`, phát E2 qua outbox khi chốt lịch |
-| `commerce`    | Đã có `products/`, `cart/`, `orders/`, `payments/` (cửa hàng). Gợi ý tiếp: `tickets/` (vé, giữ chỗ), `orders/` nhận E2, hoàn tiền tự động qua API SePay                                                                                                                                                            |
-| `scoring`     | `matches/` (mở trận, ghi điểm, phát E1), `live/` (Socket.IO), `venue-sync/`                                                                                                                                                                                                                                        |
+| `commerce`    | Đã có `products/`, `cart/`, `orders/`, `payments/` (cửa hàng). Gợi ý tiếp: `tickets/` (vé, giữ chỗ), `orders/` nhận E2, hoàn tiền tự động qua API SePay                                                                                                                                                                                                                                                      |
+| `scoring`     | `matches/` (mở trận, ghi điểm, phát E1), `live/` (Socket.IO), `venue-sync/`                                                                                                                                                                                                                                                                                                                                  |
 
 ---
 
@@ -159,14 +159,14 @@ Gợi ý chia feature cho service chưa viết (chưa chốt, xem `rules/cau-tru
 
 Danh sách đóng, không thêm kiểu mới khi chưa bàn với nhóm:
 
-| Mã  | Kiểu                            | Hướng                                  | Mục đích                          |
-| --- | ------------------------------- | -------------------------------------- | --------------------------------- |
+| Mã  | Kiểu                            | Hướng                                  | Mục đích                                           |
+| --- | ------------------------------- | -------------------------------------- | -------------------------------------------------- |
 | S1  | TCP đồng bộ (3 s)               | scoring writer → competition           | Mở trận, hủy lần mở trận, lấy gói dữ liệu một ngày |
-| S2  | TCP đồng bộ (3 s)               | commerce → competition                 | Truy vấn trạng thái ngày thi đấu  |
-| E1  | RabbitMQ                        | scoring → competition                  | Trận đã chốt kết quả              |
-| E2  | RabbitMQ + transactional outbox | competition → commerce                 | Ngày thi đấu bị hủy hoặc đổi lịch |
-| V   | HTTPS                           | máy chủ sân → gateway → scoring writer | Đồng bộ thao tác chấm điểm        |
-| W1  | Webhook                         | SePay → gateway → commerce             | Thông báo thanh toán (IPN)        |
+| S2  | TCP đồng bộ (3 s)               | commerce → competition                 | Truy vấn trạng thái ngày thi đấu                   |
+| E1  | RabbitMQ                        | scoring → competition                  | Trận đã chốt kết quả                               |
+| E2  | RabbitMQ + transactional outbox | competition → commerce                 | Ngày thi đấu bị hủy hoặc đổi lịch                  |
+| V   | HTTPS                           | máy chủ sân → gateway → scoring writer | Đồng bộ thao tác chấm điểm                         |
+| W1  | Webhook                         | SePay → gateway → commerce             | Thông báo thanh toán (IPN)                         |
 
 Ba nguyên tắc:
 
@@ -426,20 +426,20 @@ Thư mục, file: kebab-case.
 
 ### 7.5 Tra nhanh: code đặt ở đâu
 
-| Code                                                   | Chỗ                                                             |
-| ------------------------------------------------------ | --------------------------------------------------------------- |
-| Hằng số chỉ app này dùng                               | `src/common/constants.ts`                                       |
-| Tên lệnh, tên queue, khuôn dữ liệu giữa hai service    | `libs/messaging/src/lib/<bên-gọi>-<bên-nhận>.contract.ts`       |
-| Hằng số nhiều service dùng (không phải tên message)    | `libs/constants`                                                |
-| Guard, decorator quyền                                 | `libs/guards`                                                   |
-| Decorator validation tự viết                           | `src/common/validators.ts`                                      |
-| Biến môi trường                                        | `src/config/env.validation.ts`                                  |
-| Migration, seed                                        | `src/core/database/`                                            |
-| Health check                                           | `src/core/health/`                                              |
-| Client TCP tới service khác                            | 1 feature dùng: trong feature; ≥ 2 feature: `src/core/clients/` |
-| Bảng outbox, worker gửi outbox                         | Feature phát sự kiện                                            |
-| Lua script Redis                                       | Cạnh service dùng nó, `<name>.script.ts`                        |
-| Spec                                                   | Cạnh file nó kiểm                                               |
+| Code                                                | Chỗ                                                             |
+| --------------------------------------------------- | --------------------------------------------------------------- |
+| Hằng số chỉ app này dùng                            | `src/common/constants.ts`                                       |
+| Tên lệnh, tên queue, khuôn dữ liệu giữa hai service | `libs/messaging/src/lib/<bên-gọi>-<bên-nhận>.contract.ts`       |
+| Hằng số nhiều service dùng (không phải tên message) | `libs/constants`                                                |
+| Guard, decorator quyền                              | `libs/guards`                                                   |
+| Decorator validation tự viết                        | `src/common/validators.ts`                                      |
+| Biến môi trường                                     | `src/config/env.validation.ts`                                  |
+| Migration, seed                                     | `src/core/database/`                                            |
+| Health check                                        | `src/core/health/`                                              |
+| Client TCP tới service khác                         | 1 feature dùng: trong feature; ≥ 2 feature: `src/core/clients/` |
+| Bảng outbox, worker gửi outbox                      | Feature phát sự kiện                                            |
+| Lua script Redis                                    | Cạnh service dùng nó, `<name>.script.ts`                        |
+| Spec                                                | Cạnh file nó kiểm                                               |
 
 ### 7.6 `context.md` của mỗi feature
 
@@ -464,16 +464,16 @@ Service      nghiệp vụ: kiểm trùng, kiểm trạng thái, ghép dữ li�
 
 ## 8. Thư viện dùng chung (libs)
 
-| Lib             | Import                                                                                                | Nội dung hiện có                                                                                             |
-| --------------- | ----------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------ |
-| `guards`        | `@org/guards/auth.guard`, `auth.model`, `jwks.verifier`, `access-token-claims`, `admin-route-scanner` | **Đã có code thật.** Guard, decorator quyền, kiểu JWT, kiểm JWT bằng JWKS, quét route admin                  |
-| `configuration` | `@org/configuration/redis.module`, `typeorm.options`, `swagger`, `env-validation`                     | **Đã có code thật.** Module Redis (`REDIS_CLIENT`), dựng cấu hình TypeORM, `setupSwagger`, hàm dựng kiểm env |
-| `middlewares`   | `@org/middlewares/request-logger`                                                                     | **Đã có code thật.** `createRequestLogger`, `REQUEST_ID_HEADER`                                              |
-| `contracts`     | `@org/contracts/error-body`                                                                           | Mới có `IErrorBody`                                                                                          |
-| `constants`     | `@org/constants/constants`                                                                            | Mới là khung (hàm mẫu của generator)                                                                         |
-| `utils`         | `@org/utils/utils`                                                                                    | Mới là khung                                                                                                 |
-| `decorators`    |                                                                                                       | Mới là khung (`DecoratorsModule` rỗng)                                                                       |
-| `interceptors`  |                                                                                                       | Mới là khung                                                                                                 |
+| Lib             | Import                                                                                                | Nội dung hiện có                                                                                                                                                                                        |
+| --------------- | ----------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `guards`        | `@org/guards/auth.guard`, `auth.model`, `jwks.verifier`, `access-token-claims`, `admin-route-scanner` | **Đã có code thật.** Guard, decorator quyền, kiểu JWT, kiểm JWT bằng JWKS, quét route admin                                                                                                             |
+| `configuration` | `@org/configuration/redis.module`, `typeorm.options`, `swagger`, `env-validation`                     | **Đã có code thật.** Module Redis (`REDIS_CLIENT`), dựng cấu hình TypeORM, `setupSwagger`, hàm dựng kiểm env                                                                                            |
+| `middlewares`   | `@org/middlewares/request-logger`                                                                     | **Đã có code thật.** `createRequestLogger`, `REQUEST_ID_HEADER`                                                                                                                                         |
+| `contracts`     | `@org/contracts/error-body`                                                                           | Mới có `IErrorBody`                                                                                                                                                                                     |
+| `constants`     | `@org/constants/constants`                                                                            | Mới là khung (hàm mẫu của generator)                                                                                                                                                                    |
+| `utils`         | `@org/utils/utils`                                                                                    | Mới là khung                                                                                                                                                                                            |
+| `decorators`    |                                                                                                       | Mới là khung (`DecoratorsModule` rỗng)                                                                                                                                                                  |
+| `interceptors`  |                                                                                                       | Mới là khung                                                                                                                                                                                            |
 | `messaging`     | `@org/messaging/scoring-competition.contract`, `@org/messaging/rabbitmq-tcp.transport`                | **Đã có code thật.** Hợp đồng scoring ↔ competition (tên lệnh, queue, khuôn dữ liệu); đường truyền: `QuorumRmqServer` (tự khai DLQ), `RmqSettleFilter`, `RpcErrorCodeFilter`, `createRpcValidationPipe` |
 
 ### 8.1 Quy tắc import: theo từng file, không import cả gói
