@@ -27,8 +27,10 @@ ARG APP
 ENV NODE_ENV=production
 WORKDIR /app
 COPY --from=build /repo/apps/${APP}/dist ./
-# Cài đúng thư viện trong package-lock.json mà prune sinh ra, bỏ devDependencies
-RUN npm ci --omit=dev && npm cache clean --force
+# Cài thư viện theo package-lock.json mà prune sinh ra, bỏ devDependencies. Dùng npm install, không dùng npm ci: Nx 24
+# prune-lockfile đặt sai chỗ gói lồng nhau (string-width@7.2.0 dưới typeorm/node_modules) khi cây có firebase-admin,
+# npm ci báo "Missing ... from lock file" và dừng; npm install giữ phiên bản đã khóa, chỉ bù gói bị đặt sai.
+RUN npm install --omit=dev --no-audit --no-fund && npm cache clean --force
 # Chạy bằng user "node" có sẵn trong image, không chạy bằng root
 USER node
 CMD ["node", "main.js"]
