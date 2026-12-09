@@ -9,16 +9,24 @@ import type {
   IMatchOpeningReply,
 } from '@org/messaging/scoring-competition.contract';
 import type { Model } from 'mongoose';
+import { PG_INT_MAX } from '../../common/constants';
 import { CompetitionClient } from './competition.client';
 import type { AbortMatchDto } from './dto/abort-match.dto';
 import type { FinishMatchDto } from './dto/finish-match.dto';
 import type { OpenMatchDto } from './dto/open-match.dto';
 import type { SaveRoundDto } from './dto/save-round.dto';
-import { MatchScore } from './schemas/match-score.schema';
+import {
+  MatchScore,
+  type MatchScoreRecord,
+} from './schemas/match-score.schema';
 import type {
+  ICornerSheet,
+  IJudgeScore,
   IJudgeSheet,
   IMatchResult,
   IMatchSnapshot,
+  IScoreLine,
+  IScoreLookup,
 } from './types/matches.types';
 
 // Lưu phiếu đã duyệt từng hiệp và kết quả trận vào Mongo, theo mã lần mở trận (openId) do laptop sân sinh.
@@ -33,6 +41,19 @@ export class MatchesService {
   // Gói ngày thi đấu cho laptop sân: hỏi competition (S1), trả nguyên gói.
   getDayPackage(eventId: number, day: number): Promise<IDayPackage> {
     return this.competition.dayPackage({ eventId, day });
+  }
+
+  // Tra phiếu cho CMS theo (giải, số trận). Số trận là chuỗi người dùng gõ: chỉ nhận toàn chữ số và trong giới hạn
+  // int của Postgres, sai dạng trả notfound (200) để FE hiện câu báo thay vì modal trống.
+  // Số trận có thể trùng (competition đánh số lại khi công bố lại lịch): lấy hồ sơ mới cập nhật nhất.
+  async lookupScores(eventId: number, boutText: string): Promise<IScoreLookup> {
+    if (!/^\d+$/.test(boutText) || Number(boutText) > PG_INT_MAX)
+      return { state: 'notfound' };
+    const doc = await this.scores
+      .findOne({ eventId, bout: Number(boutText) })
+      .sort({ updatedAt: -1 })
+      .lean<MatchScoreRecord>();
+    return toScoreLookup(doc);
   }
 
   // Mở trận: S1 trước, Mongo sau. Mongo lỗi → 5xx, sân gửi lại (S1 nhận lại cùng openId không đổi gì).
@@ -215,3 +236,43 @@ export function decideOpening(
     ? 'write'
     : 'stale';
 }
+
+// Dựng kết quả tra phiếu cho FE từ hồ sơ Mongo (đọc bằng lean). Mỗi góc rút gọn thành tech/win/pen/fin.
+// notfound: chưa có hồ sơ hoặc hồ sơ không có thông tin trận. nopoints: chưa phiếu nào được nộp (vừa mở, đã hủy).
+// source 'archive' khi trận đã có kết quả, ngược lại 'live' (đang đấu).
+export function toScoreLookup(doc: MatchScoreRecord | null): IScoreLookup {
+  if (!doc?.match) return { state: 'notfound' };
+  const match = {
+    category: doc.match.category,
+    round: doc.match.round,
+    red: doc.match.red.name,
+    blue: doc.match.blue.name,
+  };
+  const rounds = Object.entries(doc.rounds ?? {})
+    .map(([round, sheets]) => ({
+      round: Number(round),
+      judges: sheets.map(toJudgeScore),
+    }))
+    .sort((a, b) => a.round - b.round);
+  if (!rounds.some((r) => r.judges.some((j) => j.approved)))
+    return { state: 'nopoints', match };
+  return {
+    state: 'ok',
+    source: doc.result ? 'archive' : 'live',
+    match,
+    rounds,
+  };
+}
+
+const toScoreLine = (c: ICornerSheet): IScoreLine => ({
+  tech: c.technical,
+  win: c.winning,
+  pen: c.minus_point,
+  fin: c.finishes,
+});
+const toJudgeScore = (j: IJudgeSheet): IJudgeScore => ({
+  judge: j.seat,
+  approved: !j.skipped,
+  red: toScoreLine(j.red),
+  blue: toScoreLine(j.blue),
+});

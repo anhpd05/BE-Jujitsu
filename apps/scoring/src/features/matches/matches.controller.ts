@@ -10,7 +10,7 @@ import {
   UseGuards,
 } from '@nestjs/common';
 import { ApiHeader, ApiTags } from '@nestjs/swagger';
-import { Public } from '@org/guards/auth.guard';
+import { AdminRoute, Public } from '@org/guards/auth.guard';
 import { VENUE_KEY_HEADER } from '../../common/constants';
 import { AbortMatchDto } from './dto/abort-match.dto';
 import { DayPackageQueryDto } from './dto/day-package-query.dto';
@@ -19,6 +19,8 @@ import { MatchParamsDto } from './dto/match-params.dto';
 import { MatchRoundParamsDto } from './dto/match-round-params.dto';
 import { OpenMatchDto } from './dto/open-match.dto';
 import { SaveRoundDto } from './dto/save-round.dto';
+import { ScoreLookupParamsDto } from './dto/score-lookup-params.dto';
+import { ScoreLookupQueryDto } from './dto/score-lookup-query.dto';
 import { MatchesService } from './matches.service';
 import { VenueApiKeyGuard } from './venue-api-key.guard';
 
@@ -73,5 +75,22 @@ export class VenueMatchesController {
   async finish(@Param() params: MatchParamsDto, @Body() dto: FinishMatchDto) {
     await this.matches.finish(params.id, dto);
     return { matchId: params.id, openId: dto.openId };
+  }
+}
+
+// CMS của BTC: tra phiếu điểm từng giám định theo hiệp. Quyền MATCH_SCORES_VIEW trong danh mục @org/contracts/permissions.
+@ApiTags('admin')
+@Controller('admin')
+export class AdminMatchScoresController {
+  constructor(private readonly matches: MatchesService) {}
+
+  // Trận chưa từng mở ở sân, hoặc số trận sai dạng → { state: 'notfound' } (200), FE hiện câu báo.
+  @AdminRoute('MATCH_SCORES_VIEW')
+  @Get('events/:eventId/scores')
+  lookup(
+    @Param() params: ScoreLookupParamsDto,
+    @Query() query: ScoreLookupQueryDto,
+  ) {
+    return this.matches.lookupScores(params.eventId, query.bout);
   }
 }

@@ -49,3 +49,39 @@ export interface IMatchResult {
   finishTime: string | null;
   description: string | null;
 }
+
+// Kết quả tra phiếu trả cho FE màn "Truy xuất điểm". Mỗi góc rút gọn: tech = technical, win = winning,
+// pen = minus_point, fin = finishes.
+export interface IScoreLine {
+  tech: number;
+  win: number;
+  pen: number;
+  fin: number;
+}
+export interface IJudgeScore {
+  judge: string;
+  approved: boolean;
+  red: IScoreLine;
+  blue: IScoreLine;
+}
+export interface IScoreRound {
+  round: number;
+  judges: IJudgeScore[];
+}
+export interface IScoreMatch {
+  category: string;
+  round: string;
+  red: string;
+  blue: string;
+}
+// notfound: chưa có hồ sơ (hoặc số trận sai dạng). nopoints: có hồ sơ nhưng chưa phiếu nào được nộp.
+// ok: có phiếu; source 'live' khi trận chưa có kết quả, 'archive' khi đã có.
+export type IScoreLookup =
+  | { state: 'notfound' }
+  | { state: 'nopoints'; match: IScoreMatch }
+  | {
+      state: 'ok';
+      source: 'live' | 'archive';
+      match: IScoreMatch;
+      rounds: IScoreRound[];
+    };

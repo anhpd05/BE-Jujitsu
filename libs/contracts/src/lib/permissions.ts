@@ -1148,6 +1148,15 @@ export const ALL_PERMISSIONS = {
     name: 'Xác nhận đã hoàn tiền',
     requires: ['ORDERS_LIST', 'ORDERS_DETAIL'],
   },
+  // scoring: tra phiếu điểm từng giám định theo hiệp (màn "Truy xuất điểm" của CMS).
+  MATCH_SCORES_VIEW: {
+    appService: 'scoring',
+    module: 'matches',
+    method: 'GET',
+    path: '/scoring/admin/events/:eventId/scores',
+    name: 'Xem phiếu điểm của trận',
+    requires: ['MATCHES_LIST', 'EVENTS_LIST'],
+  },
 } as const satisfies Record<string, IPermissionDef>;
 
 // Tên một quyền trong danh mục, vd 'USERS_LIST'.

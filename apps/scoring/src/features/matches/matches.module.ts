@@ -10,7 +10,10 @@ import {
   RMQ_CLIENT_SOCKET_OPTIONS,
 } from '../../common/constants';
 import { CompetitionClient } from './competition.client';
-import { VenueMatchesController } from './matches.controller';
+import {
+  AdminMatchScoresController,
+  VenueMatchesController,
+} from './matches.controller';
 import { MatchesService } from './matches.service';
 import { MatchScore, MatchScoreSchema } from './schemas/match-score.schema';
 import { VenueApiKeyGuard } from './venue-api-key.guard';
@@ -51,7 +54,7 @@ import { VenueApiKeyGuard } from './venue-api-key.guard';
       },
     ]),
   ],
-  controllers: [VenueMatchesController],
+  controllers: [VenueMatchesController, AdminMatchScoresController],
   providers: [MatchesService, CompetitionClient, VenueApiKeyGuard],
   exports: [MatchesService, CompetitionClient],
 })

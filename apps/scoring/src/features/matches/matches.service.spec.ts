@@ -8,8 +8,15 @@ import type { Model } from 'mongoose';
 import type { CompetitionClient } from './competition.client';
 import type { FinishMatchDto } from './dto/finish-match.dto';
 import type { OpenMatchDto } from './dto/open-match.dto';
-import { decideOpening, MatchesService } from './matches.service';
-import type { MatchScore } from './schemas/match-score.schema';
+import {
+  decideOpening,
+  MatchesService,
+  toScoreLookup,
+} from './matches.service';
+import type {
+  MatchScore,
+  MatchScoreRecord,
+} from './schemas/match-score.schema';
 import type {
   ICornerSheet,
   IJudgeSheet,
@@ -58,6 +65,7 @@ describe('MatchesService', () => {
     updateOne: jest.Mock;
     exists: jest.Mock;
     findById: jest.Mock;
+    findOne: jest.Mock;
   };
   let competition: {
     start: jest.Mock;
@@ -75,6 +83,7 @@ describe('MatchesService', () => {
       findById: jest.fn(() => ({
         select: () => ({ lean: async () => doc }),
       })),
+      findOne: jest.fn(),
     };
     competition = {
       start: jest.fn(),
@@ -287,6 +296,84 @@ describe('MatchesService', () => {
         openId: 'a',
         result: null,
       });
+    });
+  });
+
+  describe('tra phiếu', () => {
+    // Hồ sơ Mongo (dạng lean) có phiếu hiệp 2 và hiệp 1, cố ý để sai thứ tự để kiểm sắp tăng dần.
+    const record = (over: Partial<MatchScoreRecord> = {}): MatchScoreRecord =>
+      ({
+        _id: 7,
+        eventId: 11,
+        bout: 3,
+        openId: 'a',
+        match: snapshot,
+        rounds: {
+          '2': [{ ...sheet, seat: 'J2' }],
+          '1': [{ ...sheet, red: { ...corner, minus_point: 1, finishes: 4 } }],
+        },
+        result: null,
+        ...over,
+      }) as unknown as MatchScoreRecord;
+
+    it('toScoreLookup: null → notfound', () => {
+      expect(toScoreLookup(null)).toEqual({ state: 'notfound' });
+    });
+
+    it('toScoreLookup: hồ sơ không có match (tạo từ finish thiếu thông tin) → notfound', () => {
+      expect(toScoreLookup(record({ match: null }))).toEqual({
+        state: 'notfound',
+      });
+    });
+
+    it('toScoreLookup: có match, chưa có hiệp nào → nopoints kèm tên trận', () => {
+      expect(toScoreLookup(record({ rounds: {} }))).toEqual({
+        state: 'nopoints',
+        match: { category: 'Nam 62kg', round: 'Tứ kết', red: 'A', blue: 'B' },
+      });
+    });
+
+    it('toScoreLookup: chỉ có phiếu ghế bỏ qua (skipped) → nopoints', () => {
+      const skipped = { ...sheet, skipped: true };
+      expect(toScoreLookup(record({ rounds: { '1': [skipped] } })).state).toBe(
+        'nopoints',
+      );
+    });
+
+    it('toScoreLookup: trận chưa có kết quả → ok/live, hiệp sắp tăng dần, rút gọn góc', () => {
+      const out = toScoreLookup(record());
+      if (out.state !== 'ok') throw new Error('phải là ok');
+      expect(out.source).toBe('live');
+      expect(out.rounds.map((r) => r.round)).toEqual([1, 2]);
+      expect(out.rounds[0].judges[0]).toEqual({
+        judge: 'J1',
+        approved: true,
+        red: { tech: 2, win: 10, pen: 1, fin: 4 },
+        blue: { tech: 0, win: 9, pen: 0, fin: 0 },
+      });
+    });
+
+    it('toScoreLookup: trận đã có kết quả → source archive', () => {
+      const out = toScoreLookup(record({ result }));
+      expect(out.state === 'ok' && out.source).toBe('archive');
+    });
+
+    it('lookupScores: số trận sai dạng hoặc quá lớn → notfound, không hỏi Mongo', async () => {
+      for (const bout of ['abc', '', '1.5', '-1', '2147483648']) {
+        await expect(service.lookupScores(11, bout)).resolves.toEqual({
+          state: 'notfound',
+        });
+      }
+      expect(model.findOne).not.toHaveBeenCalled();
+    });
+
+    it('lookupScores: tìm theo (eventId, bout), lấy hồ sơ mới nhất', async () => {
+      const sort = jest.fn(() => ({ lean: async () => record() }));
+      model.findOne.mockReturnValue({ sort });
+      const out = await service.lookupScores(11, '03');
+      expect(model.findOne).toHaveBeenCalledWith({ eventId: 11, bout: 3 });
+      expect(sort).toHaveBeenCalledWith({ updatedAt: -1 });
+      expect(out.state).toBe('ok');
     });
   });
 });
