@@ -1470,6 +1470,9 @@ liệu nằm ở `libs/messaging/src/lib/scoring-competition.contract.ts`; scori
 
 RabbitMQ không tới được lúc khởi động thì competition dừng kèm lỗi (không treo chờ); trên VPS Docker tự bật lại.
 
+Máy dev chạy competition local thì `RABBITMQ_URL` trỏ vhost `dev` (`amqp://…:5672/dev`), không dùng vhost mặc định:
+competition production đang nghe queue ở đó, hai consumer sẽ chia đôi tin E1.
+
 **Trên VPS:** `docker-compose.apps.yml` đặt sẵn `TCP_HOST: '0.0.0.0'` và `RABBITMQ_URL: ${COMPETITION_RABBITMQ_URL:?}`.
 Trong Coolify phải có `COMPETITION_RABBITMQ_URL=amqp://<user>:<mật khẩu>@rabbitmq:5672` **trước khi deploy**; thiếu biến này
 thì `docker compose` dừng cho cả 5 service, không riêng competition. Không publish cổng 4002 ra host: cổng này không có

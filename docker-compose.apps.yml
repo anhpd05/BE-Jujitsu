@@ -42,6 +42,7 @@ services:
       IDENTITY_URL: http://identity:3001
       COMPETITION_URL: http://competition:3002
       COMMERCE_URL: http://commerce:3004
+      SCORING_URL: http://scoring:3005
       # Khóa công khai để kiểm chữ ký access token; gateway tải một lần rồi nhớ
       JWKS_URL: http://identity:3001/api/.well-known/jwks.json
       # Web được gọi API kèm cookie (CMS, FE); không có / ở cuối
@@ -167,7 +168,29 @@ services:
     environment:
       <<: *common-env
       PORT: 3005
+      # mongodb://scoring_user:<SCORING_DB_PASSWORD trong /opt/vijj/.env>@mongodb:27017/scoring_db?authSource=scoring_db&replicaSet=rs0 ← điền trong Coolify
+      MONGO_URL: ${SCORING_MONGO_URL:?}
+      # Khóa công khai của identity để kiểm access token (API tra phiếu của CMS)
+      JWKS_URL: http://identity:3001/api/.well-known/jwks.json
+      # RabbitMQ để gửi tin "trận đã xong" (E1) sang competition: amqp://<RABBITMQ_USER>:<RABBITMQ_PASSWORD>@rabbitmq:5672
+      # (vhost mặc định, cùng chỗ competition production đang nghe) ← điền trong Coolify
+      RABBITMQ_URL: ${SCORING_RABBITMQ_URL:?}
+      # Gọi competition qua TCP (S1, gói ngày) bằng tên service trong mạng Docker; cổng 4002 không mở ra ngoài
+      COMPETITION_TCP_HOST: competition
+      COMPETITION_TCP_PORT: 4002
+      # Khóa API của laptop sân (header x-venue-key), ≥ 32 ký tự ← điền trong Coolify, không ghi vào git
+      VENUE_API_KEY: ${SCORING_VENUE_API_KEY:?}
     networks: [default, vijj-nw]
+    healthcheck:
+      <<: *hc
+      # /api/scoring/health ping scoring_db: 200 khi Mongo trả lời, 503 khi không
+      test:
+        [
+          'CMD',
+          'node',
+          '-e',
+          "fetch('http://localhost:3005/api/scoring/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))",
+        ]
 
 networks:
   vijj-nw:

@@ -35,6 +35,7 @@ class GatewayEnv {
   @IsUrl(SERVICE_URL_OPTIONS) IDENTITY_URL!: string;
   @IsUrl(SERVICE_URL_OPTIONS) COMPETITION_URL!: string;
   @IsUrl(SERVICE_URL_OPTIONS) COMMERCE_URL!: string;
+  @IsUrl(SERVICE_URL_OPTIONS) SCORING_URL!: string;
   // Địa chỉ JWKS của identity, ví dụ http://identity:3001/api/.well-known/jwks.json
   @IsUrl(SERVICE_URL_OPTIONS) JWKS_URL!: string;
 

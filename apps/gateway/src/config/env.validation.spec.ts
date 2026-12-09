@@ -5,6 +5,7 @@ const VALID = {
   IDENTITY_URL: 'http://identity:3001',
   COMPETITION_URL: 'http://localhost:3002',
   COMMERCE_URL: 'http://localhost:3004',
+  SCORING_URL: 'http://localhost:3005',
   JWKS_URL: 'http://identity:3001/api/.well-known/jwks.json',
   CORS_ORIGINS: 'https://anhpddev.com, http://localhost:3000',
   TRUST_PROXY_HOPS: '1',
@@ -21,10 +22,14 @@ describe('validateGatewayEnv', () => {
     ]);
   });
 
-  it('thiếu biến → lỗi ghi tên biến', () => {
-    const { IDENTITY_URL: _removed, ...withoutIdentity } = VALID;
-    expect(() => validateGatewayEnv(withoutIdentity)).toThrow('IDENTITY_URL');
-  });
+  it.each(['IDENTITY_URL', 'SCORING_URL'] as const)(
+    'thiếu %s → lỗi ghi tên biến',
+    (variable) => {
+      const withoutVariable: Partial<typeof VALID> = { ...VALID };
+      delete withoutVariable[variable];
+      expect(() => validateGatewayEnv(withoutVariable)).toThrow(variable);
+    },
+  );
 
   it.each([
     [
