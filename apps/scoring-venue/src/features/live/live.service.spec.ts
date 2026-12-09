@@ -10,6 +10,7 @@ import {
 } from '../../common/constants';
 import type { DayPackageStore } from '../day-package/day-package.store';
 import type { IRoundTimer } from './live-state';
+import { JudgeService } from './judge.service';
 import { LiveService } from './live.service';
 
 // Redis giả trong RAM, chỉ các lệnh LiveService dùng; multi() ghi khi exec().
@@ -23,10 +24,13 @@ function fakeRedis() {
     hSet: (key: string, value: Record<string, string>) =>
       hashes.set(key, { ...hashes.get(key), ...value }),
     del: (key: string) => {
+      const existed = strings.has(key) || hashes.has(key) || lists.has(key);
       strings.delete(key);
       hashes.delete(key);
       lists.delete(key);
+      return existed ? 1 : 0;
     },
+    expire: () => undefined,
     lPush: (key: string, value: string) =>
       lists.set(key, [value, ...listOf(key)]),
     rPush: (key: string, value: string) =>
@@ -44,7 +48,18 @@ function fakeRedis() {
       if (status.down) throw new Error('Redis mất kết nối');
       return strings.get(key) ?? null;
     },
-    hGetAll: async (key: string) => hashes.get(key) ?? {},
+    hGetAll: async (key: string) => ({ ...hashes.get(key) }),
+    hSetNX: async (key: string, field: string, value: string) => {
+      if (hashes.get(key)?.[field] !== undefined) return 0;
+      write.hSet(key, { [field]: value });
+      return 1;
+    },
+    del: async (key: string) => write.del(key),
+    expire: async () => 1,
+    async *scanIterator({ MATCH }: { MATCH: string }) {
+      const pattern = new RegExp(`^${MATCH.replace(/\*/g, '.*')}$`);
+      yield [...hashes.keys()].filter((key) => pattern.test(key));
+    },
     lLen: async (key: string) => listOf(key).length,
     lRange: async (key: string, start: number, stop: number) =>
       listOf(key).slice(start, stop === -1 ? undefined : stop + 1),
@@ -96,7 +111,12 @@ function setup(redis = fakeRedis()) {
     },
   } as unknown as DayPackageStore;
   const service = new LiveService(redis as unknown as RedisClient, store);
-  return { redis, service };
+  const judges = new JudgeService(
+    redis as unknown as RedisClient,
+    service,
+    store,
+  );
+  return { redis, service, judges };
 }
 
 const timerOf = (redis: { strings: Map<string, string> }) =>
@@ -223,5 +243,101 @@ describe('LiveService đồng hồ', () => {
     const timeUps = state?.logs.filter((line) => line[3] === 'Hết giờ hiệp 1');
     expect(timeUps).toHaveLength(1);
     service.onModuleDestroy();
+  });
+});
+
+describe('JudgeService (ghép ghế + phiếu điểm)', () => {
+  // Bàn tạo PIN, máy gửi PIN + ghế, bàn duyệt; trả judgeId của ghế.
+  async function seat(judges: JudgeService, position: number): Promise<string> {
+    const { pin, judgeId } = await judges.createPin();
+    const submitted = await judges.submitPin(
+      `socket-${position}`,
+      pin,
+      position,
+    );
+    if (!('pendingToken' in submitted)) throw new Error('PIN bị từ chối');
+    const approved = await judges.approve(submitted.pendingToken);
+    if (!approved.ok) throw new Error('duyệt thất bại');
+    return judgeId;
+  }
+
+  it('PIN dùng một lần: duyệt xong ghế J2 có người, gửi lại PIN cũ bị từ chối', async () => {
+    const { service, judges } = setup();
+    await service.open(21, 'open-a');
+    const { pin } = await judges.createPin();
+    const submitted = await judges.submitPin('socket-a', pin, 2);
+    expect(submitted.ok).toBe(true);
+    expect((await service.stateEvent()).state?.pending).toHaveLength(1);
+    expect(await judges.submitPin('socket-b', pin, 3)).toEqual({
+      ok: false,
+      code: 'PIN_INVALID',
+    });
+    if (!('pendingToken' in submitted)) throw new Error('thiếu pendingToken');
+    await judges.approve(submitted.pendingToken);
+    const { state } = await service.stateEvent();
+    expect(state?.pending).toEqual([]);
+    expect(state?.judges[1]).toMatchObject({
+      pos: 'J2',
+      name: 'Giám định J2',
+    });
+    expect(state?.rounds[1].J2?.state).toBe('scoring');
+  });
+
+  it('J2 chấm chỉ vào phiếu của J2; máy không còn ngồi ghế hay hiệp cũ bị từ chối', async () => {
+    const { service, judges } = setup();
+    await service.open(21, 'open-a');
+    const j1 = await seat(judges, 1);
+    const j2 = await seat(judges, 2);
+    expect(
+      await judges.scoreUpdate(j2, {
+        round: 1,
+        field: 'red_takedown',
+        value: 2,
+      }),
+    ).toEqual({ ok: true });
+    const { state } = await service.stateEvent();
+    expect(state?.rounds[1].J2?.red.td).toBe(2);
+    expect(state?.rounds[1].J1?.red.td).toBe(0);
+
+    expect(
+      await judges.scoreUpdate(j2, {
+        round: 2,
+        field: 'red_takedown',
+        value: 1,
+      }),
+    ).toEqual({ ok: false, code: 'ROUND_STALE' });
+    await judges.remove(1);
+    expect(
+      await judges.scoreUpdate(j1, {
+        round: 1,
+        field: 'red_takedown',
+        value: 1,
+      }),
+    ).toEqual({ ok: false, code: 'JUDGE_NOT_SEATED' });
+  });
+
+  it('gửi phiếu → bàn thấy "Chờ duyệt", không sửa được nữa; mở lại thì sửa tiếp', async () => {
+    const { service, judges } = setup();
+    await service.open(21, 'open-a');
+    const j2 = await seat(judges, 2);
+    expect(await judges.submit(j2, 1)).toEqual({ ok: true });
+    const { state } = await service.stateEvent();
+    expect(state?.rounds[1].J2?.state).toBe('sent');
+    expect(state?.logs[0].slice(1)).toEqual(['J2', 'J2', 'J2 gửi điểm hiệp 1']);
+    expect(
+      await judges.scoreUpdate(j2, {
+        round: 1,
+        field: 'red_striking',
+        value: 1,
+      }),
+    ).toEqual({ ok: false, code: 'SHEET_SUBMITTED' });
+    expect(await judges.reopen(j2, 1)).toEqual({ ok: true });
+    expect(
+      await judges.scoreUpdate(j2, {
+        round: 1,
+        field: 'red_striking',
+        value: 1,
+      }),
+    ).toEqual({ ok: true });
   });
 });

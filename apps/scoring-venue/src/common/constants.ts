@@ -36,6 +36,25 @@ export const AUDIT_LIMIT = 40;
 export const deskSessionKey = (token: string) => `venue:desk-session:${token}`;
 export const DESK_TOKEN_TTL_SECONDS = 24 * 60 * 60;
 
+// Ghép ghế giám định theo MMA: PIN một lần (5 phút) → yêu cầu chờ bàn duyệt (5 phút) → phiên ghế (24 giờ).
+// HASH venue:pin:<pin> {judgeId}; venue:pin-pending:<token> {judgeId, pincode, position, socketId};
+// venue:judge-session:<judgeId> {judgeId, matchId, position}. Token socket của giám định chính là judgeId.
+export const pinKey = (pin: string) => `venue:pin:${pin}`;
+export const pinPendingKey = (token: string) => `venue:pin-pending:${token}`;
+export const PIN_PENDING_PATTERN = 'venue:pin-pending:*';
+export const judgeSessionKey = (judgeId: string) =>
+  `venue:judge-session:${judgeId}`;
+export const PIN_TTL_SECONDS = 5 * 60;
+export const PIN_PENDING_TTL_SECONDS = 5 * 60;
+export const JUDGE_SESSION_TTL_SECONDS = 24 * 60 * 60;
+
+// HASH phiếu thô một ghế một hiệp (SCORE_DEFAULTS của MMA, thêm red_/blue_finish_type).
+export const judgeScoreKey = (
+  matchId: number,
+  round: number,
+  judgeId: string,
+) => `venue:match:${matchId}:R:${round}:J:${judgeId}:score`;
+
 // Hàng lệnh chờ gửi lên writer (LIST, đầu hàng gửi trước) và lỗi 4xx làm dừng hàng.
 export const OUTBOX_KEY = 'venue:outbox';
 export const OUTBOX_ERROR_KEY = 'venue:outbox:error';

@@ -3,9 +3,9 @@
 //     Kéo gói ngày từ writer production (kênh V) về file JSON, để venue nạp vào Redis lúc khởi động (không tốn trận
 //     thật, chấm lại được nhiều lần). Cần Internet; chạy lại khi BTC công bố lại lịch.
 //   node scripts/scoring-venue-local.mjs reset
-//     Xóa trận đang chấm, mọi khóa venue:match:* (detail, đồng hồ, y tế, nhật ký) và hàng lệnh chờ trong Redis local
-//     (giữ gói ngày, phiên bàn) để mở trận lại từ đầu khi thử. Từ chối khi OUTBOX_SEND=on mà hàng còn lệnh chưa gửi
-//     lên cloud. F5 các tab sau khi chạy.
+//     Xóa trận đang chấm, mọi khóa venue:match:* (detail, đồng hồ, y tế, nhật ký, phiếu), PIN, phiên giám định và
+//     hàng lệnh chờ trong Redis local (giữ gói ngày, phiên bàn) để mở trận lại từ đầu khi thử. Từ chối khi
+//     OUTBOX_SEND=on mà hàng còn lệnh chưa gửi lên cloud. F5 các tab sau khi chạy.
 // Biến môi trường (tùy chọn):
 //   VENUE_API_KEY  khóa kênh V; không có thì đọc VENUE_KEY_FILE (dòng VENUE_API_KEY=) rồi apps/scoring-venue/.env.
 //   WRITER_URL     mặc định lấy ở apps/scoring-venue/.env, không có thì https://api.anhpddev.com/api/scoring/venue
@@ -123,7 +123,13 @@ async function pull(eventId, day) {
 
 // Khóa Redis của venue, giống apps/scoring-venue/src/common/constants.ts.
 const SLOT_MATCH_KEY = 'venue:slot:match';
-const MATCH_KEY_PATTERN = 'venue:match:*';
+// Khóa của các trận và của việc ghép ghế giám định (PIN, yêu cầu chờ, phiên ghế).
+const RESET_PATTERNS = [
+  'venue:match:*',
+  'venue:pin:*',
+  'venue:pin-pending:*',
+  'venue:judge-session:*',
+];
 const OUTBOX_KEY = 'venue:outbox';
 const OUTBOX_ERROR_KEY = 'venue:outbox:error';
 
@@ -146,8 +152,9 @@ async function reset() {
         `OUTBOX_SEND=on và outbox còn ${pending} lệnh chưa gửi; chờ gửi xong hoặc đặt OUTBOX_SEND=off`,
       );
     const matchKeys = [];
-    for await (const keys of redis.scanIterator({ MATCH: MATCH_KEY_PATTERN }))
-      matchKeys.push(...keys);
+    for (const pattern of RESET_PATTERNS)
+      for await (const keys of redis.scanIterator({ MATCH: pattern }))
+        matchKeys.push(...keys);
     let replies;
     try {
       replies = await redis
@@ -162,7 +169,7 @@ async function reset() {
         'outbox vừa thay đổi trong lúc reset, chưa xóa gì; chạy lại lệnh',
       );
     console.log(
-      `PASS reset: xóa ${replies[0]} khóa (${matchKeys.length} khóa trận, ${pending} lệnh outbox). F5 các tab.`,
+      `PASS reset: xóa ${replies[0]} khóa (${matchKeys.length} khóa trận và ghép ghế, ${pending} lệnh outbox). F5 các tab.`,
     );
   } finally {
     await redis.quit();

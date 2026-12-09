@@ -12,14 +12,20 @@ import {
   MEDICAL_SECONDS,
   TAKEDOWN_SECONDS,
 } from '../../common/constants';
+import { cornerStats, type ICornerStats, type ScoreSheet } from './score-sheet';
 
 // ── Dữ liệu trong Redis ──
 
 type JudgePos = 'J1' | 'J2' | 'J3' | 'J4' | 'J5';
 export type ClockStatus = 'IDLE' | 'RUNNING' | 'PAUSED' | 'STOPPED';
 
-/** Ghế giám định trong `detail.judges`. */
-type JudgeSeat = { pos: JudgePos; name: string; online: boolean };
+/** Ghế đã duyệt trong `detail.judges` (như on-approve-judge.js của MMA): position 1–3, judgeId, PIN đã dùng, tên. */
+export interface IJudgeSeat {
+  judgeId: string;
+  position: number;
+  pin: string;
+  name: string;
+}
 
 /**
  * `venue:match:<id>:detail` (HASH, mọi giá trị là chuỗi): status LIVE | ENDED, current_round (hiệp đang chấm điểm),
@@ -32,7 +38,7 @@ export interface IMatchDetail {
   max_round: number;
   has_ot: boolean;
   ot_round: number | null;
-  judges: JudgeSeat[];
+  judges: IJudgeSeat[];
 }
 
 /**
@@ -74,6 +80,15 @@ export interface IAuditEntry {
   message: string;
 }
 
+/** Yêu cầu ghép ghế đang chờ bàn duyệt (`venue:pin-pending:<token>`). */
+export interface IPinPending {
+  token: string;
+  judgeId: string;
+  position: number;
+  /** Giờ máy giám định gửi PIN (epoch ms); MMA không có, venue thêm để bàn hiện "gửi lúc". */
+  requestedAt: number;
+}
+
 /** Đủ các khóa của một trận để dựng màn hình. */
 export interface IMatchRecords {
   matchId: number;
@@ -81,6 +96,9 @@ export interface IMatchRecords {
   timer: IRoundTimer;
   medical: IMedical;
   audit: IAuditEntry[];
+  /** Phiếu theo hiệp → judgeId (chỉ ghế đang ngồi, hiệp 1…current_round). */
+  sheets: Record<number, Record<string, ScoreSheet>>;
+  pending: IPinPending[];
 }
 
 // ── Hình dạng FE nhận qua socket: phần dùng chung của LiveState (bỏ step, judge, pin, pinPos, pair của từng tab) ──
@@ -88,6 +106,13 @@ export interface IMatchRecords {
 type SubTimer = { on: boolean; base: number; t0: number | null; rem: number };
 type Medical = { used: number; on: boolean; t0: number | null };
 type LogLine = [time: string, actor: string, pos: string, message: string];
+type ViewSeat = { pos: JudgePos; name: string; online: boolean };
+type ViewPending = { pos: JudgePos; name: string; at: string; token: string };
+type ViewSheet = {
+  red: ICornerStats;
+  blue: ICornerStats;
+  state: 'scoring' | 'sent' | 'approved';
+};
 
 export interface ILiveView {
   matchId: string;
@@ -103,9 +128,9 @@ export interface ILiveView {
   brk: SubTimer;
   td: SubTimer;
   med: { red: Medical; blue: Medical };
-  judges: JudgeSeat[];
-  pending: never[];
-  rounds: Record<string, Record<string, never>>;
+  judges: ViewSeat[];
+  pending: ViewPending[];
+  rounds: Record<string, Partial<Record<JudgePos, ViewSheet>>>;
   logs: LogLine[];
 }
 
@@ -135,15 +160,11 @@ export function canOpen(match: IDayPackageMatch): boolean {
   return openable && match.red.known && match.blue.known;
 }
 
-// Dữ liệu sạch khi vào chấm trận: hiệp 1, đồng hồ đủ giờ hiệp (IDLE), J1–J3 trống, nhật ký đúng một dòng.
+// Dữ liệu sạch khi vào chấm trận: hiệp 1, đồng hồ đủ giờ hiệp (IDLE), chưa ghế nào, nhật ký đúng một dòng.
 export function newMatchRecords(
   match: IDayPackageMatch,
   now: Date,
 ): IMatchRecords {
-  const seats = (['J1', 'J2', 'J3', 'J4', 'J5'] as const).slice(
-    0,
-    JUDGE_SEAT_COUNT,
-  );
   return {
     matchId: match.id,
     detail: {
@@ -153,7 +174,7 @@ export function newMatchRecords(
       max_round: match.round_count,
       has_ot: false,
       ot_round: null,
-      judges: seats.map((pos) => ({ pos, name: '', online: false })),
+      judges: [],
     },
     timer: newRoundTimer(1, match.round_seconds),
     medical: {
@@ -161,6 +182,8 @@ export function newMatchRecords(
       medicalBlue: stoppedSubClock(MEDICAL_SECONDS),
     },
     audit: [auditEntry(now, `Vào chấm trận #${match.bout ?? '?'}`)],
+    sheets: {},
+    pending: [],
   };
 }
 
@@ -225,19 +248,32 @@ export function hashToDetail(
     max_round: Number(hash.max_round),
     has_ot: hash.has_ot === 'true',
     ot_round: hash.ot_round ? Number(hash.ot_round) : null,
-    judges: JSON.parse(hash.judges) as JudgeSeat[],
+    judges: JSON.parse(hash.judges) as IJudgeSeat[],
   };
 }
 
 // ── Ghép các khóa thành hình dạng FE ──
 
 // Đồng hồ FE đếm bằng `rem − (now − t0) / 1000` với t0 chỉ có khi chạy; nên rem = durationSeconds − accumulated.
-export function toLiveView(records: IMatchRecords): ILiveView {
+// Ghế J1–J3 luôn đủ; `online`: máy giám định của ghế đang nối socket.
+export function toLiveView(
+  records: IMatchRecords,
+  online: ReadonlySet<string>,
+): ILiveView {
   const { detail, timer, medical } = records;
   const running = timer.status === 'RUNNING';
+  const seatAt = (position: number) =>
+    detail.judges.find((seat) => seat.position === position);
+  const positions = Array.from({ length: JUDGE_SEAT_COUNT }, (_, i) => i + 1);
   const rounds: ILiveView['rounds'] = {};
-  for (let round = 1; round <= detail.current_round; round++)
+  for (let round = 1; round <= detail.current_round; round++) {
     rounds[round] = {};
+    for (const position of positions) {
+      const seat = seatAt(position);
+      const sheet = seat && records.sheets[round]?.[seat.judgeId];
+      if (sheet) rounds[round][judgePos(position)] = toViewSheet(sheet);
+    }
+  }
   return {
     matchId: String(records.matchId),
     roundCount: detail.max_round,
@@ -264,8 +300,20 @@ export function toLiveView(records: IMatchRecords): ILiveView {
       red: toMedical(medical.medicalRed),
       blue: toMedical(medical.medicalBlue),
     },
-    judges: detail.judges,
-    pending: [],
+    judges: positions.map((position) => {
+      const seat = seatAt(position);
+      return {
+        pos: judgePos(position),
+        name: seat ? seat.name || `Giám định ${judgePos(position)}` : '',
+        online: !!seat && online.has(seat.judgeId),
+      };
+    }),
+    pending: records.pending.map((request) => ({
+      pos: judgePos(request.position),
+      name: `Máy ${request.judgeId.slice(-4)}`,
+      at: clockText(new Date(request.requestedAt)).slice(0, 5),
+      token: request.token,
+    })),
     rounds,
     logs: records.audit.map((entry) => [
       entry.at,
@@ -273,6 +321,23 @@ export function toLiveView(records: IMatchRecords): ILiveView {
       entry.pos,
       entry.message,
     ]),
+  };
+}
+
+export function judgePos(position: number): JudgePos {
+  return `J${position}` as JudgePos;
+}
+
+function toViewSheet(sheet: ScoreSheet): ViewSheet {
+  return {
+    red: cornerStats(sheet, 'red'),
+    blue: cornerStats(sheet, 'blue'),
+    state:
+      sheet.approved === 'true'
+        ? 'approved'
+        : sheet.submitted === 'true'
+          ? 'sent'
+          : 'scoring',
   };
 }
 

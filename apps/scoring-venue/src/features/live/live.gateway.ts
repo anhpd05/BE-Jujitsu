@@ -3,6 +3,7 @@ import {
   ConnectedSocket,
   MessageBody,
   type OnGatewayConnection,
+  type OnGatewayDisconnect,
   type OnGatewayInit,
   SubscribeMessage,
   WebSocketGateway,
@@ -11,67 +12,102 @@ import {
 import type { Server, Socket } from 'socket.io';
 import { DeskService } from '../desk/desk.service';
 import { parseTimerCommand, TIMER_EVENTS } from './clock';
+import { isSeatPosition, type JudgeAck, JudgeService } from './judge.service';
 import { type CommandAck, LiveService } from './live.service';
+import { parseRound, parseScoreUpdate } from './score-sheet';
 
-// Vai của tab: desk = bàn trọng tài chính, Tablet (cần token bàn), display = màn trình chiếu (không cần đăng nhập vì
-// venue chỉ nghe 127.0.0.1).
-const ROLES = ['desk', 'display'] as const;
+// Vai của tab: desk = bàn trọng tài chính, Tablet (cần token bàn); judge = máy giám định đã ghép ghế (token =
+// judgeId như MMA); pending = máy giám định đang nhập PIN; display = màn trình chiếu. pending và display không cần
+// đăng nhập vì venue chỉ nghe 127.0.0.1.
+const ROLES = ['desk', 'display', 'pending', 'judge'] as const;
 type VenueRole = (typeof ROLES)[number];
 
 /** Ack của lệnh socket: lệnh của venue, hoặc lỗi chung (sai vai, payload sai, Redis lỗi). */
 type SocketAck =
   | CommandAck
+  | JudgeAck
   | {
       ok: false;
-      code: 'DESK_TOKEN_INVALID' | 'COMMAND_INVALID' | 'VENUE_ERROR';
+      code:
+        | 'DESK_TOKEN_INVALID'
+        | 'JUDGE_SESSION_INVALID'
+        | 'COMMAND_INVALID'
+        | 'VENUE_ERROR';
     };
 
 // Kênh realtime của mọi tab trên laptop. Server phát một sự kiện `state` (trận + giờ server + outbox) khi tab nối vào
-// và sau mỗi thay đổi. Bàn gửi lệnh đồng hồ bằng sự kiện tên giống MMA (timer_start…), nhận ack {ok, code}.
-// Socket.IO nằm ở origin của venue (đường /socket.io), không theo prefix api/venue.
+// và sau mỗi thay đổi. Lệnh dùng tên sự kiện của MMA (timer_start, submit_pin, approve_judge, score_update…), trả ack
+// {ok, code}. Socket.IO nằm ở origin của venue (đường /socket.io), không theo prefix api/venue.
 @WebSocketGateway()
-export class LiveGateway implements OnGatewayConnection, OnGatewayInit {
+export class LiveGateway
+  implements OnGatewayConnection, OnGatewayDisconnect, OnGatewayInit
+{
   private readonly logger = new Logger(LiveGateway.name);
 
   @WebSocketServer() private readonly server!: Server;
 
   constructor(
     private readonly liveService: LiveService,
+    private readonly judgeService: JudgeService,
     private readonly deskService: DeskService,
   ) {}
 
-  // Dữ liệu trận đổi (lệnh, mở trận, hết giờ) → phát cho mọi tab.
+  // Dữ liệu trận đổi (lệnh, mở trận, hết giờ, ghép ghế) → phát cho mọi tab.
   afterInit() {
     this.liveService.onChange(() => void this.broadcast());
   }
 
-  // Kiểm vai trong handshake.auth {role, token}; sai vai hoặc bàn thiếu token còn hạn → báo `auth_error` rồi ngắt.
+  // Kiểm vai trong handshake.auth {role, token}; sai vai hoặc thiếu token còn hạn → báo `auth_error` rồi ngắt.
   // Lệnh có thể tới trước khi kiểm xong (tab nối lại rồi bấm ngay), nên lệnh chờ chính promise này thay vì đọc vai.
   async handleConnection(client: Socket): Promise<void> {
     const role: Promise<VenueRole | null> = this.authenticate(client);
     client.data.role = role;
-    if (!(await role)) {
+    const resolved = await role;
+    if (!resolved) {
       client.disconnect(true);
       return;
     }
+    if (resolved === 'judge')
+      this.liveService.judgeConnected(client.data.judgeId);
     client.emit('state', await this.liveService.stateEvent());
+  }
+
+  async handleDisconnect(client: Socket): Promise<void> {
+    const role = await (client.data.role as Promise<VenueRole | null>);
+    if (role === 'judge')
+      this.liveService.judgeDisconnected(client.data.judgeId);
+    if (role === 'pending' && client.data.pendingToken)
+      await this.judgeService
+        .dropPending(client.data.pendingToken)
+        .catch((err: unknown) => this.logger.warn(errorText(err)));
   }
 
   private async authenticate(client: Socket): Promise<VenueRole | null> {
     const auth = client.handshake.auth as { role?: unknown; token?: unknown };
     const role = ROLES.find((r) => r === auth.role);
-    const allowed =
-      role === 'display' ||
-      (role === 'desk' && (await this.deskService.isValid(auth.token)));
+    let allowed = role === 'display' || role === 'pending';
+    if (role === 'desk') allowed = await this.deskService.isValid(auth.token);
+    if (role === 'judge') {
+      const session = await this.judgeService.session(auth.token);
+      allowed = !!session;
+      if (session) client.data.judgeId = session.judgeId;
+    }
     if (!allowed) {
       client.emit('auth_error', {
-        code: role ? 'DESK_TOKEN_INVALID' : 'ROLE_INVALID',
+        code:
+          role === 'judge'
+            ? 'JUDGE_SESSION_INVALID'
+            : role
+              ? 'DESK_TOKEN_INVALID'
+              : 'ROLE_INVALID',
       });
       return null;
     }
     client.data.token = auth.token;
     return role ?? null;
   }
+
+  // ── Đồng hồ (bàn) ──
 
   @SubscribeMessage('timer_start')
   timerStart(
@@ -113,6 +149,126 @@ export class LiveGateway implements OnGatewayConnection, OnGatewayInit {
     return this.runTimer(client, 'timer_set_duration', payload);
   }
 
+  // ── Ghép ghế ──
+
+  // Máy giám định gửi PIN + ghế; gửi lại thì bỏ yêu cầu cũ của chính máy này.
+  @SubscribeMessage('submit_pin')
+  submitPin(
+    @ConnectedSocket() client: Socket,
+    @MessageBody() payload: unknown,
+  ) {
+    return this.run(client, 'pending', 'submit_pin', async () => {
+      const { pincode, position } = (payload ?? {}) as {
+        pincode?: unknown;
+        position?: unknown;
+      };
+      if (
+        typeof pincode !== 'string' ||
+        !/^\d{6}$/.test(pincode) ||
+        !isSeatPosition(position)
+      )
+        return { ok: false, code: 'COMMAND_INVALID' };
+      if (client.data.pendingToken)
+        await this.judgeService.dropPending(client.data.pendingToken);
+      const result = await this.judgeService.submitPin(
+        client.id,
+        pincode,
+        position,
+      );
+      if (!result.ok) return result;
+      client.data.pendingToken =
+        'pendingToken' in result ? result.pendingToken : undefined;
+      return { ok: true };
+    });
+  }
+
+  @SubscribeMessage('approve_judge')
+  approveJudge(
+    @ConnectedSocket() client: Socket,
+    @MessageBody() payload: unknown,
+  ) {
+    return this.run(client, 'desk', 'approve_judge', async () => {
+      const token = pendingTokenOf(payload);
+      if (!token) return { ok: false, code: 'COMMAND_INVALID' };
+      const result = await this.judgeService.approve(token);
+      if (!result.ok || !('decision' in result)) return result;
+      const { socketId, judgeId, position, replacedJudgeId } = result.decision;
+      this.server.to(socketId).emit('pin_approved', { judgeId, position });
+      if (replacedJudgeId) await this.kickJudge(replacedJudgeId);
+      return { ok: true };
+    });
+  }
+
+  @SubscribeMessage('reject_judge')
+  rejectJudge(
+    @ConnectedSocket() client: Socket,
+    @MessageBody() payload: unknown,
+  ) {
+    return this.run(client, 'desk', 'reject_judge', async () => {
+      const token = pendingTokenOf(payload);
+      if (!token) return { ok: false, code: 'COMMAND_INVALID' };
+      const result = await this.judgeService.reject(token);
+      if (!result.ok || !('decision' in result)) return result;
+      this.server.to(result.decision.socketId).emit('pin_rejected', {});
+      return { ok: true };
+    });
+  }
+
+  @SubscribeMessage('remove_judge')
+  removeJudge(
+    @ConnectedSocket() client: Socket,
+    @MessageBody() payload: unknown,
+  ) {
+    return this.run(client, 'desk', 'remove_judge', async () => {
+      const position = (payload as { position?: unknown } | null)?.position;
+      if (!isSeatPosition(position))
+        return { ok: false, code: 'COMMAND_INVALID' };
+      const result = await this.judgeService.remove(position);
+      if (!result.ok) return result;
+      if ('judgeId' in result && result.judgeId)
+        await this.kickJudge(result.judgeId);
+      return { ok: true };
+    });
+  }
+
+  // ── Phiếu điểm (giám định) ──
+
+  @SubscribeMessage('score_update')
+  scoreUpdate(
+    @ConnectedSocket() client: Socket,
+    @MessageBody() payload: unknown,
+  ) {
+    return this.run(client, 'judge', 'score_update', async () => {
+      const update = parseScoreUpdate(payload);
+      if (!update) return { ok: false, code: 'COMMAND_INVALID' };
+      return this.judgeService.scoreUpdate(client.data.judgeId, update);
+    });
+  }
+
+  @SubscribeMessage('score_submit')
+  scoreSubmit(
+    @ConnectedSocket() client: Socket,
+    @MessageBody() payload: unknown,
+  ) {
+    return this.run(client, 'judge', 'score_submit', async () => {
+      const round = parseRound(payload);
+      if (!round) return { ok: false, code: 'COMMAND_INVALID' };
+      return this.judgeService.submit(client.data.judgeId, round);
+    });
+  }
+
+  @SubscribeMessage('score_reopen')
+  scoreReopen(
+    @ConnectedSocket() client: Socket,
+    @MessageBody() payload: unknown,
+  ) {
+    return this.run(client, 'judge', 'score_reopen', async () => {
+      const round = parseRound(payload);
+      if (!round) return { ok: false, code: 'COMMAND_INVALID' };
+      return this.judgeService.reopen(client.data.judgeId, round);
+    });
+  }
+
   // Phát trạng thái mới nhất cho mọi tab đang nối.
   async broadcast(): Promise<void> {
     try {
@@ -123,27 +279,65 @@ export class LiveGateway implements OnGatewayConnection, OnGatewayInit {
     }
   }
 
-  // Chỉ vai desk có token còn hạn (kiểm lại mỗi lệnh: "Rời bàn" hay hết 24 giờ thì lệnh sau bị từ chối).
-  private async runTimer(
+  private runTimer(
     client: Socket,
     event: (typeof TIMER_EVENTS)[number],
     payload: unknown,
   ): Promise<SocketAck> {
-    try {
-      const role = await (client.data.role as Promise<VenueRole | null>);
-      if (
-        role !== 'desk' ||
-        !(await this.deskService.isValid(client.data.token))
-      )
-        return { ok: false, code: 'DESK_TOKEN_INVALID' };
+    return this.run(client, 'desk', event, async () => {
       const parsed = parseTimerCommand(event, payload);
       if (!parsed) return { ok: false, code: 'COMMAND_INVALID' };
-      return await this.liveService.command(parsed.target, parsed.command);
+      return this.liveService.command(parsed.target, parsed.command);
+    });
+  }
+
+  // Khung chung của lệnh: đúng vai, phiên còn hạn (kiểm lại mỗi lệnh: "Rời bàn", bàn gỡ ghế hay hết 24 giờ thì lệnh
+  // sau bị từ chối), lỗi bất ngờ → VENUE_ERROR.
+  private async run(
+    client: Socket,
+    need: VenueRole,
+    event: string,
+    task: () => Promise<SocketAck>,
+  ): Promise<SocketAck> {
+    try {
+      const role = await (client.data.role as Promise<VenueRole | null>);
+      if (need === 'desk') {
+        if (
+          role !== 'desk' ||
+          !(await this.deskService.isValid(client.data.token))
+        )
+          return { ok: false, code: 'DESK_TOKEN_INVALID' };
+      } else if (need === 'judge') {
+        if (
+          role !== 'judge' ||
+          !(await this.judgeService.session(client.data.judgeId))
+        )
+          return { ok: false, code: 'JUDGE_SESSION_INVALID' };
+      } else if (role !== need) {
+        return { ok: false, code: 'COMMAND_INVALID' };
+      }
+      return await task();
     } catch (err) {
       this.logger.error(`Lệnh ${event} lỗi: ${errorText(err)}`);
       return { ok: false, code: 'VENUE_ERROR' };
     }
   }
+
+  // Máy của ghế bị gỡ hoặc bị người khác thay: báo rồi ngắt, máy đó về màn nhập PIN.
+  private async kickJudge(judgeId: string) {
+    for (const socket of await this.server.fetchSockets()) {
+      if (socket.data.judgeId !== judgeId) continue;
+      socket.emit('judge_removed', {});
+      socket.disconnect(true);
+    }
+  }
+}
+
+function pendingTokenOf(payload: unknown): string | null {
+  const token = (payload as { pendingToken?: unknown } | null)?.pendingToken;
+  return typeof token === 'string' && /^[0-9a-f]{32}$/.test(token)
+    ? token
+    : null;
 }
 
 function errorText(err: unknown): string {

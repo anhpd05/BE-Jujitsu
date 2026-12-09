@@ -18,7 +18,9 @@ import {
   matchDetailKey,
   matchMedicalKey,
   OUTBOX_ERROR_KEY,
+  judgeScoreKey,
   OUTBOX_KEY,
+  PIN_PENDING_PATTERN,
   roundTimerKey,
   SLOT_MATCH_KEY,
 } from '../../common/constants';
@@ -39,7 +41,9 @@ import {
   hashToDetail,
   type IAuditEntry,
   type ILiveView,
+  type IMatchDetail,
   type IMatchRecords,
+  type IPinPending,
   type IMedical,
   type IRoundTimer,
   newMatchRecords,
@@ -77,6 +81,7 @@ export class LiveService implements OnApplicationBootstrap, OnModuleDestroy {
   private tail: Promise<unknown> = Promise.resolve();
   private expiryTimer: NodeJS.Timeout | undefined;
   private readonly listeners = new Set<() => void>();
+  private readonly onlineJudges = new Map<string, number>();
   private destroyed = false;
 
   constructor(
@@ -104,7 +109,7 @@ export class LiveService implements OnApplicationBootstrap, OnModuleDestroy {
   // Mở trận :id. Đang chấm đúng trận này → trả trạng thái cũ, không thêm lệnh. Đang chấm trận khác → 409
   // ANOTHER_MATCH_OPEN. Trận không có trong gói → 404; đã đấu, BYE hoặc chưa đủ hai góc → 409 MATCH_NOT_OPENABLE.
   open(matchId: number, openId: string): Promise<ILiveView> {
-    return this.serial(async () => {
+    return this.exclusive(async () => {
       const dayPackage = await this.dayPackageStore.get();
       const match = dayPackage && findPackageMatch(dayPackage, matchId);
       if (!match) throw new NotFoundException('MATCH_NOT_IN_DAY_PACKAGE');
@@ -112,7 +117,7 @@ export class LiveService implements OnApplicationBootstrap, OnModuleDestroy {
       const currentId = await this.dayPackageStore.currentMatchId();
       if (currentId === matchId) {
         const existing = await this.readRecords(matchId);
-        if (existing) return toLiveView(existing);
+        if (existing) return this.view(existing);
       } else if (currentId !== null) {
         throw new ConflictException('ANOTHER_MATCH_OPEN');
       }
@@ -135,14 +140,14 @@ export class LiveService implements OnApplicationBootstrap, OnModuleDestroy {
         .rPush(OUTBOX_KEY, JSON.stringify(command))
         .exec();
       this.notify();
-      return toLiveView(records);
+      return this.view(records);
     });
   }
 
   // Lệnh đồng hồ từ bàn trọng tài chính, áp vào đồng hồ hiệp `timer_round` của trận đang chấm; `target` phải đúng
   // trận và hiệp đó.
   command(target: ITimerTarget, command: TimerCommand): Promise<CommandAck> {
-    return this.serial(async () => {
+    return this.exclusive(async () => {
       const current = await this.readCurrent();
       if (!current || current.detail.status !== 'LIVE')
         return { ok: false, code: 'NO_MATCH_OPEN' };
@@ -173,7 +178,7 @@ export class LiveService implements OnApplicationBootstrap, OnModuleDestroy {
       this.outboxStatus(),
     ]);
     return {
-      state: current && toLiveView(current),
+      state: current && this.view(current),
       serverNow: Date.now(),
       outbox,
     };
@@ -208,7 +213,7 @@ export class LiveService implements OnApplicationBootstrap, OnModuleDestroy {
   // Kiểm hết giờ trong hàng; Redis lỗi thì thử lại sau EXPIRY_RETRY_MS, để đồng hồ không kẹt RUNNING ở 00:00 khi
   // không ai bấm gì.
   private runExpiryCheck(): Promise<void> {
-    return this.serial(() => this.checkExpiry()).catch((err: unknown) => {
+    return this.exclusive(() => this.checkExpiry()).catch((err: unknown) => {
       this.logger.error(
         `Không chốt được hết giờ, thử lại sau ${EXPIRY_RETRY_MS} ms: ${err instanceof Error ? err.message : String(err)}`,
       );
@@ -221,7 +226,7 @@ export class LiveService implements OnApplicationBootstrap, OnModuleDestroy {
     });
   }
 
-  // Đọc trận đang chấm: quá hạn thì ghi hết giờ, chưa thì hẹn lại, không có trận thì huỷ hẹn. Chỉ gọi trong serial.
+  // Đọc trận đang chấm: quá hạn thì ghi hết giờ, chưa thì hẹn lại, không có trận thì huỷ hẹn. Chỉ gọi trong exclusive.
   private async checkExpiry() {
     const current = await this.readCurrent();
     if (!current || current.detail.status !== 'LIVE')
@@ -256,13 +261,33 @@ export class LiveService implements OnApplicationBootstrap, OnModuleDestroy {
     this.notify();
   }
 
-  private notify() {
+  /** Báo gateway phát `state` mới (JudgeService gọi sau khi ghi). */
+  notify() {
     this.listeners.forEach((listener) => listener());
   }
 
-  private async readCurrent(): Promise<IMatchRecords | null> {
+  // Máy giám định nối / ngắt socket: ghế hiện online / offline trên bàn ngay. Đếm theo judgeId vì một ghế có thể mở
+  // hai tab.
+  judgeConnected(judgeId: string) {
+    this.onlineJudges.set(judgeId, (this.onlineJudges.get(judgeId) ?? 0) + 1);
+    this.notify();
+  }
+
+  judgeDisconnected(judgeId: string) {
+    const left = (this.onlineJudges.get(judgeId) ?? 1) - 1;
+    if (left > 0) this.onlineJudges.set(judgeId, left);
+    else this.onlineJudges.delete(judgeId);
+    this.notify();
+  }
+
+  /** Trận đang chấm (đủ các khóa), chưa mở thì null. */
+  async readCurrent(): Promise<IMatchRecords | null> {
     const currentId = await this.dayPackageStore.currentMatchId();
     return currentId === null ? null : this.readRecords(currentId);
+  }
+
+  private view(records: IMatchRecords): ILiveView {
+    return toLiveView(records, new Set(this.onlineJudges.keys()));
   }
 
   // Đọc đủ các khóa của trận; thiếu detail hoặc đồng hồ hiệp hiện hành → null.
@@ -271,24 +296,74 @@ export class LiveService implements OnApplicationBootstrap, OnModuleDestroy {
       await this.redis.hGetAll(matchDetailKey(matchId)),
     );
     if (!detail) return null;
-    const [timer, medical, audit] = await Promise.all([
+    const [timer, medical, audit, sheets, pending] = await Promise.all([
       this.redis.get(roundTimerKey(matchId, detail.timer_round)),
       this.redis.get(matchMedicalKey(matchId)),
       this.redis.lRange(matchAuditKey(matchId), 0, AUDIT_LIMIT - 1),
+      this.readSheets(matchId, detail),
+      this.readPending(),
     ]);
     if (timer === null || medical === null) return null;
-    // Chỉ LiveService ghi các khóa này, luôn bằng JSON.stringify của đúng kiểu.
+    // Chỉ venue ghi các khóa này, luôn bằng JSON.stringify của đúng kiểu.
     return {
       matchId,
       detail,
       timer: JSON.parse(timer) as IRoundTimer,
       medical: JSON.parse(medical) as IMedical,
       audit: audit.map((line) => JSON.parse(line) as IAuditEntry),
+      sheets,
+      pending,
     };
   }
 
-  // Chạy task sau khi task trước xong (dù task trước lỗi); lỗi của task này vẫn trả về cho người gọi.
-  private serial<T>(task: () => Promise<T>): Promise<T> {
+  // Phiếu của các ghế đang ngồi, hiệp 1…current_round; ghế chưa có phiếu ở hiệp nào thì bỏ qua.
+  private async readSheets(
+    matchId: number,
+    detail: IMatchDetail,
+  ): Promise<IMatchRecords['sheets']> {
+    const sheets: IMatchRecords['sheets'] = {};
+    const reads: Promise<void>[] = [];
+    for (let round = 1; round <= detail.current_round; round++) {
+      sheets[round] = {};
+      for (const seat of detail.judges)
+        reads.push(
+          this.redis
+            .hGetAll(judgeScoreKey(matchId, round, seat.judgeId))
+            .then((sheet) => {
+              if (sheet.submitted) sheets[round][seat.judgeId] = sheet;
+            }),
+        );
+    }
+    await Promise.all(reads);
+    return sheets;
+  }
+
+  // Yêu cầu ghép ghế đang chờ (laptop chỉ một sàn nên không lọc theo sàn), cũ trước.
+  private async readPending(): Promise<IPinPending[]> {
+    const keys: string[] = [];
+    for await (const batch of this.redis.scanIterator({
+      MATCH: PIN_PENDING_PATTERN,
+    }))
+      keys.push(...batch);
+    const requests = await Promise.all(
+      keys.map(async (key) => {
+        const hash = await this.redis.hGetAll(key);
+        if (!hash.judgeId) return null;
+        return {
+          token: key.slice(key.lastIndexOf(':') + 1),
+          judgeId: hash.judgeId,
+          position: Number(hash.position),
+          requestedAt: Number(hash.requestedAt),
+        };
+      }),
+    );
+    return requests
+      .filter((request) => request !== null)
+      .sort((a, b) => a.requestedAt - b.requestedAt);
+  }
+
+  /** Chạy task sau khi task trước xong (dù task trước lỗi); mọi lệnh ghi của venue dùng chung hàng này. */
+  exclusive<T>(task: () => Promise<T>): Promise<T> {
     const run = this.tail.then(task, task);
     this.tail = run.catch(() => undefined);
     return run;

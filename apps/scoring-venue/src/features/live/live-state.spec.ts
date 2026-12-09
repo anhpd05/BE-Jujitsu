@@ -2,6 +2,7 @@ import type {
   IDayPackage,
   IDayPackageMatch,
 } from '@org/messaging/scoring-competition.contract';
+import { defaultSheet } from './score-sheet';
 import {
   canOpen,
   detailToHash,
@@ -24,7 +25,7 @@ const match: IDayPackageMatch = {
 };
 
 describe('newMatchRecords', () => {
-  it('hiệp 1, đồng hồ IDLE đủ giờ hiệp, J1–J3 trống, nhật ký một dòng', () => {
+  it('hiệp 1, đồng hồ IDLE đủ giờ hiệp, chưa ghế nào, nhật ký một dòng', () => {
     const records = newMatchRecords(match, new Date(2026, 11, 9, 9, 5, 7));
     expect(records.detail).toEqual({
       status: 'LIVE',
@@ -33,11 +34,7 @@ describe('newMatchRecords', () => {
       max_round: 2,
       has_ot: false,
       ot_round: null,
-      judges: [
-        { pos: 'J1', name: '', online: false },
-        { pos: 'J2', name: '', online: false },
-        { pos: 'J3', name: '', online: false },
-      ],
+      judges: [],
     });
     expect(records.timer).toMatchObject({
       status: 'IDLE',
@@ -75,7 +72,7 @@ describe('toLiveView', () => {
         accumulated: 30,
       },
     };
-    expect(toLiveView(records)).toMatchObject({
+    expect(toLiveView(records, new Set())).toMatchObject({
       matchId: '21',
       roundCount: 2,
       base: 180,
@@ -86,6 +83,33 @@ describe('toLiveView', () => {
       ot: false,
       rounds: { 1: {} },
       logs: [['09:05:07', 'Trọng tài chính', '—', 'Vào chấm trận #4']],
+    });
+  });
+
+  it('ghế J1–J3 luôn đủ: ghế có người hiện tên (chưa chọn tên thì "Giám định J2"), online theo socket; phiếu theo ghế', () => {
+    const records = newMatchRecords(match, new Date());
+    records.detail.judges = [
+      { judgeId: 'ju_T_10_aaaa0002', position: 2, pin: '123456', name: '' },
+    ];
+    records.sheets = {
+      1: {
+        ju_T_10_aaaa0002: {
+          ...defaultSheet(),
+          red_takedown: '2',
+          red_finish_type: 'TKO',
+          submitted: 'true',
+        },
+      },
+    };
+    const view = toLiveView(records, new Set(['ju_T_10_aaaa0002']));
+    expect(view.judges).toEqual([
+      { pos: 'J1', name: '', online: false },
+      { pos: 'J2', name: 'Giám định J2', online: true },
+      { pos: 'J3', name: '', online: false },
+    ]);
+    expect(view.rounds[1].J2).toMatchObject({
+      red: { td: 2, fin: 'TKO' },
+      state: 'sent',
     });
   });
 });
