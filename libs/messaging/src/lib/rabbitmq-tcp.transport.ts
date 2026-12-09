@@ -52,7 +52,8 @@ export const isBusinessError = (error: unknown): boolean =>
   error instanceof HttpException && error.getStatus() < 500;
 
 // Lưới an toàn cho consumer: lỗi ném ra trước thân handler (pipe validation) thì Nest không ack/nack, tin treo mãi;
-// filter này nack không requeue (vào DLQ). Thân handler tự ack/nack/reject, không ném lỗi ra ngoài.
+// filter này log lý do (mã lỗi và tên trường sai, không in nội dung tin) rồi nack không requeue (vào DLQ). Thân handler
+// tự ack/nack/reject, không ném lỗi ra ngoài.
 @Catch()
 export class RmqSettleFilter implements RpcExceptionFilter {
   private readonly logger = new Logger(RmqSettleFilter.name);
@@ -61,6 +62,8 @@ export class RmqSettleFilter implements RpcExceptionFilter {
     const context = host.switchToRpc().getContext<RmqContext>();
     const channel: Channel = context.getChannelRef();
     const message = context.getMessage();
+    const reason = exception instanceof RpcException ? JSON.stringify(exception.getError()) : String(exception);
+    this.logger.warn(`Tin bị từ chối trước khi xử lý, chuyển DLQ: ${reason}`);
     try {
       if (isConsumeMessage(message)) channel.nack(message, false, false);
     } catch (error) {

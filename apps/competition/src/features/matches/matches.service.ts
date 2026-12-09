@@ -164,6 +164,11 @@ export class MatchesService {
       if (match.category.bracketState !== 'PUBLISHED') {
         throw new ConflictException('BRACKET_NOT_PUBLISHED');
       }
+      // Kết quả từ sân (có openId): kiểm lại "trận còn trong lịch công bố" dưới khóa giải, vì giữa lúc
+      // applyScoringResult kiểm và lúc khóa, BTC có thể vừa công bố lại lịch và gỡ trận khỏi sàn.
+      if (openId !== undefined && match.slotId === null) {
+        throw new ConflictException('MATCH_NOT_PUBLISHED');
+      }
       const isKnockout = match.category.bracketType === 'SINGLE_ELIMINATION';
       const next =
         match.nextMatchId === null
