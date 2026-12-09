@@ -10,6 +10,7 @@ import {
 } from '@org/configuration/redis.module';
 import {
   AUDIT_LIMIT,
+  ENDED_MATCHES_KEY,
   judgeScoreKey,
   matchAuditKey,
   matchDetailKey,
@@ -132,10 +133,12 @@ export class MatchesService {
   // start_ot như on-start-ot.js của MMA: đúng một hiệp phụ (max_round + 1), thời lượng OT_ROUND_SECONDS; bảng điểm
   // và đồng hồ cùng sang hiệp phụ. Trận chưa hòa (matchVerdict trên điểm đã duyệt) mà không có force → hỏi lại.
   // Venue thêm: hiệp chính cuối phải duyệt xong, để không bỏ sót phiếu của hiệp đó.
-  startOt(force: boolean): Promise<RoundAck> {
+  startOt(target: number, force: boolean): Promise<RoundAck> {
     return this.exclusive(async () => {
       const current = await this.readCurrent();
       if (!current) return { ok: false, code: 'NO_MATCH_OPEN' };
+      if (current.matchId !== target)
+        return { ok: false, code: 'STALE_COMMAND' };
       const { matchId, detail } = current;
       if (detail.status === 'ENDED') return { ok: false, code: 'MATCH_ENDED' };
       if (detail.has_ot) return { ok: false, code: 'OT_ALREADY_USED' };
@@ -170,10 +173,12 @@ export class MatchesService {
 
   // reset_all như on-reset-all.js của MMA: đồng hồ về hiệp 1 đủ giờ, xoá phiếu, quỹ y tế đầy, bỏ hiệp phụ; giữ ghế và
   // nhật ký. Venue thêm: chỉ khi chưa duyệt hiệp nào, vì lệnh `round` đã xếp lên cloud không rút lại được.
-  resetAll(): Promise<RoundAck> {
+  resetAll(target: number): Promise<RoundAck> {
     return this.exclusive(async () => {
       const current = await this.readCurrent();
       if (!current) return { ok: false, code: 'NO_MATCH_OPEN' };
+      if (current.matchId !== target)
+        return { ok: false, code: 'STALE_COMMAND' };
       const { matchId, detail } = current;
       if (detail.status === 'ENDED') return { ok: false, code: 'MATCH_ENDED' };
       if (Object.keys(current.live).length > 0)
@@ -211,10 +216,12 @@ export class MatchesService {
   // update_match_result như MMA: chốt kết quả, trận sang ENDED (mọi lệnh chấm, đồng hồ bị từ chối), đồng hồ đang
   // chạy thì dừng, xếp lệnh `finish` (FinishMatchDto) vào outbox. Trận vẫn nằm trên sàn để xem kết quả tới khi bàn
   // mở trận khác.
-  updateResult(result: IMatchResult): Promise<RoundAck> {
+  updateResult(target: number, result: IMatchResult): Promise<RoundAck> {
     return this.exclusive(async () => {
       const current = await this.readCurrent();
       if (!current) return { ok: false, code: 'NO_MATCH_OPEN' };
+      if (current.matchId !== target)
+        return { ok: false, code: 'STALE_COMMAND' };
       const { matchId, detail } = current;
       if (detail.status === 'ENDED') return { ok: false, code: 'MATCH_ENDED' };
       const dayPackage = await this.dayPackageStore.get();
@@ -227,17 +234,19 @@ export class MatchesService {
       tx.hSet(matchDetailKey(matchId), {
         status: 'ENDED',
         result: JSON.stringify(result),
-      }).rPush(
-        OUTBOX_KEY,
-        JSON.stringify(
-          finishCommand(
-            detail.open_id,
-            matchId,
-            result,
-            matchSnapshot(dayPackage, match),
+      })
+        .sAdd(ENDED_MATCHES_KEY, String(matchId))
+        .rPush(
+          OUTBOX_KEY,
+          JSON.stringify(
+            finishCommand(
+              detail.open_id,
+              matchId,
+              result,
+              matchSnapshot(dayPackage, match),
+            ),
           ),
-        ),
-      );
+        );
       appendAudit(tx, matchId, resultMessage(result));
       await tx.exec();
       this.notify();

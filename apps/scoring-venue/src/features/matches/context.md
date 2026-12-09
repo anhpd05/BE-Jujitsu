@@ -87,10 +87,13 @@ Giám định chỉ ghi phiếu của judgeId trong phiên socket (máy J2 khôn
 `current_round` (`ROUND_STALE`); phiếu đã nộp / đã duyệt không sửa (`SHEET_SUBMITTED` / `SHEET_APPROVED`); máy không
 còn ngồi ghế → `JUDGE_NOT_SEATED`, phiên hết → `JUDGE_SESSION_INVALID`. Điểm tính sẵn theo `computeDerived` của MMA:
 technical = plus_2point×2 + takedown + striking; chênh 0 / ≤10 / ≤20 / >20 → điểm thua 10 / 9 / 8 / 7; điểm thắng =
-max(0, gốc − minus_point); ra biên ≥ 3 hoặc trừ điểm ≥ 2 → 0. Cảnh cáo tối đa 3.
+max(0, gốc − minus_point); ra biên ≥ 3 hoặc trừ điểm ≥ 2 → 0. Cảnh cáo tối đa 3, trường đếm khác tối đa 99 (`COUNTER_MAX`)
+để điểm kỹ thuật gửi writer không vượt 999.
 
 Hiệp và trận (vai `desk`, tên sự kiện và luật của MMA: `on-approve-round-score.js`, `on-edit-approved-score.js`,
-`on-confirm-round.js`, `on-start-ot.js`, `on-reset-all.js`, `on-update-match-result.js`, `verdict.js`):
+`on-confirm-round.js`, `on-start-ot.js`, `on-reset-all.js`, `on-update-match-result.js`, `verdict.js`). Payload nào
+cũng có `matchId` của trận màn hình đang hiện; khác trận đang chấm → `STALE_COMMAND` (hộp thoại mở từ trận cũ không
+ghi sang trận mới):
 
 | Sự kiện               | Payload                                                                     | Ghi chú                                                                                                                                                                                                 |
 | --------------------- | --------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -115,8 +118,9 @@ nửa số giám định.
 - Mở trận ghi `detail`, `R:1:timer`, `medical`, `audit`, `slot:match` và đúng một lệnh `open` (body đúng
   `OpenMatchDto` của writer) trong một MULTI; trận từng mở trên laptop thì xoá `score:live` và đồng hồ các hiệp cũ.
 - Mở lại đúng trận đang chấm → trả trạng thái cũ, không thêm lệnh. Đang chấm dở trận khác → 409 `ANOTHER_MATCH_OPEN`
-  (trận đó đã ENDED thì được thay). Trận đã đấu, BYE, chưa đủ hai góc → 409 `MATCH_NOT_OPENABLE`; không có trong gói
-  → 404 `MATCH_NOT_IN_DAY_PACKAGE`.
+  (trận đó đã ENDED thì được thay). Trận đã đấu (kể cả đã ghi kết quả trên laptop, SET `venue:match:ended`), BYE, chưa
+  đủ hai góc → 409 `MATCH_NOT_OPENABLE`; không có trong gói → 404 `MATCH_NOT_IN_DAY_PACKAGE`.
+- Trạng thái phát cho tab (`state`) cũng đọc trong hàng tuần tự: không xen giữa một lượt ghi, bản sau luôn mới hơn.
 - Mọi lệnh ghi (mở trận, lệnh đồng hồ, hết giờ, chấm, duyệt) chạy tuần tự bằng một promise trong RAM (một process).
 - Hết giờ do venue quyết: `setTimeout` tới mốc `lastStartedAt + (durationSeconds − accumulated) * 1000`, tới mốc thì
   kiểm lại trong hàng rồi ghi STOPPED + dòng "Hết giờ hiệp N". Khởi động lại: quá hạn thì chốt ngay, chưa thì hẹn tiếp.

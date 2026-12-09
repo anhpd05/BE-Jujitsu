@@ -6,6 +6,7 @@ import type {
 import {
   findMatch,
   findPackageMatch,
+  markEnded,
   nextInQueue,
   toMatCards,
 } from './day-package.mapper';
@@ -101,6 +102,12 @@ describe('toMatCards', () => {
     const dayPackage = buildDayPackage();
     dayPackage.slots[1].matches = [buildMatch(8, 'FINISHED')];
     expect(toMatCards(dayPackage, null)[1].next).toBeNull();
+  });
+
+  it('trận đang chấm đã ghi kết quả trên laptop: thẻ không còn live, hiện trận chờ đấu kế để vào chấm', () => {
+    const [mat] = toMatCards(markEnded(buildDayPackage(), new Set([3])), 3);
+    expect(mat).toMatchObject({ live: false, done: 3, waiting: 3 });
+    expect(mat.next?.id).toBe('2');
   });
 });
 

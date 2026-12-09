@@ -7,7 +7,12 @@ import {
   type RedisClient,
 } from '@org/configuration/redis.module';
 import type { IDayPackage } from '@org/messaging/scoring-competition.contract';
-import { SLOT_MATCH_KEY, DAY_PACKAGE_KEY } from '../../common/constants';
+import {
+  DAY_PACKAGE_KEY,
+  ENDED_MATCHES_KEY,
+  SLOT_MATCH_KEY,
+} from '../../common/constants';
+import { markEnded } from './day-package.mapper';
 
 // Giữ gói ngày của laptop sân trong Redis: nạp từ file DAY_PACKAGE_FILE lúc khởi động, đọc lại khi FE hỏi.
 // Không gọi mạng: file do `node scripts/scoring-venue-local.mjs pull` kéo về lúc còn Internet.
@@ -79,12 +84,15 @@ export class DayPackageStore implements OnModuleInit {
     );
   }
 
-  // Gói ngày đang giữ; chưa nạp lần nào thì null.
+  // Gói ngày đang giữ, trận đã ghi kết quả trên laptop mang status FINISHED; chưa nạp lần nào thì null.
   async get(): Promise<IDayPackage | null> {
-    const storedText = await this.redis.get(DAY_PACKAGE_KEY);
+    const [storedText, ended] = await Promise.all([
+      this.redis.get(DAY_PACKAGE_KEY),
+      this.redis.sMembers(ENDED_MATCHES_KEY),
+    ]);
     if (storedText === null) return null;
     // Chỉ chính store ghi khóa này, sau khi đã kiểm hình dạng ở loadDayPackageFile.
-    return JSON.parse(storedText);
+    return markEnded(JSON.parse(storedText), new Set(ended.map(Number)));
   }
 
   // Id trận laptop đang chấm (con trỏ do MatchesService ghi khi mở trận), chưa mở trận nào thì null.

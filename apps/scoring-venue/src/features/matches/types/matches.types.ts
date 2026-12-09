@@ -361,6 +361,7 @@ export type JudgeAck = { ok: true } | { ok: false; code: JudgeRejectCode };
  */
 export type RoundRejectCode =
   | MatchRejectCode
+  | 'STALE_COMMAND'
   | 'ROUND_NOT_CURRENT'
   | 'ROUND_APPROVED'
   | 'ROUND_NOT_APPROVED'

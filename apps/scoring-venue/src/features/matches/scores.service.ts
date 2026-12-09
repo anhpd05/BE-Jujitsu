@@ -6,6 +6,7 @@ import {
 import {
   CORNERS,
   COUNTER_FIELDS,
+  COUNTER_MAX,
   FINISH_TYPES,
   judgeScoreKey,
   matchDetailKey,
@@ -108,10 +109,12 @@ export class ScoresService {
   // (submitted_at > 0) được nộp thay bản mới nhất; ghế còn lại bị bỏ qua. Bảng điểm sang hiệp sau (hiệp cuối, hiệp
   // phụ thì giữ). Chỉ duyệt hiệp đang chấm: duyệt lại hiệp cũ sẽ kéo current_round lùi như MMA, muốn đổi điểm thì
   // dùng score_edit.
-  approve(round: number): Promise<ApproveResult> {
+  approve(target: number, round: number): Promise<ApproveResult> {
     return this.matchesService.exclusive(async () => {
       const current = await this.matchesService.readCurrent();
       if (!current) return { ok: false, code: 'NO_MATCH_OPEN' };
+      if (current.matchId !== target)
+        return { ok: false, code: 'STALE_COMMAND' };
       const { matchId, detail } = current;
       if (detail.status === 'ENDED') return { ok: false, code: 'MATCH_ENDED' };
       if (current.live[round]) return { ok: false, code: 'ROUND_APPROVED' };
@@ -156,10 +159,12 @@ export class ScoresService {
 
   // score_edit: bàn đổi điểm thắng hiệp (winning_score) của một ghế đã duyệt; điểm đếm giữ nguyên. Ghi lại phiếu,
   // score:live và gửi lại lệnh `round` của hiệp đó (writer ghi đè cùng hiệp).
-  edit(edit: IScoreEdit): Promise<RoundAck> {
+  edit(target: number, edit: IScoreEdit): Promise<RoundAck> {
     return this.matchesService.exclusive(async () => {
       const current = await this.matchesService.readCurrent();
       if (!current) return { ok: false, code: 'NO_MATCH_OPEN' };
+      if (current.matchId !== target)
+        return { ok: false, code: 'STALE_COMMAND' };
       const { matchId, detail } = current;
       if (detail.status === 'ENDED') return { ok: false, code: 'MATCH_ENDED' };
       const live = current.live[edit.round];
@@ -204,10 +209,16 @@ export class ScoresService {
 
   // confirm_round: bật / tắt hiện điểm hiệp đã duyệt lên màn chiếu (cờ confirmed trong score:live). Trận đã kết thúc
   // vẫn bật được để chiếu kết quả.
-  confirm(round: number, confirmed: boolean): Promise<RoundAck> {
+  confirm(
+    target: number,
+    round: number,
+    confirmed: boolean,
+  ): Promise<RoundAck> {
     return this.matchesService.exclusive(async () => {
       const current = await this.matchesService.readCurrent();
       if (!current) return { ok: false, code: 'NO_MATCH_OPEN' };
+      if (current.matchId !== target)
+        return { ok: false, code: 'STALE_COMMAND' };
       const live = current.live[round];
       if (!live) return { ok: false, code: 'ROUND_NOT_APPROVED' };
       if (live.confirmed === confirmed) return { ok: true };
@@ -305,7 +316,7 @@ export function parseScoreUpdate(payload: unknown): IScoreUpdate | null {
   if (!COUNTER_FIELDS.includes(name as CounterField)) return null;
   if (typeof value !== 'number' || !Number.isInteger(value) || value < 0)
     return null;
-  if (name === 'warning' && value > WARNING_MAX) return null;
+  if (value > (name === 'warning' ? WARNING_MAX : COUNTER_MAX)) return null;
   return { round, field, value };
 }
 

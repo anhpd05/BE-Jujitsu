@@ -22,6 +22,7 @@ import {
 } from './scores.service';
 import { parseTimerCommand, TimersService } from './timers.service';
 import type {
+  IStateEvent,
   JudgeAck,
   RoundAck,
   TimerAck,
@@ -84,7 +85,7 @@ export class MatchesGateway
     }
     if (resolved === 'judge')
       this.matchesService.judgeConnected(client.data.judgeId);
-    client.emit('state', await this.matchesService.stateEvent());
+    client.emit('state', await this.snapshot());
   }
 
   async handleDisconnect(client: Socket): Promise<void> {
@@ -284,6 +285,8 @@ export class MatchesGateway
   }
 
   // ── Hiệp và trận (bàn) ──
+  // Payload luôn có `matchId` của trận màn hình đang hiện: hộp thoại mở từ trận cũ không ghi nhầm sang trận mới mở
+  // (khác trận hiện hành → STALE_COMMAND).
 
   // Duyệt cả hiệp; máy của ghế bị bỏ qua được báo riêng (score_round_skipped như MMA) để hiện "phiếu không được tính".
   @SubscribeMessage('score_approve')
@@ -291,10 +294,10 @@ export class MatchesGateway
     @ConnectedSocket() client: Socket,
     @MessageBody() payload: unknown,
   ) {
-    return this.run(client, 'desk', 'score_approve', async () => {
+    return this.runOnMatch(client, 'score_approve', payload, async (target) => {
       const round = parseRound(payload);
       if (!round) return { ok: false, code: 'COMMAND_INVALID' };
-      const result = await this.scoresService.approve(round);
+      const result = await this.scoresService.approve(target, round);
       if (!result.ok) return result;
       const skipped = new Set(result.skipped);
       for (const socket of await this.server.fetchSockets())
@@ -309,10 +312,10 @@ export class MatchesGateway
     @ConnectedSocket() client: Socket,
     @MessageBody() payload: unknown,
   ) {
-    return this.run(client, 'desk', 'score_edit', async () => {
+    return this.runOnMatch(client, 'score_edit', payload, async (target) => {
       const edit = parseScoreEdit(payload);
       if (!edit) return { ok: false, code: 'COMMAND_INVALID' };
-      return this.scoresService.edit(edit);
+      return this.scoresService.edit(target, edit);
     });
   }
 
@@ -321,27 +324,32 @@ export class MatchesGateway
     @ConnectedSocket() client: Socket,
     @MessageBody() payload: unknown,
   ) {
-    return this.run(client, 'desk', 'confirm_round', async () => {
+    return this.runOnMatch(client, 'confirm_round', payload, async (target) => {
       const confirm = parseConfirm(payload);
       if (!confirm) return { ok: false, code: 'COMMAND_INVALID' };
-      return this.scoresService.confirm(confirm.round, confirm.confirmed);
+      return this.scoresService.confirm(
+        target,
+        confirm.round,
+        confirm.confirmed,
+      );
     });
   }
 
-  // Payload {force?}: force = true tạo hiệp phụ dù trận chưa hòa (sau khi bàn xác nhận OT_CONFIRM_REQUIRED).
+  // Payload {matchId, force?}: force = true tạo hiệp phụ dù trận chưa hòa (sau khi bàn xác nhận OT_CONFIRM_REQUIRED).
   @SubscribeMessage('start_ot')
   startOt(@ConnectedSocket() client: Socket, @MessageBody() payload: unknown) {
-    return this.run(client, 'desk', 'start_ot', () =>
+    return this.runOnMatch(client, 'start_ot', payload, (target) =>
       this.matchesService.startOt(
-        (payload as { force?: unknown } | null)?.force === true,
+        target,
+        (payload as { force?: unknown }).force === true,
       ),
     );
   }
 
   @SubscribeMessage('reset_all')
-  resetAll(@ConnectedSocket() client: Socket) {
-    return this.run(client, 'desk', 'reset_all', () =>
-      this.matchesService.resetAll(),
+  resetAll(@ConnectedSocket() client: Socket, @MessageBody() payload: unknown) {
+    return this.runOnMatch(client, 'reset_all', payload, (target) =>
+      this.matchesService.resetAll(target),
     );
   }
 
@@ -350,21 +358,51 @@ export class MatchesGateway
     @ConnectedSocket() client: Socket,
     @MessageBody() payload: unknown,
   ) {
-    return this.run(client, 'desk', 'update_match_result', async () => {
-      const result = parseMatchResult(payload);
-      if (!result) return { ok: false, code: 'COMMAND_INVALID' };
-      return this.matchesService.updateResult(result);
-    });
+    return this.runOnMatch(
+      client,
+      'update_match_result',
+      payload,
+      async (target) => {
+        const result = parseMatchResult(payload);
+        if (!result) return { ok: false, code: 'COMMAND_INVALID' };
+        return this.matchesService.updateResult(target, result);
+      },
+    );
   }
 
   // Phát trạng thái mới nhất cho mọi tab đang nối.
   async broadcast(): Promise<void> {
     try {
-      this.server.emit('state', await this.matchesService.stateEvent());
+      this.server.emit('state', await this.snapshot());
     } catch (err) {
       // Redis lỗi: tab giữ trạng thái cũ, lần phát sau sẽ đúng lại; không làm hỏng lệnh đã ghi xong.
       this.logger.warn(`Không phát được state: ${errorText(err)}`);
     }
+  }
+
+  // Đọc trạng thái trong hàng ghi: ảnh chụp không xen giữa một lượt ghi, và ảnh chụp sau luôn mới hơn ảnh trước, nên
+  // tab nhận theo thứ tự phát không bị ảnh cũ đè ảnh mới.
+  private snapshot(): Promise<IStateEvent> {
+    return this.matchesService.exclusive(() =>
+      this.matchesService.stateEvent(),
+    );
+  }
+
+  // Lệnh bàn nhắm một trận: payload phải có `matchId` là số nguyên dương.
+  private runOnMatch(
+    client: Socket,
+    event: string,
+    payload: unknown,
+    task: (target: number) => Promise<SocketAck>,
+  ): Promise<SocketAck> {
+    return this.run(client, 'desk', event, async () => {
+      const target = (payload as { matchId?: unknown } | null)?.matchId;
+      return typeof target === 'number' &&
+        Number.isInteger(target) &&
+        target > 0
+        ? task(target)
+        : { ok: false, code: 'COMMAND_INVALID' };
+    });
   }
 
   private runTimer(

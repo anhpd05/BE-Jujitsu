@@ -71,6 +71,9 @@ describe('parseScoreUpdate', () => {
     });
     expect(parseScoreUpdate({ round: 1, red_warning: 4 })).toBeNull();
     expect(parseScoreUpdate({ round: 1, red_takedown: -1 })).toBeNull();
+    // Số đếm tối đa 99 để điểm kỹ thuật gửi writer không vượt 999.
+    expect(parseScoreUpdate({ round: 1, red_plus_2point: 99 })).not.toBeNull();
+    expect(parseScoreUpdate({ round: 1, red_plus_2point: 100 })).toBeNull();
     expect(parseScoreUpdate({ round: 1, red_finish_type: 'DQ' })).toBeNull();
     // Trường tính sẵn và trạng thái phiếu không ghi trực tiếp được.
     expect(parseScoreUpdate({ round: 1, red_winning_score: 10 })).toBeNull();

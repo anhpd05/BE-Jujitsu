@@ -44,6 +44,23 @@ export function findMatch(
     : null;
 }
 
+// Trận đã ghi kết quả trên laptop (id trong `ended`) mang status FINISHED; gói ngày kéo trước khi đấu nên chưa biết.
+export function markEnded(
+  dayPackage: IDayPackage,
+  ended: ReadonlySet<number>,
+): IDayPackage {
+  if (ended.size === 0) return dayPackage;
+  return {
+    ...dayPackage,
+    slots: dayPackage.slots.map((slot) => ({
+      ...slot,
+      matches: slot.matches.map((match) =>
+        ended.has(match.id) ? { ...match, status: 'FINISHED' } : match,
+      ),
+    })),
+  };
+}
+
 // Trận chờ đấu đầu tiên đứng sau trận matchId trong cùng hàng sàn; hết hàng hoặc không có trận matchId thì null.
 export function nextInQueue(
   dayPackage: IDayPackage,
@@ -64,9 +81,11 @@ export function nextInQueue(
 // Đổi một sàn thành thẻ sàn: đếm trận theo trạng thái, chọn trận hiện trên thẻ, tính khung giờ.
 function toMatCard(slot: IDayPackageSlot, currentId: number | null): IMatCard {
   const { matches } = slot;
-  // Trận laptop đang chấm hiện trên thẻ trước; rồi trận đang đấu dở trên cloud (mở lại được); rồi trận chờ đấu đầu
-  // hàng (sàn đấu xong hết thì null).
-  const liveMatch = matches.find((match) => match.id === currentId);
+  // Trận laptop đang chấm (chưa ghi kết quả) hiện trên thẻ trước; rồi trận đang đấu dở trên cloud (mở lại được); rồi
+  // trận chờ đấu đầu hàng (sàn đấu xong hết thì null).
+  const liveMatch = matches.find(
+    (match) => match.id === currentId && match.status !== 'FINISHED',
+  );
   const shownMatch =
     liveMatch ??
     matches.find((match) => match.status === 'FIGHTING') ??

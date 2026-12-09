@@ -15,6 +15,10 @@ export const DAY_PACKAGE_KEY = 'venue:day-package';
 // Id trận sàn đang chấm (giống `slot:<slotId>:match` của MMA; laptop chỉ chạy một sàn nên bỏ slotId).
 export const SLOT_MATCH_KEY = 'venue:slot:match';
 
+// SET id các trận đã ghi kết quả trên laptop (update_match_result). Gói ngày kéo về trước khi đấu nên vẫn ghi
+// SCHEDULED; DayPackageStore đọc khóa này để coi chúng là FINISHED (thẻ sàn hiện trận kế, không mở lại được).
+export const ENDED_MATCHES_KEY = 'venue:match:ended';
+
 // HASH thông tin trận: status, current_round, timer_round, max_round, has_ot, ot_round, judges, open_id, result (xem matches.utils.ts).
 export const matchDetailKey = (matchId: number) =>
   `venue:match:${matchId}:detail`;
@@ -123,6 +127,9 @@ export const FINISH_TYPES = ['KO', 'TKO', 'SUB'] as const;
 
 // Cảnh cáo tối đa mỗi góc mỗi hiệp; ra biên ≥ 3 thì thua, trừ điểm ≥ 2 thì truất quyền (điểm thắng về 0).
 export const WARNING_MAX = 3;
+// Số đếm tối đa của các trường khác trên phiếu: writer nhận mỗi trường và điểm kỹ thuật (2 × plus_2point + takedown +
+// striking) trong 0–999, chặn ở 99 thì điểm kỹ thuật không vượt 396 và lệnh `round` không bị writer từ chối.
+export const COUNTER_MAX = 99;
 export const SCORE_RULES = { OUT_OF_BOUND_LOSE: 3, MINUS_POINT_DQ: 2 };
 
 // Hiệp phụ (OT): đúng một hiệp sau max_round, thời lượng cố định như OT_ROUND_DURATION_SECONDS của MMA.

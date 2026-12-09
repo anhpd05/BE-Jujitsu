@@ -7,7 +7,8 @@ file, rồi nạp vào Redis local mỗi lần venue khởi động. Không gọ
 ## Dữ liệu sở hữu
 
 - Khóa Redis: `venue:day-package` (không TTL): JSON gói ngày (`IDayPackage` của `@org/messaging`). Đọc thêm
-  `venue:slot:match` (do feature `matches` ghi) để biết trận laptop đang chấm.
+  `venue:slot:match` (do feature `matches` ghi) để biết trận laptop đang chấm, và SET `venue:match:ended` (trận đã ghi
+  kết quả trên laptop): `DayPackageStore.get()` trả các trận đó với status `FINISHED` vì gói kéo trước khi đấu.
 - File `DAY_PACKAGE_FILE` (mặc định `apps/scoring-venue/data/day-package-<eventId>-<day>.json`, git ignore).
 
 ## API
@@ -31,7 +32,7 @@ file, rồi nạp vào Redis local mỗi lần venue khởi động. Không gọ
   không phải JSON hoặc thiếu `event_id`, `day`, `slots` thì app dừng.
 - `GET /mats`: gói đang giữ khác `eventId`/`day` được hỏi hoặc chưa có gói → `[]`. Khung giờ và giờ dự kiến tính theo
   `MATCH_MINUTES` (15 phút mỗi trận) vì gói ngày không mang số phút của sàn.
-- Thẻ sàn: trận laptop đang chấm (`venue:slot:match`) hiện trước và `live: true`, không tính vào `waiting`; không có
-  thì trận `FIGHTING` đầu tiên (đấu dở trên cloud), rồi `SCHEDULED` đầu tiên. `/matches/:id/next`: trận `SCHEDULED`
-  đầu tiên đứng sau trận đó trong cùng sàn, hết hàng → `null`.
+- Thẻ sàn: trận laptop đang chấm (`venue:slot:match`, chưa ghi kết quả) hiện trước và `live: true`, không tính vào
+  `waiting`; không có (hoặc trận đó đã có kết quả) thì trận `FIGHTING` đầu tiên (đấu dở trên cloud), rồi `SCHEDULED`
+  đầu tiên. `/matches/:id/next`: trận `SCHEDULED` đầu tiên đứng sau trận đó trong cùng sàn, hết hàng → `null`.
 - Trận không có trong gói → 404 `MATCH_NOT_IN_DAY_PACKAGE`. Route trả `null` gửi JSON `null` (không để body rỗng).

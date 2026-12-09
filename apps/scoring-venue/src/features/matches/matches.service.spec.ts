@@ -4,11 +4,13 @@ import type {
   IDayPackageMatch,
 } from '@org/messaging/scoring-competition.contract';
 import {
+  ENDED_MATCHES_KEY,
   judgeScoreKey,
   OUTBOX_KEY,
   roundTimerKey,
   SLOT_MATCH_KEY,
 } from '../../common/constants';
+import { markEnded } from '../day-package/day-package.mapper';
 import type { DayPackageStore } from '../day-package/day-package.store';
 import { JudgesService } from './judges.service';
 import {
@@ -29,6 +31,7 @@ function fakeRedis() {
   const strings = new Map<string, string>();
   const hashes = new Map<string, Record<string, string>>();
   const lists = new Map<string, string[]>();
+  const sets = new Map<string, Set<string>>();
   const listOf = (key: string) => lists.get(key) ?? [];
   const write = {
     set: (key: string, value: string, options?: { NX?: boolean }) => {
@@ -66,6 +69,8 @@ function fakeRedis() {
       lists.set(key, [...listOf(key), value]),
     lTrim: (key: string, start: number, stop: number) =>
       lists.set(key, listOf(key).slice(start, stop + 1)),
+    sAdd: (key: string, member: string) =>
+      sets.set(key, new Set([...(sets.get(key) ?? []), member])),
   };
   // down = true: mọi lệnh đọc ném lỗi, giả Redis mất kết nối.
   const status = { down: false };
@@ -73,6 +78,7 @@ function fakeRedis() {
     status,
     strings,
     lists,
+    sets,
     get: async (key: string) => {
       if (status.down) throw new Error('Redis mất kết nối');
       return strings.get(key) ?? null;
@@ -133,7 +139,12 @@ const dayPackage = {
 
 function setup(redis = fakeRedis()) {
   const store = {
-    get: async () => dayPackage,
+    // Như DayPackageStore.get: trận đã ghi kết quả trên laptop mang status FINISHED.
+    get: async () =>
+      markEnded(
+        dayPackage,
+        new Set([...(redis.sets.get(ENDED_MATCHES_KEY) ?? [])].map(Number)),
+      ),
     currentMatchId: async () => {
       const stored = redis.strings.get(SLOT_MATCH_KEY);
       return stored === undefined ? null : Number(stored);
@@ -460,7 +471,7 @@ describe('Duyệt hiệp, sửa điểm, màn chiếu, hiệp phụ, đặt lạ
   it('duyệt hiệp 1: ghế đã gửi được duyệt, ghế chưa gửi bị bỏ qua, bảng điểm sang hiệp 2, xếp lệnh round', async () => {
     const { service, scores, j1, j2 } = await seated();
     await score(scores, j1, 1, 'red_takedown', 3);
-    expect(await scores.approve(1)).toEqual({ ok: true, skipped: [j2] });
+    expect(await scores.approve(21, 1)).toEqual({ ok: true, skipped: [j2] });
 
     const { state } = await service.stateEvent();
     expect(state?.round).toBe(2);
@@ -484,13 +495,18 @@ describe('Duyệt hiệp, sửa điểm, màn chiếu, hiệp phụ, đặt lạ
     });
 
     // Duyệt lại hiệp 1, duyệt trước hiệp 3, ghế bị bỏ qua gửi phiếu hiệp 1: đều bị từ chối.
-    expect(await scores.approve(1)).toEqual({
+    expect(await scores.approve(21, 1)).toEqual({
       ok: false,
       code: 'ROUND_APPROVED',
     });
-    expect(await scores.approve(3)).toEqual({
+    expect(await scores.approve(21, 3)).toEqual({
       ok: false,
       code: 'ROUND_NOT_CURRENT',
+    });
+    // Nút bấm từ màn của trận khác (hộp thoại cũ) không ghi vào trận đang chấm.
+    expect(await scores.approve(24, 2)).toEqual({
+      ok: false,
+      code: 'STALE_COMMAND',
     });
     expect(await scores.submit(j2, 1)).toEqual({
       ok: false,
@@ -503,7 +519,7 @@ describe('Duyệt hiệp, sửa điểm, màn chiếu, hiệp phụ, đặt lạ
     await score(scores, j1, 1, 'red_takedown', 1);
     await scores.reopen(j1, 1);
     await scores.scoreUpdate(j1, { round: 1, field: 'red_takedown', value: 4 });
-    await scores.approve(1);
+    await scores.approve(21, 1);
     const { state } = await service.stateEvent();
     expect(state?.rounds[1].J1).toMatchObject({
       state: 'approved',
@@ -513,9 +529,9 @@ describe('Duyệt hiệp, sửa điểm, màn chiếu, hiệp phụ, đặt lạ
 
   it('hiệp chính cuối đã duyệt: bảng điểm đứng ở hiệp cuối, ghế bị bỏ qua không ghi thêm được', async () => {
     const { service, scores, j1, j2 } = await seated();
-    await scores.approve(1);
+    await scores.approve(21, 1);
     await score(scores, j1, 2, 'red_striking', 2);
-    await scores.approve(2);
+    await scores.approve(21, 2);
     expect((await service.stateEvent()).state?.round).toBe(2);
     expect(
       await scores.scoreUpdate(j2, {
@@ -524,7 +540,7 @@ describe('Duyệt hiệp, sửa điểm, màn chiếu, hiệp phụ, đặt lạ
         value: 1,
       }),
     ).toEqual({ ok: false, code: 'SHEET_APPROVED' });
-    expect(await scores.approve(2)).toEqual({
+    expect(await scores.approve(21, 2)).toEqual({
       ok: false,
       code: 'ROUND_APPROVED',
     });
@@ -533,14 +549,17 @@ describe('Duyệt hiệp, sửa điểm, màn chiếu, hiệp phụ, đặt lạ
   it('chưa ghế nào → NO_JUDGES', async () => {
     const { service, scores } = setup();
     await service.open(21, 'open-a');
-    expect(await scores.approve(1)).toEqual({ ok: false, code: 'NO_JUDGES' });
+    expect(await scores.approve(21, 1)).toEqual({
+      ok: false,
+      code: 'NO_JUDGES',
+    });
   });
 
   it('sửa điểm thắng ghế đã duyệt: màn hình, phiếu, lệnh round gửi lại đều theo điểm mới', async () => {
     const { redis, service, scores, j1 } = await seated();
     await score(scores, j1, 1, 'red_takedown', 3);
-    await scores.approve(1);
-    expect(await scores.edit({ round: 1, position: 1, red: 8 })).toEqual({
+    await scores.approve(21, 1);
+    expect(await scores.edit(21, { round: 1, position: 1, red: 8 })).toEqual({
       ok: true,
     });
     const { state } = await service.stateEvent();
@@ -554,11 +573,11 @@ describe('Duyệt hiệp, sửa điểm, màn chiếu, hiệp phụ, đặt lạ
       round: 1,
       body: { judges: [{ seat: 'J1', red: { winning: 8 } }, { seat: 'J2' }] },
     });
-    expect(await scores.edit({ round: 1, position: 2, red: 8 })).toEqual({
+    expect(await scores.edit(21, { round: 1, position: 2, red: 8 })).toEqual({
       ok: false,
       code: 'SEAT_NOT_APPROVED',
     });
-    expect(await scores.edit({ round: 2, position: 1, red: 8 })).toEqual({
+    expect(await scores.edit(21, { round: 2, position: 1, red: 8 })).toEqual({
       ok: false,
       code: 'ROUND_NOT_APPROVED',
     });
@@ -566,10 +585,10 @@ describe('Duyệt hiệp, sửa điểm, màn chiếu, hiệp phụ, đặt lạ
 
   it('bật màn chiếu chỉ cho hiệp đã duyệt', async () => {
     const { service, scores } = await seated();
-    await scores.approve(1);
-    expect(await scores.confirm(1, true)).toEqual({ ok: true });
+    await scores.approve(21, 1);
+    expect(await scores.confirm(21, 1, true)).toEqual({ ok: true });
     expect((await service.stateEvent()).state?.rounds[1].display).toBe(true);
-    expect(await scores.confirm(2, true)).toEqual({
+    expect(await scores.confirm(21, 2, true)).toEqual({
       ok: false,
       code: 'ROUND_NOT_APPROVED',
     });
@@ -578,14 +597,14 @@ describe('Duyệt hiệp, sửa điểm, màn chiếu, hiệp phụ, đặt lạ
   it('hiệp phụ: cần duyệt hiệp chính cuối; chưa hòa thì hỏi lại; force thì tạo, chỉ một lần', async () => {
     const { service, scores, j1 } = await seated();
     await score(scores, j1, 1, 'red_takedown', 3);
-    await scores.approve(1);
-    expect(await service.startOt(false)).toEqual({
+    await scores.approve(21, 1);
+    expect(await service.startOt(21, false)).toEqual({
       ok: false,
       code: 'ROUNDS_NOT_APPROVED',
     });
-    await scores.approve(2);
+    await scores.approve(21, 2);
     // J1 nghiêng đỏ, J2 bị bỏ qua cả hai hiệp: 1/1 phiếu là đa số → đỏ thắng, chưa hòa.
-    expect(await service.startOt(false)).toEqual({
+    expect(await service.startOt(21, false)).toEqual({
       ok: false,
       code: 'OT_CONFIRM_REQUIRED',
       verdict: 'RED',
@@ -593,7 +612,7 @@ describe('Duyệt hiệp, sửa điểm, màn chiếu, hiệp phụ, đặt lạ
       blueVotes: 0,
       drawVotes: 0,
     });
-    expect(await service.startOt(true)).toEqual({ ok: true });
+    expect(await service.startOt(21, true)).toEqual({ ok: true });
     const { state } = await service.stateEvent();
     expect(state).toMatchObject({
       round: 3,
@@ -604,7 +623,7 @@ describe('Duyệt hiệp, sửa điểm, màn chiếu, hiệp phụ, đặt lạ
       status: 'IDLE',
     });
     expect(Object.keys(state?.rounds ?? {})).toEqual(['1', '2', 'OT']);
-    expect(await service.startOt(true)).toEqual({
+    expect(await service.startOt(21, true)).toEqual({
       ok: false,
       code: 'OT_ALREADY_USED',
     });
@@ -617,7 +636,7 @@ describe('Duyệt hiệp, sửa điểm, màn chiếu, hiệp phụ, đặt lạ
       { matchId: 21, round: 1 },
       { type: 'timer_adjust', seconds: -30 },
     );
-    expect(await service.resetAll()).toEqual({ ok: true });
+    expect(await service.resetAll(21)).toEqual({ ok: true });
     expect(timerOf(redis)).toMatchObject({
       status: 'IDLE',
       mainTimer: { durationSeconds: 180, accumulated: 0 },
@@ -627,8 +646,8 @@ describe('Duyệt hiệp, sửa điểm, màn chiếu, hiệp phụ, đặt lạ
       'Đặt lại toàn trận',
     );
 
-    await scores.approve(1);
-    expect(await service.resetAll()).toEqual({
+    await scores.approve(21, 1);
+    expect(await service.resetAll(21)).toEqual({
       ok: false,
       code: 'ROUNDS_APPROVED',
     });
@@ -645,7 +664,7 @@ describe('Duyệt hiệp, sửa điểm, màn chiếu, hiệp phụ, đặt lạ
       win_method_desc: '',
     });
     if (!result) throw new Error('payload hợp lệ bị từ chối');
-    expect(await service.updateResult(result)).toEqual({ ok: true });
+    expect(await service.updateResult(21, result)).toEqual({ ok: true });
 
     const { state } = await service.stateEvent();
     expect(state).toMatchObject({ ended: true, result, status: 'PAUSED' });
@@ -673,14 +692,19 @@ describe('Duyệt hiệp, sửa điểm, màn chiếu, hiệp phụ, đặt lạ
         value: 1,
       }),
     ).toEqual({ ok: false, code: 'MATCH_ENDED' });
-    expect(await service.updateResult(result)).toEqual({
+    expect(await service.updateResult(21, result)).toEqual({
       ok: false,
       code: 'MATCH_ENDED',
     });
+    // Trận đã có kết quả không mở lại được (gói ngày vẫn ghi SCHEDULED); trận kế của sàn mở được.
     await expect(service.open(24, 'open-b')).resolves.toMatchObject({
       matchId: '24',
       ended: false,
     });
+    expect(await service.updateResult(24, result)).toEqual({ ok: true });
+    await expect(service.open(21, 'open-c')).rejects.toThrow(
+      'MATCH_NOT_OPENABLE',
+    );
     timers.onModuleDestroy();
   });
 });
