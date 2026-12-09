@@ -118,7 +118,7 @@ Mỗi service là một app Nx, một process NestJS, sở hữu kho dữ liệu
 | ------------- | ------------------------------------- | ---------------------------------------------------------------------------------------------- | --------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------ |
 | `gateway`     | 3000 trên VPS, 3100 máy dev           | Điểm vào duy nhất: kiểm JWT, CORS, proxy, rate limit, timeout 10 s. Không có nghiệp vụ         | không có                                                  | **Đã làm**                                                                                                               |
 | `identity`    | 3001                                  | Tài khoản, vai trò, phân quyền, cấp JWT RS256, JWKS, phiên đăng nhập, chặn dò mật khẩu         | Postgres `identity_db`, `redis-identity`                  | **Đã làm** (auth, session, permissions; roles/users/admins mới có entity và repository)                                  |
-| `competition` | 3002 (+ TCP 4002)                     | Giải đấu, vận động viên, sơ đồ nhánh, lịch, kết quả chính thức, nội dung                       | Postgres `competition_db`, Mongo `competition_content_db` | Có khung nền (env, DB, health, guard JWKS) và 5 feature: `clubs/`, `athletes/`, `disciplines/`, `events/`, `categories/` |
+| `competition` | 3002 (+ TCP 4002)                     | Giải đấu, vận động viên, sơ đồ nhánh, lịch, kết quả chính thức, nội dung                       | Postgres `competition_db`, Mongo `competition_content_db` | Có khung nền (env, DB, health, guard JWKS), feature CLB, VĐV, giải, hạng mục, đăng ký, sơ đồ, trận, lịch, trọng tài; nghe S1 + gói ngày qua TCP 4002, E1 qua RabbitMQ |
 | `commerce`    | 3004                                  | Vé, giữ chỗ, đơn hàng, saga thanh toán SePay, hoàn tiền                                        | Postgres `commerce_db`, Redis                             | Cửa hàng: `products/`, `cart/`, `orders/`, `payments/` (cổng SePay, IPN, job hết hạn); chưa có vé                        |
 | `scoring`     | writer 3005, live 3003, venue tại sân | Một codebase, ba vai trò: ghi điểm, phát điểm trực tiếp (Socket.IO), chấm điểm offline tại sân | Mongo `scoring_db`, Redis                                 | Còn khung Nx (compose đang chạy cổng 3005)                                                                               |
 
@@ -131,9 +131,12 @@ Mô tả ngắn từng service:
   lệnh CLI: `nx run identity:migrate` (chạy migration) và `nx run identity:seed` (tạo role và tài khoản SUPER_ADMIN
   đầu tiên từ `SEED_SUPER_ADMIN_*`).
 - **competition** (`apps/competition`): khung nền giống identity (kiểm env, TypeORM `competition_db`, `/health`, guard
-  kiểm JWT bằng JWKS) và 5 feature `clubs/`, `athletes/`, `disciplines/`, `events/`, `categories/`, lệnh
+  kiểm JWT bằng JWKS) và các feature `clubs/`, `athletes/`, `disciplines/`, `events/`, `categories/`, `registrations/`,
+  `brackets/`, `matches/`, `schedules/`, `referees/`, `event-referees/`, `videos/`, lệnh
   `nx run competition:migrate`. Route admin dưới `/api/competition/admin/...`, route công khai của fan dưới
   `/public/...`; quyền theo mã trong danh mục chung nên gán được cho role. API chi tiết: [api-competition.md](api-competition.md).
+  Từ đợt 2 competition còn nghe scoring: S1 và gói ngày qua TCP 4002 (`matches.tcp.controller.ts`,
+  `schedules.tcp.controller.ts`), E1 qua RabbitMQ (`matches.consumer.ts`); hợp đồng ở [api-competition.md](api-competition.md) mục 12.
 - **commerce** (`apps/commerce`): khung giống competition (kiểm env, TypeORM `commerce_db`, `/health`, guard JWKS, kiểm
   route admin, job `@nestjs/schedule`) và 4 feature cửa hàng `products/`, `cart/`, `orders/`, `payments/` (cổng
   thanh toán SePay), lệnh `nx run commerce:migrate`. API chi tiết: [api-commerce.md](api-commerce.md); luồng mua hàng cho fan: [api-commerce-user.md](api-commerce-user.md).
@@ -144,7 +147,7 @@ Gợi ý chia feature cho service chưa viết (chưa chốt, xem `rules/cau-tru
 
 | Service       | Feature gợi ý                                                                                                                                                                                                                 |
 | ------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `competition` | Đã có `clubs/`, `athletes/`, `disciplines/`, `events/`, `categories/`. Gợi ý tiếp: `registrations/` (đăng ký, cân), `brackets/`, `schedules/` (ngày thi đấu, phát E2 qua outbox), `results/` (nhận E1), `contents/` (MongoDB) |
+| `competition` | Đã có `clubs/`, `athletes/`, `disciplines/`, `events/`, `categories/`, `registrations/`, `brackets/`, `matches/` (`matches.consumer.ts` nhận E1, `matches.tcp.controller.ts` nhận S1), `schedules/` (`schedules.tcp.controller.ts` trả gói ngày). Gợi ý tiếp: phát E2 qua outbox, `contents/` (MongoDB) |
 | `commerce`    | Đã có `products/`, `cart/`, `orders/`, `payments/` (cửa hàng). Gợi ý tiếp: `tickets/` (vé, giữ chỗ), `orders/` nhận E2, hoàn tiền tự động qua API SePay                                                                       |
 | `scoring`     | `matches/` (mở trận, ghi điểm, phát E1), `live/` (Socket.IO), `venue-sync/`                                                                                                                                                   |
 
@@ -156,7 +159,7 @@ Danh sách đóng, không thêm kiểu mới khi chưa bàn với nhóm:
 
 | Mã  | Kiểu                            | Hướng                                  | Mục đích                          |
 | --- | ------------------------------- | -------------------------------------- | --------------------------------- |
-| S1  | TCP đồng bộ (3 s)               | scoring writer → competition           | Mở trận, hủy lần mở trận          |
+| S1  | TCP đồng bộ (3 s)               | scoring writer → competition           | Mở trận, hủy lần mở trận, lấy gói dữ liệu một ngày |
 | S2  | TCP đồng bộ (3 s)               | commerce → competition                 | Truy vấn trạng thái ngày thi đấu  |
 | E1  | RabbitMQ                        | scoring → competition                  | Trận đã chốt kết quả              |
 | E2  | RabbitMQ + transactional outbox | competition → commerce                 | Ngày thi đấu bị hủy hoặc đổi lịch |
@@ -170,9 +173,22 @@ Ba nguyên tắc:
 2. **Mọi lời gọi ra ngoài service đều có timeout**; chỉ retry ở một tầng.
 3. **Luồng nhiều bước** (mua vé, mở trận, hủy ngày thi đấu) dùng saga hoặc bước bù trừ.
 
-Tên message TCP, tên queue đặt ở `libs/constants`; kiểu dữ liệu gửi qua lại đặt ở `libs/contracts`. Hai lib này hiện
-gần như trống (mục 8), sẽ có nội dung khi viết các luồng trên. Cách xử lý RabbitMQ (quorum queue, DLQ, `reject` thay
-`nack`) ở `rules/ha-tang-docker.md`.
+Mọi thứ hai service nói với nhau qua TCP/RabbitMQ (tên lệnh, tên queue, khuôn dữ liệu) nằm ở **một file cho mỗi cặp
+service**: `libs/messaging/src/lib/<bên-gọi>-<bên-nhận>.contract.ts` (ví dụ `scoring-competition.contract.ts`). Cách
+gửi nhận dùng chung (quorum queue + DLQ, ack/nack, đổi lỗi TCP thành `{ code, status }`, kiểm payload) ở
+`libs/messaging/src/lib/rabbitmq-tcp.transport.ts`. `libs/constants` chỉ giữ hằng số nhiều service dùng không phải tên
+message; `libs/contracts` giữ `error-body`, `permissions`. Cách xử lý RabbitMQ (quorum queue, DLQ; lỗi hạ tầng
+`reject(msg, true)`, lỗi nghiệp vụ `nack(msg, false, false)`, cấm `nack` có requeue) ở `rules/ha-tang-docker.md`.
+
+Từ đợt 2, competition nghe:
+
+- **S1** qua TCP 4002: `match.start`, `match.abort`, `day-package.get`. Cổng 4002 không có xác thực nên chỉ mở trong
+  mạng nội bộ (máy dev nghe `127.0.0.1`, Docker không publish cổng ra host).
+- **E1** qua queue `competition.match-finished` (tin lỗi vào `competition.match-finished.dlq`). Luật: kết quả từ sân luôn
+  được ghi (đè cả kết quả BTC nhập tay), tin trùng đúng kết quả đang lưu thì bỏ qua, chỉ nhận trận đã nằm trong lịch công
+  bố. Chỉ được có **một** competition nghe queue chung.
+
+Chi tiết lệnh, khuôn dữ liệu, mã lỗi: [api-competition.md](api-competition.md) mục 12.
 
 ---
 
@@ -411,8 +427,8 @@ Thư mục, file: kebab-case.
 | Code                                                   | Chỗ                                                             |
 | ------------------------------------------------------ | --------------------------------------------------------------- |
 | Hằng số chỉ app này dùng                               | `src/common/constants.ts`                                       |
-| Hằng số, tên message TCP, tên queue nhiều service dùng | `libs/constants`                                                |
-| Kiểu dữ liệu gửi qua TCP/RabbitMQ giữa service         | `libs/contracts`                                                |
+| Tên lệnh, tên queue, khuôn dữ liệu giữa hai service    | `libs/messaging/src/lib/<bên-gọi>-<bên-nhận>.contract.ts`       |
+| Hằng số nhiều service dùng (không phải tên message)    | `libs/constants`                                                |
 | Guard, decorator quyền                                 | `libs/guards`                                                   |
 | Decorator validation tự viết                           | `src/common/validators.ts`                                      |
 | Biến môi trường                                        | `src/config/env.validation.ts`                                  |
@@ -456,7 +472,7 @@ Service      nghiệp vụ: kiểm trùng, kiểm trạng thái, ghép dữ li�
 | `utils`         | `@org/utils/utils`                                                                                    | Mới là khung                                                                                                 |
 | `decorators`    |                                                                                                       | Mới là khung (`DecoratorsModule` rỗng)                                                                       |
 | `interceptors`  |                                                                                                       | Mới là khung                                                                                                 |
-| `messaging`     |                                                                                                       | Mới là khung (`MessagingModule` rỗng); sẽ chứa phần RabbitMQ/TCP                                             |
+| `messaging`     | `@org/messaging/scoring-competition.contract`, `@org/messaging/rabbitmq-tcp.transport`                | **Đã có code thật.** Hợp đồng scoring ↔ competition (tên lệnh, queue, khuôn dữ liệu); đường truyền: `QuorumRmqServer` (tự khai DLQ), `RmqSettleFilter`, `RpcErrorCodeFilter`, `createRpcValidationPipe` |
 
 ### 8.1 Quy tắc import: theo từng file, không import cả gói
 
@@ -850,8 +866,8 @@ Tạo app hoặc lib mới bằng generator: `rules/tao-app.md` (chạy `--dry-r
 
 ## 16. Điểm cần lưu ý
 
-1. **Phần lớn nghiệp vụ chưa viết.** `gateway`, `identity` có code thật; `competition` mới có CLB, VĐV, loại hình, giải và hạng mục; `commerce`,
-   `scoring` còn khung Nx; `libs/constants`, `utils`, `decorators`, `interceptors`, `messaging` còn rỗng. Khi viết các phần này bạn là
+1. **Phần lớn nghiệp vụ chưa viết.** `gateway`, `identity` có code thật; `competition` có CLB, VĐV, loại hình, giải, hạng mục, đăng ký, sơ đồ, trận, lịch, S1/E1; `commerce`,
+   `scoring` còn khung Nx; `libs/constants`, `utils`, `decorators`, `interceptors` còn rỗng. Khi viết các phần này bạn là
    người đặt khuôn mẫu đầu tiên, nên bám sát identity và hỏi nhóm khi chưa rõ.
 2. **Tham chiếu ngoài repo.** `rules/kien-truc-code.md` và `rules/cau-truc-app.md` lấy mẫu từ dự án MMA của anhpd (đường
    dẫn `G:\Other computers\...` trên máy anhpd); `rules/ha-tang-docker.md` nhắc tài liệu `Insigh/05-...` ở thư mục

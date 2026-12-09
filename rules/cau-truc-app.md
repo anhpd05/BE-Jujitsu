@@ -117,8 +117,8 @@ Thư mục, file: kebab-case. Tên hàm, biến, hằng theo mục "Đặt tên"
 | Code                                                            | Chỗ                                                                  |
 | --------------------------------------------------------------- | -------------------------------------------------------------------- |
 | Hằng số chỉ app này dùng                                        | `src/common/constants.ts`                                            |
-| Hằng số, tên message TCP, tên queue nhiều service dùng          | `libs/constants`                                                     |
-| Kiểu dữ liệu gửi qua TCP/RabbitMQ giữa service                  | `libs/contracts`                                                     |
+| Tên lệnh, tên queue, khuôn dữ liệu giữa hai service             | `libs/messaging/src/lib/<bên-gọi>-<bên-nhận>.contract.ts`            |
+| Hằng số nhiều service dùng (không phải tên message)             | `libs/constants`                                                     |
 | Guard, decorator quyền (`@Public`, `@UserRoute`, `@AdminRoute`) | `libs/guards`                                                        |
 | Decorator validation tự viết của app                            | `src/common/validators.ts`                                           |
 | Biến môi trường                                                 | `src/config/env.validation.ts`                                       |
@@ -209,6 +209,7 @@ Lấy từ bảng trách nhiệm trong `README.md`. **Là gợi ý, chốt khi v
 - [ ] Một `<feature>.module.ts`, import vào `app/app.module.ts`.
 - [ ] Entity/schema ở `entities/`/`schemas/` của feature; DTO mỗi class một file; không tạo `*.repository.ts`
       (service inject `Repository<Entity>`, module `exports: [TypeOrmModule]` nếu feature khác cần).
-- [ ] Hằng số ở `common/constants.ts` hoặc `libs/constants`; kiểu giữa service ở `libs/contracts`.
+- [ ] Hằng số ở `common/constants.ts` hoặc `libs/constants`; tên lệnh, queue, khuôn dữ liệu giữa service ở
+      `libs/messaging/src/lib/<bên-gọi>-<bên-nhận>.contract.ts`.
 - [ ] `context.md` theo mẫu mục 6.
 - [ ] Chạy checklist [truoc-commit.md](truoc-commit.md).
