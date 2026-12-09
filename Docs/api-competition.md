@@ -874,6 +874,78 @@ vòng tròn không có dòng này. Dòng `warn` luôn có. Lỗi: `404 MATCH_NOT
 `409 MATCH_NOT_READY` (còn thiếu một góc, đang chờ người thắng trận nguồn); `409 BRACKET_NOT_PUBLISHED`;
 `409 NEXT_MATCH_STARTED` (sửa kết quả sẽ đổi người ở trận kế đã đang đấu hoặc đã xong).
 
+### 4.8a Kết quả giải (`/admin/events/:eventId/results`)
+
+| Route                                | Quyền          | Trả                                                                                                    |
+| ------------------------------------ | -------------- | ------------------------------------------------------------------------------------------------------ |
+| `GET /admin/events/:eventId/results` | `MATCHES_LIST` | Bục trao giải, bảng tổng sắp theo CLB, hạng mục đội chưa hỗ trợ, hạng mục có WO. `404 EVENT_NOT_FOUND` |
+
+Chỉ đọc, không có bảng riêng: huy chương tính từ trận mỗi lần gọi (cùng luật với hồ sơ VĐV công khai). Loại trực tiếp: vàng
+thắng chung kết, bạc thua chung kết, đồng cho hai người thua bán kết. Vòng tròn: chỉ trao khi mọi trận đã xong, xếp theo số
+trận thắng rồi số trận thua. Hạng mục **chưa có vàng và bạc** không xuất hiện trong `podiums`. Hạng mục đồng đội (`TEAM`)
+không tính huy chương, nằm ở `unsupported`.
+
+```json
+{
+  "category_count": 24,
+  "podiums": [
+    {
+      "category_id": 7,
+      "name": "Hiện đại Nam 56kg - O18",
+      "discipline_id": 1,
+      "discipline_name": "Hiện đại",
+      "gender": "M",
+      "age_group": "O18",
+      "round_robin": false,
+      "gold": {
+        "name": "Nguyễn Phú Thịnh",
+        "unit": "Công An Nhân Dân",
+        "unit_id": 3,
+        "year": "2003"
+      },
+      "silver": {
+        "name": "Nguyễn Kế Nhon",
+        "unit": "TP. Hồ Chí Minh",
+        "unit_id": 5,
+        "year": "1998"
+      },
+      "bronze": [
+        {
+          "name": "Võ Tiến Đạt",
+          "unit": "Thái Nguyên",
+          "unit_id": 9,
+          "year": "2001"
+        }
+      ]
+    }
+  ],
+  "tally": [
+    {
+      "unit_id": 3,
+      "name": "Công An Nhân Dân",
+      "short_name": "CA",
+      "color": "#e11d48",
+      "gold": 1,
+      "silver": 0,
+      "bronze": 0,
+      "total": 1
+    }
+  ],
+  "unsupported": [
+    {
+      "name": "Duo Nam",
+      "why": "Nội dung đội (Duo): API chưa hỗ trợ tính huy chương cho dạng đội."
+    }
+  ],
+  "walkovers": [
+    { "category_id": 7, "category": "Hiện đại Nam 56kg - O18", "count": 1 }
+  ]
+}
+```
+
+`tally` chỉ có CLB có huy chương, sắp theo vàng, bạc, đồng giảm dần. `year` là năm sinh, rỗng khi VĐV chưa có ngày sinh.
+`walkovers` đếm trận đã xong có `result_type = WALKOVER`, để BTC rà lại huy chương.
+
 ### 4.9 Lịch theo sàn (`/admin/events/:eventId/schedule`, `/admin/events/:eventId/days`)
 
 **Sàn** (mat) là một sàn trong **một ngày** thi đấu, có hàng chờ các trận. Lịch có hai lớp:

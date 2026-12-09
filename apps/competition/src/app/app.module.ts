@@ -21,6 +21,7 @@ import { DisciplinesModule } from '../features/disciplines/disciplines.module';
 import { EventRefereesModule } from '../features/event-referees/event-referees.module';
 import { EventsModule } from '../features/events/events.module';
 import { MatchesModule } from '../features/matches/matches.module';
+import { ResultsModule } from '../features/results/results.module';
 import { RegistrationsModule } from '../features/registrations/registrations.module';
 import { SchedulesModule } from '../features/schedules/schedules.module';
 import { RefereesModule } from '../features/referees/referees.module';
@@ -64,6 +65,7 @@ import { WeighInModule } from '../features/weigh-in/weigh-in.module';
     CategoriesModule,
     MatchesModule,
     BracketsModule,
+    ResultsModule,
     SchedulesModule,
     RegistrationsModule,
     RefereesModule,
