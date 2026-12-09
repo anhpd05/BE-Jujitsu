@@ -9,11 +9,13 @@ import {
   SLOT_MATCH_KEY,
 } from '../../common/constants';
 import type { DayPackageStore } from '../day-package/day-package.store';
-import type { IRoundTimer } from './live-state';
-import { JudgeService } from './judge.service';
-import { LiveService } from './live.service';
+import { JudgesService } from './judges.service';
+import { MatchesService } from './matches.service';
+import { ScoresService } from './scores.service';
+import { TimersService } from './timers.service';
+import type { IRoundTimer } from './types/matches.types';
 
-// Redis giả trong RAM, chỉ các lệnh LiveService dùng; multi() ghi khi exec().
+// Redis giả trong RAM, chỉ các lệnh feature matches dùng; multi() ghi khi exec().
 function fakeRedis() {
   const strings = new Map<string, string>();
   const hashes = new Map<string, Record<string, string>>();
@@ -110,19 +112,18 @@ function setup(redis = fakeRedis()) {
       return stored === undefined ? null : Number(stored);
     },
   } as unknown as DayPackageStore;
-  const service = new LiveService(redis as unknown as RedisClient, store);
-  const judges = new JudgeService(
-    redis as unknown as RedisClient,
-    service,
-    store,
-  );
-  return { redis, service, judges };
+  const client = redis as unknown as RedisClient;
+  const service = new MatchesService(client, store);
+  const timers = new TimersService(client, service);
+  const judges = new JudgesService(client, service, store);
+  const scores = new ScoresService(client, service);
+  return { redis, service, timers, judges, scores };
 }
 
 const timerOf = (redis: { strings: Map<string, string> }) =>
   JSON.parse(redis.strings.get(roundTimerKey(21, 1)) ?? 'null') as IRoundTimer;
 
-describe('LiveService.open', () => {
+describe('MatchesService.open', () => {
   it('mở trận: ghi các khóa trận, con trỏ sàn và đúng một lệnh open', async () => {
     const { redis, service } = setup();
     const view = await service.open(21, 'open-a');
@@ -164,34 +165,34 @@ describe('LiveService.open', () => {
   });
 });
 
-describe('LiveService đồng hồ', () => {
+describe('TimersService (đồng hồ hiệp)', () => {
   const target = { matchId: 21, round: 1 };
   afterEach(() => jest.useRealTimers());
 
   it('chưa mở trận → NO_MATCH_OPEN', async () => {
-    const { service } = setup();
-    expect(await service.command(target, { type: 'timer_start' })).toEqual({
+    const { timers } = setup();
+    expect(await timers.command(target, { type: 'timer_start' })).toEqual({
       ok: false,
       code: 'NO_MATCH_OPEN',
     });
   });
 
   it('nút nhắm hiệp hoặc trận khác đồng hồ hiện hành → STALE_COMMAND, không ghi', async () => {
-    const { redis, service } = setup();
+    const { redis, service, timers } = setup();
     await service.open(21, 'open-a');
     expect(
-      await service.command({ matchId: 21, round: 2 }, { type: 'timer_start' }),
+      await timers.command({ matchId: 21, round: 2 }, { type: 'timer_start' }),
     ).toEqual({ ok: false, code: 'STALE_COMMAND' });
     expect(timerOf(redis).status).toBe('IDLE');
   });
 
   it('bắt đầu rồi tới mốc: hẹn giờ tự chốt hết giờ, ghi nhật ký, báo tab', async () => {
     jest.useFakeTimers({ now: 1_000_000 });
-    const { redis, service } = setup();
+    const { redis, service, timers } = setup();
     const changed = jest.fn();
     service.onChange(changed);
     await service.open(21, 'open-a');
-    expect(await service.command(target, { type: 'timer_start' })).toEqual({
+    expect(await timers.command(target, { type: 'timer_start' })).toEqual({
       ok: true,
     });
     expect(timerOf(redis).status).toBe('RUNNING');
@@ -205,33 +206,33 @@ describe('LiveService đồng hồ', () => {
     expect(state?.logs[0][3]).toBe('Hết giờ hiệp 1');
     // open, start, hết giờ
     expect(changed).toHaveBeenCalledTimes(3);
-    service.onModuleDestroy();
+    timers.onModuleDestroy();
   });
 
   it('venue khởi động lại khi đồng hồ đang chạy: quá hạn thì chốt hết giờ ngay, chưa thì chạy tiếp tới mốc', async () => {
     jest.useFakeTimers({ now: 1_000_000 });
     const before = setup();
     await before.service.open(21, 'open-a');
-    await before.service.command(target, { type: 'timer_start' });
-    before.service.onModuleDestroy();
+    await before.timers.command(target, { type: 'timer_start' });
+    before.timers.onModuleDestroy();
 
     // Khởi động lại sau 60 giây: còn 120 giây, đồng hồ vẫn chạy.
     jest.setSystemTime(1_060_000);
     const after = setup(before.redis);
-    await after.service.onApplicationBootstrap();
+    await after.timers.onApplicationBootstrap();
     expect(timerOf(after.redis).status).toBe('RUNNING');
     await jest.advanceTimersByTimeAsync(119_000);
     expect(timerOf(after.redis).status).toBe('RUNNING');
     await jest.advanceTimersByTimeAsync(1_000);
     expect(timerOf(after.redis).status).toBe('STOPPED');
-    after.service.onModuleDestroy();
+    after.timers.onModuleDestroy();
   });
 
   it('Redis mất kết nối đúng lúc hết giờ: thử lại tới khi ghi được, chốt hết giờ đúng một lần', async () => {
     jest.useFakeTimers({ now: 1_000_000 });
-    const { redis, service } = setup();
+    const { redis, service, timers } = setup();
     await service.open(21, 'open-a');
-    await service.command(target, { type: 'timer_start' });
+    await timers.command(target, { type: 'timer_start' });
     redis.status.down = true;
     await jest.advanceTimersByTimeAsync(183_000);
     expect(timerOf(redis).status).toBe('RUNNING');
@@ -242,13 +243,16 @@ describe('LiveService đồng hồ', () => {
     const { state } = await service.stateEvent();
     const timeUps = state?.logs.filter((line) => line[3] === 'Hết giờ hiệp 1');
     expect(timeUps).toHaveLength(1);
-    service.onModuleDestroy();
+    timers.onModuleDestroy();
   });
 });
 
-describe('JudgeService (ghép ghế + phiếu điểm)', () => {
+describe('JudgesService + ScoresService (ghép ghế, phiếu điểm)', () => {
   // Bàn tạo PIN, máy gửi PIN + ghế, bàn duyệt; trả judgeId của ghế.
-  async function seat(judges: JudgeService, position: number): Promise<string> {
+  async function seat(
+    judges: JudgesService,
+    position: number,
+  ): Promise<string> {
     const { pin, judgeId } = await judges.createPin();
     const submitted = await judges.submitPin(
       `socket-${position}`,
@@ -294,12 +298,12 @@ describe('JudgeService (ghép ghế + phiếu điểm)', () => {
   });
 
   it('J2 chấm chỉ vào phiếu của J2; máy không còn ngồi ghế hay hiệp cũ bị từ chối', async () => {
-    const { service, judges } = setup();
+    const { service, judges, scores } = setup();
     await service.open(21, 'open-a');
     const j1 = await seat(judges, 1);
     const j2 = await seat(judges, 2);
     expect(
-      await judges.scoreUpdate(j2, {
+      await scores.scoreUpdate(j2, {
         round: 1,
         field: 'red_takedown',
         value: 2,
@@ -310,7 +314,7 @@ describe('JudgeService (ghép ghế + phiếu điểm)', () => {
     expect(state?.rounds[1].J1?.red.td).toBe(0);
 
     expect(
-      await judges.scoreUpdate(j2, {
+      await scores.scoreUpdate(j2, {
         round: 2,
         field: 'red_takedown',
         value: 1,
@@ -318,7 +322,7 @@ describe('JudgeService (ghép ghế + phiếu điểm)', () => {
     ).toEqual({ ok: false, code: 'ROUND_STALE' });
     await judges.remove(1);
     expect(
-      await judges.scoreUpdate(j1, {
+      await scores.scoreUpdate(j1, {
         round: 1,
         field: 'red_takedown',
         value: 1,
@@ -327,23 +331,23 @@ describe('JudgeService (ghép ghế + phiếu điểm)', () => {
   });
 
   it('gửi phiếu → bàn thấy "Chờ duyệt", không sửa được nữa; mở lại thì sửa tiếp', async () => {
-    const { service, judges } = setup();
+    const { service, judges, scores } = setup();
     await service.open(21, 'open-a');
     const j2 = await seat(judges, 2);
-    expect(await judges.submit(j2, 1)).toEqual({ ok: true });
+    expect(await scores.submit(j2, 1)).toEqual({ ok: true });
     const { state } = await service.stateEvent();
     expect(state?.rounds[1].J2?.state).toBe('sent');
     expect(state?.logs[0].slice(1)).toEqual(['J2', 'J2', 'J2 gửi điểm hiệp 1']);
     expect(
-      await judges.scoreUpdate(j2, {
+      await scores.scoreUpdate(j2, {
         round: 1,
         field: 'red_striking',
         value: 1,
       }),
     ).toEqual({ ok: false, code: 'SHEET_SUBMITTED' });
-    expect(await judges.reopen(j2, 1)).toEqual({ ok: true });
+    expect(await scores.reopen(j2, 1)).toEqual({ ok: true });
     expect(
-      await judges.scoreUpdate(j2, {
+      await scores.scoreUpdate(j2, {
         round: 1,
         field: 'red_striking',
         value: 1,

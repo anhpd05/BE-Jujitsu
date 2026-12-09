@@ -7,7 +7,7 @@ file, rồi nạp vào Redis local mỗi lần venue khởi động. Không gọ
 ## Dữ liệu sở hữu
 
 - Khóa Redis: `venue:day-package` (không TTL): JSON gói ngày (`IDayPackage` của `@org/messaging`). Đọc thêm
-  `venue:slot:match` (do feature `live` ghi) để biết trận laptop đang chấm.
+  `venue:slot:match` (do feature `matches` ghi) để biết trận laptop đang chấm.
 - File `DAY_PACKAGE_FILE` (mặc định `apps/scoring-venue/data/day-package-<eventId>-<day>.json`, git ignore).
 
 ## API

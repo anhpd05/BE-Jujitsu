@@ -1,8 +1,23 @@
-# Live
+# Matches
 
-Trận laptop đang chấm: mở trận, đồng hồ hiệp, giữ dữ liệu trong Redis local, phát trạng thái cho mọi tab (bàn trọng tài
-chính, Tablet, Display 1–3) qua Socket.IO. Lệnh lên cloud không gọi mạng ngay mà xếp vào outbox (lát gửi thật đọc hàng
-này).
+Trận laptop đang chấm: mở trận, đồng hồ hiệp, ghép ghế giám định, phiếu điểm; giữ dữ liệu trong Redis local, phát
+trạng thái cho mọi tab (bàn trọng tài chính, Tablet, máy giám định, Display 1–3) qua Socket.IO. Lệnh lên cloud không
+gọi mạng ngay mà xếp vào outbox (lát gửi thật đọc hàng này).
+
+## File
+
+| File                     | Việc                                                                                                    |
+| ------------------------ | ------------------------------------------------------------------------------------------------------- |
+| `matches.service.ts`     | Mở trận, đọc các khóa của trận, outbox, giám định online, hàng lệnh tuần tự `exclusive`                 |
+| `timers.service.ts`      | Lệnh `timer_*`, hẹn giờ hết hiệp, khôi phục khi khởi động lại; hàm thuần đồng hồ ở cuối                 |
+| `judges.service.ts`      | Tạo PIN, `submit_pin`, duyệt / từ chối / gỡ ghế, phiên ghế                                              |
+| `scores.service.ts`      | `score_update/submit/reopen`; `computeDerived` và luật phiếu của MMA ở cuối file                        |
+| `matches.controller.ts`  | `POST /matches/:id/open`, `GET /outbox`                                                                 |
+| `judges.controller.ts`   | `POST /pins`                                                                                            |
+| `matches.gateway.ts`     | Socket: xác thực vai, phát `state`, nhận mọi lệnh                                                       |
+| `matches.utils.ts`       | Hàm thuần nhiều service dùng: dữ liệu trận mới, đổi HASH detail, phiếu mặc định, `toMatchView`, nhật ký |
+| `types/matches.types.ts` | Kiểu dữ liệu Redis, màn hình FE, lệnh, mã từ chối                                                       |
+| `*.spec.ts`              | `matches.service.spec.ts` chạy cả 4 service trên Redis giả; spec khác kiểm hàm thuần                    |
 
 ## Dữ liệu sở hữu
 
@@ -25,8 +40,8 @@ Khóa đặt theo mẫu của hệ MMA (`Docs/core-cham-diem.md` mục 4.2), pre
 
 Đồng hồ lưu mốc như MMA: `{durationSeconds, lastStartedAt (epoch ms, chỉ có khi chạy), accumulated}`; còn lại =
 `durationSeconds − (accumulated + (now − lastStartedAt) / 1000)`. Redis chỉ ghi khi có lệnh hoặc hết giờ.
-`toLiveView` (`live-state.ts`) ghép các khóa thành hình dạng `LiveState` của FE (`rem = durationSeconds − accumulated`,
-`t0 = lastStartedAt` khi chạy) để màn hình không phải đổi.
+`toMatchView` (`matches.utils.ts`) ghép các khóa thành hình dạng `LiveState` của FE (`rem = durationSeconds −
+accumulated`, `t0 = lastStartedAt` khi chạy) để màn hình không phải đổi.
 
 ## API
 

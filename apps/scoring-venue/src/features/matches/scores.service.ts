@@ -1,62 +1,108 @@
-// Phiếu điểm một ghế một hiệp, luật chép từ lõi chấm MMA (mma-be: config/constants/redis.js SCORE_DEFAULTS,
-// helpers/socket/on-update-score.js computeDerived). Hàm thuần trên HASH Redis (mọi giá trị là chuỗi), không đọc Redis.
-// Thêm so với MMA: red_/blue_finish_type (KO | TKO | SUB | rỗng) để bảng chấm hiện đúng nút giám định đã bấm;
-// red_/blue_finishes vẫn như MMA (1 = góc này thắng sớm): ghi trực tiếp 0 | 1 được như MMA, chọn finish_type thì venue
-// đặt theo.
+import { Inject, Injectable } from '@nestjs/common';
+import {
+  REDIS_CLIENT,
+  type RedisClient,
+} from '@org/configuration/redis.module';
+import {
+  CORNERS,
+  COUNTER_FIELDS,
+  FINISH_TYPES,
+  judgeScoreKey,
+  SCORE_RULES,
+  WARNING_MAX,
+} from '../../common/constants';
+import { MatchesService } from './matches.service';
+import { appendAudit, defaultSheet, judgePos } from './matches.utils';
+import type {
+  Corner,
+  CounterField,
+  FinishType,
+  IScoreUpdate,
+  JudgeAck,
+  ScoreSheet,
+  SheetRejectCode,
+} from './types/matches.types';
 
-export const CORNERS = ['red', 'blue'] as const;
-export type Corner = (typeof CORNERS)[number];
+/** Thay đổi một lệnh phiếu muốn ghi: các trường HSET (null = không đổi gì) và dòng nhật ký (nếu có). */
+type SheetChange =
+  { changes: ScoreSheet | null; audit?: string } | { reject: SheetRejectCode };
 
-// Các trường đếm giám định ghi trực tiếp (MUTABLE_SCORE_FIELDS của MMA); finishes (0 | 1) và finish_type xử lý riêng.
-export const COUNTER_FIELDS = [
-  'out_of_bound',
-  'minus_point',
-  'warning',
-  'plus_2point',
-  'takedown',
-  'striking',
-] as const;
-export type CounterField = (typeof COUNTER_FIELDS)[number];
+// Phiếu điểm một ghế một hiệp (`venue:match:<id>:R:<r>:J:<judgeId>:score`), luật chép từ lõi chấm MMA (mma-be:
+// config/constants/redis.js SCORE_DEFAULTS, helpers/socket/on-update-score.js computeDerived). Thêm so với MMA:
+// red_/blue_finish_type (KO | TKO | SUB | rỗng) để bảng chấm hiện đúng nút giám định đã bấm; red_/blue_finishes vẫn
+// như MMA (1 = góc này thắng sớm): ghi trực tiếp 0 | 1 được, chọn finish_type thì venue đặt theo.
+// Giám định chỉ ghi được phiếu của judgeId trong phiên socket, nên máy J2 không chạm được phiếu J1.
+@Injectable()
+export class ScoresService {
+  constructor(
+    @Inject(REDIS_CLIENT) private readonly redis: RedisClient,
+    private readonly matchesService: MatchesService,
+  ) {}
 
-export const FINISH_TYPES = ['KO', 'TKO', 'SUB'] as const;
-export type FinishType = (typeof FINISH_TYPES)[number];
-
-// Cảnh cáo tối đa mỗi góc mỗi hiệp; ra biên ≥ 3 thì thua, trừ điểm ≥ 2 thì truất quyền (điểm thắng về 0).
-export const WARNING_MAX = 3;
-export const SCORE_RULES = { OUT_OF_BOUND_LOSE: 3, MINUS_POINT_DQ: 2 };
-
-/** HASH phiếu như lưu trong Redis. */
-export type ScoreSheet = Record<string, string>;
-
-/** Lý do từ chối lệnh phiếu, FE hiện câu báo theo mã. */
-export type SheetRejectCode =
-  'SHEET_APPROVED' | 'SHEET_SUBMITTED' | 'SHEET_NOT_SUBMITTED';
-
-/** Một lần bấm của giám định: đúng một trường, giá trị tuyệt đối. */
-export interface IScoreUpdate {
-  round: number;
-  field: string;
-  value: number | string;
-}
-
-// Phiếu mới của một ghế một hiệp: mọi trường 0, điểm thắng mặc định 10-10, chưa nộp, chưa duyệt.
-export function defaultSheet(): ScoreSheet {
-  const sheet: ScoreSheet = {};
-  for (const corner of CORNERS) {
-    for (const field of COUNTER_FIELDS) sheet[`${corner}_${field}`] = '0';
-    sheet[`${corner}_finishes`] = '0';
-    sheet[`${corner}_finish_type`] = '';
-    sheet[`${corner}_technical_score`] = '0';
-    sheet[`${corner}_winning_score`] = '10';
+  // score_update: một trường, giá trị tuyệt đối, vào phiếu của chính judgeId ở hiệp hiện hành.
+  scoreUpdate(judgeId: string, update: IScoreUpdate): Promise<JudgeAck> {
+    return this.onOwnSheet(judgeId, update.round, (sheet) =>
+      applyScoreUpdate(sheet, update),
+    );
   }
-  return {
-    ...sheet,
-    submitted: 'false',
-    submitted_at: '0',
-    approved: 'false',
-    approved_at: '0',
-  };
+
+  // score_submit: nộp phiếu; đã nộp thì chỉ xác nhận lại.
+  submit(judgeId: string, round: number): Promise<JudgeAck> {
+    return this.onOwnSheet(judgeId, round, (sheet, pos) => {
+      const result = submitSheet(sheet, Date.now());
+      if ('reject' in result || !result.changes) return result;
+      return {
+        changes: result.changes,
+        audit: `${pos} gửi điểm hiệp ${round}`,
+      };
+    });
+  }
+
+  // score_reopen: mở lại phiếu đã nộp, chưa duyệt.
+  reopen(judgeId: string, round: number): Promise<JudgeAck> {
+    return this.onOwnSheet(judgeId, round, (sheet, pos) => {
+      const result = reopenSheet(sheet);
+      if ('reject' in result) return result;
+      return {
+        changes: result.changes,
+        audit: `${pos} mở lại phiếu hiệp ${round} để sửa`,
+      };
+    });
+  }
+
+  // Khung chung của lệnh phiếu: trận đang chấm, judgeId còn ngồi ghế, round là hiệp đang chấm; đọc phiếu (chưa có
+  // thì phiếu mặc định), áp thay đổi, ghi và báo tab.
+  private onOwnSheet(
+    judgeId: string,
+    round: number,
+    change: (sheet: ScoreSheet, pos: string) => SheetChange,
+  ): Promise<JudgeAck> {
+    return this.matchesService.exclusive(async () => {
+      const current = await this.matchesService.readCurrent();
+      if (!current || current.detail.status !== 'LIVE')
+        return { ok: false, code: 'NO_MATCH_OPEN' };
+      const seat = current.detail.judges.find((s) => s.judgeId === judgeId);
+      if (!seat) return { ok: false, code: 'JUDGE_NOT_SEATED' };
+      if (round !== current.detail.current_round)
+        return { ok: false, code: 'ROUND_STALE' };
+      const key = judgeScoreKey(current.matchId, round, judgeId);
+      const stored = await this.redis.hGetAll(key);
+      const sheet = stored.submitted ? stored : defaultSheet();
+      const pos = judgePos(seat.position);
+      const result = change(sheet, pos);
+      if ('reject' in result) return { ok: false, code: result.reject };
+      if (!result.changes) return { ok: true };
+      const tx = this.redis.multi().hSet(key, { ...sheet, ...result.changes });
+      if (result.audit)
+        appendAudit(tx, current.matchId, result.audit, pos, pos);
+      await tx.exec();
+      this.matchesService.notify();
+      return { ok: true };
+    });
+  }
 }
+
+// ── Hàm thuần trên HASH phiếu (mọi giá trị là chuỗi), không đọc Redis ──
 
 // computeDerived của MMA: technical = plus_2point*2 + takedown + striking; chênh 0 → 10-10, ≤10 → 10-9, ≤20 → 10-8,
 // >20 → 10-7; điểm thắng = max(0, điểm gốc − minus_point); ra biên ≥ 3 hoặc trừ điểm ≥ 2 → 0.
@@ -161,31 +207,6 @@ export function reopenSheet(
   if (sheet.approved === 'true') return { reject: 'SHEET_APPROVED' };
   if (sheet.submitted !== 'true') return { reject: 'SHEET_NOT_SUBMITTED' };
   return { changes: { submitted: 'false', submitted_at: '0' } };
-}
-
-/** Số đếm của một góc theo tên trường FE (Stats ở features/scoring/live-scoring/model.ts). */
-export interface ICornerStats {
-  oob: number;
-  minus: number;
-  warn: number;
-  plus2: number;
-  td: number;
-  str: number;
-  fin: '' | FinishType;
-}
-
-export function cornerStats(sheet: ScoreSheet, corner: Corner): ICornerStats {
-  const num = (field: CounterField) =>
-    parseInt(sheet[`${corner}_${field}`] ?? '0', 10) || 0;
-  return {
-    oob: num('out_of_bound'),
-    minus: num('minus_point'),
-    warn: num('warning'),
-    plus2: num('plus_2point'),
-    td: num('takedown'),
-    str: num('striking'),
-    fin: (sheet[`${corner}_finish_type`] ?? '') as ICornerStats['fin'],
-  };
 }
 
 function isPositiveInt(value: unknown): value is number {

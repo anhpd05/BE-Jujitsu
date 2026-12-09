@@ -87,7 +87,7 @@ export class DayPackageStore implements OnModuleInit {
     return JSON.parse(storedText);
   }
 
-  // Id trận laptop đang chấm (con trỏ do LiveService ghi khi mở trận), chưa mở trận nào thì null.
+  // Id trận laptop đang chấm (con trỏ do MatchesService ghi khi mở trận), chưa mở trận nào thì null.
   async currentMatchId(): Promise<number | null> {
     const stored = await this.redis.get(SLOT_MATCH_KEY);
     return stored === null ? null : Number(stored);

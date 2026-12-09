@@ -1,12 +1,12 @@
 import {
   applyScoreUpdate,
   computeDerived,
-  defaultSheet,
   parseScoreUpdate,
   reopenSheet,
-  type ScoreSheet,
   submitSheet,
-} from './score-sheet';
+} from './scores.service';
+import { defaultSheet } from './matches.utils';
+import type { ScoreSheet } from './types/matches.types';
 
 const sheet = (fields: ScoreSheet = {}): ScoreSheet => ({
   ...defaultSheet(),

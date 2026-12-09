@@ -5,7 +5,7 @@ import { validateEnv } from '../config/env.validation';
 import { HealthController } from '../core/health/health.controller';
 import { DayPackageModule } from '../features/day-package/day-package.module';
 import { DeskModule } from '../features/desk/desk.module';
-import { LiveModule } from '../features/live/live.module';
+import { MatchesModule } from '../features/matches/matches.module';
 
 // Venue chạy một mình trên laptop sân: chỉ có Redis local, không Mongo, RabbitMQ, JWT (mất Internet vẫn chấm được).
 @Module({
@@ -23,7 +23,7 @@ import { LiveModule } from '../features/live/live.module';
     DayPackageModule,
     // Mã bàn trọng tài chính và trận đang chấm (mở trận, socket phát `state` cho mọi tab).
     DeskModule,
-    LiveModule,
+    MatchesModule,
   ],
   controllers: [HealthController],
 })

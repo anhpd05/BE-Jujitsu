@@ -93,3 +93,29 @@ export const DESK_CODE_MIN_LENGTH = 6;
 // Giới hạn tham số đường dẫn và query.
 export const PG_INT_MAX = 2_147_483_647; // id trận là SERIAL của competition
 export const MAX_COMPETITION_DAY = 366; // ngày thi đấu thứ mấy của giải, giống writer
+
+// Lệnh đồng hồ của bàn, tên sự kiện socket giống MMA.
+export const TIMER_EVENTS = [
+  'timer_start',
+  'timer_pause',
+  'timer_reset',
+  'timer_adjust',
+  'timer_set_duration',
+] as const;
+
+// Phiếu điểm theo MMA (mma-be config/constants/redis.js): hai góc, các trường đếm giám định ghi trực tiếp
+// (MUTABLE_SCORE_FIELDS; finishes 0 | 1 và finish_type xử lý riêng), loại kết thúc sớm venue thêm.
+export const CORNERS = ['red', 'blue'] as const;
+export const COUNTER_FIELDS = [
+  'out_of_bound',
+  'minus_point',
+  'warning',
+  'plus_2point',
+  'takedown',
+  'striking',
+] as const;
+export const FINISH_TYPES = ['KO', 'TKO', 'SUB'] as const;
+
+// Cảnh cáo tối đa mỗi góc mỗi hiệp; ra biên ≥ 3 thì thua, trừ điểm ≥ 2 thì truất quyền (điểm thắng về 0).
+export const WARNING_MAX = 3;
+export const SCORE_RULES = { OUT_OF_BOUND_LOSE: 3, MINUS_POINT_DQ: 2 };

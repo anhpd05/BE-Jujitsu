@@ -5,12 +5,10 @@ import {
   type RedisClient,
 } from '@org/configuration/redis.module';
 import {
-  AUDIT_LIMIT,
   JUDGE_SEAT_COUNT,
   JUDGE_SESSION_TTL_SECONDS,
   judgeScoreKey,
   judgeSessionKey,
-  matchAuditKey,
   matchDetailKey,
   PIN_PENDING_TTL_SECONDS,
   PIN_TTL_SECONDS,
@@ -18,64 +16,29 @@ import {
   pinPendingKey,
 } from '../../common/constants';
 import { DayPackageStore } from '../day-package/day-package.store';
-import {
-  auditEntry,
-  type IJudgeSeat,
-  type IMatchRecords,
-  judgePos,
-} from './live-state';
-import { LiveService } from './live.service';
-import {
-  applyScoreUpdate,
-  defaultSheet,
-  type IScoreUpdate,
-  reopenSheet,
-  type ScoreSheet,
-  type SheetRejectCode,
-  submitSheet,
-} from './score-sheet';
+import { MatchesService } from './matches.service';
+import { appendAudit, defaultSheet, judgePos } from './matches.utils';
+import type {
+  IJudgeSeat,
+  IJudgeSession,
+  IPendingDecision,
+  JudgeAck,
+} from './types/matches.types';
 
-/** Mã từ chối lệnh giám định / ghép ghế; FE hiện câu báo theo mã. */
-export type JudgeRejectCode =
-  | SheetRejectCode
-  | 'NO_MATCH_OPEN'
-  | 'PIN_INVALID'
-  | 'PENDING_NOT_FOUND'
-  | 'JUDGE_NOT_SEATED'
-  | 'SEAT_TAKEN'
-  | 'ROUND_STALE';
-
-export type JudgeAck = { ok: true } | { ok: false; code: JudgeRejectCode };
-
-/** Phiên ghế giám định (`venue:judge-session:<judgeId>`). */
-export interface IJudgeSession {
-  judgeId: string;
-  matchId: number;
-  position: number;
-}
-
-/** Kết quả duyệt / từ chối: máy chờ (socketId) cần được báo, cùng ghế và judgeId của nó. */
-export interface IPendingDecision {
-  socketId: string;
-  judgeId: string;
-  position: number;
-}
-
-// Ghép ghế và phiếu điểm của giám định, theo MMA: PIN một lần → yêu cầu chờ → bàn duyệt → phiên ghế (judgeId);
-// giám định chỉ ghi được phiếu của judgeId trong phiên socket, nên máy J2 không chạm được phiếu J1. Mọi lệnh ghi dùng
-// chung hàng `LiveService.exclusive` với lệnh đồng hồ.
+// Ghép ghế giám định theo MMA: PIN một lần → yêu cầu chờ → bàn duyệt → phiên ghế (judgeId, cũng là token socket của
+// máy giám định). Mọi lệnh ghi dùng chung hàng `MatchesService.exclusive` với lệnh đồng hồ và phiếu điểm.
 @Injectable()
-export class JudgeService {
+export class JudgesService {
   constructor(
     @Inject(REDIS_CLIENT) private readonly redis: RedisClient,
-    private readonly liveService: LiveService,
+    private readonly matchesService: MatchesService,
     private readonly dayPackageStore: DayPackageStore,
   ) {}
 
   // Bàn tạo PIN cho một máy giám định mới (POST /pins). Chưa mở trận → 409 NO_MATCH_OPEN.
   createPin(): Promise<{ pin: string; judgeId: string }> {
-    return this.liveService.exclusive(async () => {
-      const current = await this.liveService.readCurrent();
+    return this.matchesService.exclusive(async () => {
+      const current = await this.matchesService.readCurrent();
       const dayPackage = await this.dayPackageStore.get();
       if (!current || current.detail.status !== 'LIVE' || !dayPackage)
         throw new ConflictException('NO_MATCH_OPEN');
@@ -101,8 +64,8 @@ export class JudgeService {
     pincode: string,
     position: number,
   ): Promise<{ ok: true; pendingToken: string } | JudgeAck> {
-    return this.liveService.exclusive(async () => {
-      const current = await this.liveService.readCurrent();
+    return this.matchesService.exclusive(async () => {
+      const current = await this.matchesService.readCurrent();
       if (!current || current.detail.status !== 'LIVE')
         return { ok: false, code: 'NO_MATCH_OPEN' };
       // Đọc rồi chiếm PIN: DEL trả 0 nghĩa là PIN vừa hết hạn giữa hai lệnh → coi như sai.
@@ -121,7 +84,7 @@ export class JudgeService {
         })
         .expire(pinPendingKey(pendingToken), PIN_PENDING_TTL_SECONDS)
         .exec();
-      this.liveService.notify();
+      this.matchesService.notify();
       return { ok: true, pendingToken };
     });
   }
@@ -131,8 +94,8 @@ export class JudgeService {
   approve(
     pendingToken: string,
   ): Promise<{ ok: true; decision: IPendingDecision } | JudgeAck> {
-    return this.liveService.exclusive(async () => {
-      const current = await this.liveService.readCurrent();
+    return this.matchesService.exclusive(async () => {
+      const current = await this.matchesService.readCurrent();
       if (!current || current.detail.status !== 'LIVE')
         return { ok: false, code: 'NO_MATCH_OPEN' };
       const { matchId, detail } = current;
@@ -173,7 +136,7 @@ export class JudgeService {
         judgePos(request.position),
       );
       await tx.exec();
-      this.liveService.notify();
+      this.matchesService.notify();
       return {
         ok: true,
         decision: {
@@ -189,10 +152,10 @@ export class JudgeService {
   reject(
     pendingToken: string,
   ): Promise<{ ok: true; decision: IPendingDecision } | JudgeAck> {
-    return this.liveService.exclusive(async () => {
+    return this.matchesService.exclusive(async () => {
       const request = await this.takePending(pendingToken);
       if (!request) return { ok: false, code: 'PENDING_NOT_FOUND' };
-      const current = await this.liveService.readCurrent();
+      const current = await this.matchesService.readCurrent();
       if (current) {
         const tx = this.redis.multi();
         appendAudit(
@@ -203,7 +166,7 @@ export class JudgeService {
         );
         await tx.exec();
       }
-      this.liveService.notify();
+      this.matchesService.notify();
       return {
         ok: true,
         decision: {
@@ -219,8 +182,8 @@ export class JudgeService {
   remove(
     position: number,
   ): Promise<{ ok: true; judgeId: string | null } | JudgeAck> {
-    return this.liveService.exclusive(async () => {
-      const current = await this.liveService.readCurrent();
+    return this.matchesService.exclusive(async () => {
+      const current = await this.matchesService.readCurrent();
       if (!current || current.detail.status !== 'LIVE')
         return { ok: false, code: 'NO_MATCH_OPEN' };
       const { matchId, detail } = current;
@@ -238,16 +201,16 @@ export class JudgeService {
         judgePos(position),
       );
       await tx.exec();
-      this.liveService.notify();
+      this.matchesService.notify();
       return { ok: true, judgeId: seat.judgeId };
     });
   }
 
   // Máy chờ duyệt ngắt socket (đóng tab): bỏ yêu cầu để bàn không duyệt nhầm máy đã đi.
   dropPending(pendingToken: string): Promise<void> {
-    return this.liveService.exclusive(async () => {
+    return this.matchesService.exclusive(async () => {
       if (await this.redis.del(pinPendingKey(pendingToken)))
-        this.liveService.notify();
+        this.matchesService.notify();
     });
   }
 
@@ -261,74 +224,6 @@ export class JudgeService {
       matchId: Number(hash.matchId),
       position: Number(hash.position),
     };
-  }
-
-  // score_update: một trường, giá trị tuyệt đối, vào phiếu của chính judgeId ở hiệp hiện hành.
-  scoreUpdate(judgeId: string, update: IScoreUpdate): Promise<JudgeAck> {
-    return this.onOwnSheet(judgeId, update.round, async (sheet) => {
-      const result = applyScoreUpdate(sheet, update);
-      return 'reject' in result ? result : { changes: result.changes };
-    });
-  }
-
-  // score_submit: nộp phiếu; đã nộp thì chỉ xác nhận lại.
-  submit(judgeId: string, round: number): Promise<JudgeAck> {
-    return this.onOwnSheet(judgeId, round, async (sheet, pos) => {
-      const result = submitSheet(sheet, Date.now());
-      if ('reject' in result) return result;
-      return result.changes
-        ? { changes: result.changes, audit: `${pos} gửi điểm hiệp ${round}` }
-        : { changes: null };
-    });
-  }
-
-  // score_reopen: mở lại phiếu đã nộp, chưa duyệt.
-  reopen(judgeId: string, round: number): Promise<JudgeAck> {
-    return this.onOwnSheet(judgeId, round, async (sheet, pos) => {
-      const result = reopenSheet(sheet);
-      if ('reject' in result) return result;
-      return {
-        changes: result.changes,
-        audit: `${pos} mở lại phiếu hiệp ${round} để sửa`,
-      };
-    });
-  }
-
-  // Khung chung của lệnh phiếu: trận đang chấm, judgeId còn ngồi ghế, round là hiệp đang chấm; đọc phiếu (chưa có
-  // thì phiếu mặc định), áp thay đổi, ghi và báo tab.
-  private onOwnSheet(
-    judgeId: string,
-    round: number,
-    change: (
-      sheet: ScoreSheet,
-      pos: string,
-    ) => Promise<
-      | { changes: ScoreSheet | null; audit?: string }
-      | { reject: SheetRejectCode }
-    >,
-  ): Promise<JudgeAck> {
-    return this.liveService.exclusive(async () => {
-      const current = await this.liveService.readCurrent();
-      if (!current || current.detail.status !== 'LIVE')
-        return { ok: false, code: 'NO_MATCH_OPEN' };
-      const seat = seatOf(current, judgeId);
-      if (!seat) return { ok: false, code: 'JUDGE_NOT_SEATED' };
-      if (round !== current.detail.current_round)
-        return { ok: false, code: 'ROUND_STALE' };
-      const key = judgeScoreKey(current.matchId, round, judgeId);
-      const stored = await this.redis.hGetAll(key);
-      const sheet = stored.submitted ? stored : defaultSheet();
-      const pos = judgePos(seat.position);
-      const result = await change(sheet, pos);
-      if ('reject' in result) return { ok: false, code: result.reject };
-      if (!result.changes) return { ok: true };
-      const tx = this.redis.multi().hSet(key, { ...sheet, ...result.changes });
-      if (result.audit)
-        appendAudit(tx, current.matchId, result.audit, pos, pos);
-      await tx.exec();
-      this.liveService.notify();
-      return { ok: true };
-    });
   }
 
   // Lấy và xoá yêu cầu chờ (một lần duy nhất như MMA: DEL trả 1 mới xử lý).
@@ -353,29 +248,4 @@ export function isSeatPosition(value: unknown): value is number {
     value >= 1 &&
     value <= JUDGE_SEAT_COUNT
   );
-}
-
-function seatOf(current: IMatchRecords, judgeId: string) {
-  return current.detail.judges.find((seat) => seat.judgeId === judgeId);
-}
-
-/** Phần của transaction Redis mà appendAudit cần (multi() tích lệnh vào chính nó). */
-interface IAuditWriter {
-  lPush(key: string, element: string): unknown;
-  lTrim(key: string, start: number, stop: number): unknown;
-}
-
-// Thêm một dòng nhật ký vào transaction (mới nhất ở đầu, giữ AUDIT_LIMIT dòng).
-function appendAudit(
-  tx: IAuditWriter,
-  matchId: number,
-  message: string,
-  pos: string,
-  actor = 'Trọng tài chính',
-): void {
-  tx.lPush(
-    matchAuditKey(matchId),
-    JSON.stringify(auditEntry(new Date(), message, actor, pos)),
-  );
-  tx.lTrim(matchAuditKey(matchId), 0, AUDIT_LIMIT - 1);
 }

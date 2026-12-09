@@ -1,49 +1,154 @@
-// Đồng hồ chính của hiệp: hàm thuần nhận giờ hiện tại `now` (epoch ms của laptop), không đọc Redis, không hẹn giờ.
-// Máy trạng thái theo MMA (Docs/core-cham-diem.md mục 6.3):
-//   IDLE/PAUSED --timer_start--> RUNNING --timer_pause--> PAUSED --timer_reset--> IDLE
-//   RUNNING --hết giờ (hoặc timer_adjust kéo về 0)--> STOPPED; STOPPED không nhận lệnh nào (lát chuyển hiệp xử lý).
 import {
+  Inject,
+  Injectable,
+  Logger,
+  type OnApplicationBootstrap,
+  type OnModuleDestroy,
+} from '@nestjs/common';
+import {
+  REDIS_CLIENT,
+  type RedisClient,
+} from '@org/configuration/redis.module';
+import {
+  EXPIRY_RETRY_MS,
   ROUND_SECONDS_MAX,
+  roundTimerKey,
   TIMER_ADJUST_MAX_SECONDS,
 } from '../../common/constants';
-import type { IClock, IRoundTimer } from './live-state';
+import { MatchesService } from './matches.service';
+import { appendAudit } from './matches.utils';
+import type {
+  IClock,
+  IRoundTimer,
+  ITimerChange,
+  ITimerTarget,
+  TimerAck,
+  TimerCommand,
+  TimerEvent,
+  TimerRejectCode,
+} from './types/matches.types';
 
-// Tên sự kiện socket FE gửi, giống tên sự kiện của MMA.
-export const TIMER_EVENTS = [
-  'timer_start',
-  'timer_pause',
-  'timer_reset',
-  'timer_adjust',
-  'timer_set_duration',
-] as const;
+// Đồng hồ chính của hiệp (`venue:match:<id>:R:<r>:timer`). Máy trạng thái theo MMA (Docs/core-cham-diem.md mục 6.3):
+//   IDLE/PAUSED --timer_start--> RUNNING --timer_pause--> PAUSED --timer_reset--> IDLE
+//   RUNNING --hết giờ (hoặc timer_adjust kéo về 0)--> STOPPED; STOPPED không nhận lệnh nào (lát chuyển hiệp xử lý).
+// Hết giờ do venue quyết: setTimeout tới mốc, tới mốc kiểm lại trong hàng; khởi động lại thì khôi phục hẹn giờ.
+@Injectable()
+export class TimersService implements OnApplicationBootstrap, OnModuleDestroy {
+  private readonly logger = new Logger(TimersService.name);
+  private expiryTimer: NodeJS.Timeout | undefined;
+  private destroyed = false;
 
-export type TimerCommand =
-  | { type: 'timer_start' }
-  | { type: 'timer_pause' }
-  | { type: 'timer_reset' }
-  | { type: 'timer_adjust'; seconds: number }
-  | { type: 'timer_set_duration'; seconds: number };
+  constructor(
+    @Inject(REDIS_CLIENT) private readonly redis: RedisClient,
+    private readonly matchesService: MatchesService,
+  ) {}
 
-/**
- * Đồng hồ mà nút trên màn hình đang nhắm: trận và hiệp FE đang hiển thị. Venue đối chiếu với trận, hiệp hiện hành
- * trước khi ghi, để lệnh bấm cho hiệp 1 không rơi vào hiệp 2 khi đồng hồ vừa chuyển hiệp.
- */
-export interface ITimerTarget {
-  matchId: number;
-  round: number;
+  // Venue khởi động lại giữa lúc đồng hồ chạy: quá hạn thì hết giờ ngay, chưa thì hẹn tiếp. Chạy sau onModuleInit của
+  // mọi module (gói ngày đã nạp).
+  async onApplicationBootstrap() {
+    await this.runExpiryCheck();
+  }
+
+  onModuleDestroy() {
+    this.destroyed = true;
+    clearTimeout(this.expiryTimer);
+  }
+
+  // Lệnh đồng hồ từ bàn trọng tài chính, áp vào đồng hồ hiệp `timer_round` của trận đang chấm; `target` phải đúng
+  // trận và hiệp đó.
+  command(target: ITimerTarget, command: TimerCommand): Promise<TimerAck> {
+    return this.matchesService.exclusive(async () => {
+      const current = await this.matchesService.readCurrent();
+      if (!current || current.detail.status !== 'LIVE')
+        return { ok: false, code: 'NO_MATCH_OPEN' };
+      if (
+        target.matchId !== current.matchId ||
+        target.round !== current.detail.timer_round
+      )
+        return { ok: false, code: 'STALE_COMMAND' };
+      const now = Date.now();
+      // Hẹn giờ hết hiệp có thể chạy trễ vài ms: quá hạn thì chốt hết giờ trước, lệnh áp trên đồng hồ đã dừng.
+      const expired = expireIfDue(current.timer, now);
+      if (expired) await this.saveTimer(current.matchId, expired);
+      const timer = expired?.timer ?? current.timer;
+      const result = applyTimerCommand(timer, command, now);
+      const changed = result && !('reject' in result) ? result : null;
+      if (changed) await this.saveTimer(current.matchId, changed);
+      if (expired || changed) this.afterTimerWrite(changed?.timer ?? timer);
+      return result && 'reject' in result
+        ? { ok: false, code: result.reject }
+        : { ok: true };
+    });
+  }
+
+  // Hẹn giờ tới mốc hết hiệp; tới mốc thì kiểm lại trong hàng (TTC có thể vừa cộng giây hay tạm dừng).
+  private schedule(timer: IRoundTimer | null) {
+    clearTimeout(this.expiryTimer);
+    this.expiryTimer = undefined;
+    const deadline = timer ? deadlineOf(timer) : null;
+    if (deadline === null) return;
+    this.expiryTimer = setTimeout(
+      () => void this.runExpiryCheck(),
+      Math.max(0, deadline - Date.now()),
+    );
+  }
+
+  // Kiểm hết giờ trong hàng; Redis lỗi thì thử lại sau EXPIRY_RETRY_MS, để đồng hồ không kẹt RUNNING ở 00:00 khi
+  // không ai bấm gì.
+  private runExpiryCheck(): Promise<void> {
+    return this.matchesService
+      .exclusive(() => this.checkExpiry())
+      .catch((err: unknown) => {
+        this.logger.error(
+          `Không chốt được hết giờ, thử lại sau ${EXPIRY_RETRY_MS} ms: ${err instanceof Error ? err.message : String(err)}`,
+        );
+        if (this.destroyed) return;
+        clearTimeout(this.expiryTimer);
+        this.expiryTimer = setTimeout(
+          () => void this.runExpiryCheck(),
+          EXPIRY_RETRY_MS,
+        );
+      });
+  }
+
+  // Đọc trận đang chấm: quá hạn thì ghi hết giờ, chưa thì hẹn lại, không có trận thì huỷ hẹn. Chỉ gọi trong exclusive.
+  private async checkExpiry() {
+    const current = await this.matchesService.readCurrent();
+    if (!current || current.detail.status !== 'LIVE')
+      return this.schedule(null);
+    const expired = expireIfDue(current.timer, Date.now());
+    if (!expired) return this.schedule(current.timer);
+    await this.saveTimer(current.matchId, expired);
+    this.afterTimerWrite(expired.timer);
+  }
+
+  // Ghi đồng hồ hiệp và một dòng nhật ký trong một MULTI.
+  private async saveTimer(matchId: number, change: ITimerChange) {
+    const tx = this.redis
+      .multi()
+      .set(
+        roundTimerKey(matchId, change.timer.round),
+        JSON.stringify(change.timer),
+      );
+    appendAudit(tx, matchId, change.message);
+    await tx.exec();
+  }
+
+  private afterTimerWrite(timer: IRoundTimer) {
+    this.schedule(timer);
+    this.matchesService.notify();
+  }
 }
 
-/** Lý do từ chối lệnh, FE hiện câu báo theo mã. */
-export type TimerRejectCode = 'CLOCK_RUNNING' | 'CLOCK_STOPPED';
+// ── Hàm thuần: nhận giờ hiện tại `now` (epoch ms của laptop), không đọc Redis, không hẹn giờ ──
 
 /** Kết quả áp lệnh: timer mới + dòng nhật ký, hoặc null nếu lệnh không đổi gì (bấm Tạm dừng khi đã dừng). */
-export type TimerResult =
-  { timer: IRoundTimer; message: string } | null | { reject: TimerRejectCode };
+type TimerResult = ITimerChange | null | { reject: TimerRejectCode };
 
 // Đọc lệnh từ sự kiện socket: payload {matchId, round} (+ seconds cho adjust, set_duration). Payload sai (thiếu đích,
 // giây không phải số nguyên, quá giới hạn) → null.
 export function parseTimerCommand(
-  event: (typeof TIMER_EVENTS)[number],
+  event: TimerEvent,
   payload: unknown,
 ): { target: ITimerTarget; command: TimerCommand } | null {
   const body = (payload ?? {}) as {
@@ -166,7 +271,7 @@ function adjust(timer: IRoundTimer, seconds: number, now: number): TimerResult {
 export function expireIfDue(
   timer: IRoundTimer,
   now: number,
-): { timer: IRoundTimer; message: string } | null {
+): ITimerChange | null {
   const deadline = deadlineOf(timer);
   if (deadline === null || now < deadline) return null;
   return { timer: stopped(timer), message: `Hết giờ hiệp ${timer.round}` };

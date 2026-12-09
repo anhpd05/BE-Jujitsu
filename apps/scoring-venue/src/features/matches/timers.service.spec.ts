@@ -3,9 +3,9 @@ import {
   expireIfDue,
   parseTimerCommand,
   remainingSeconds,
-  type TimerCommand,
-} from './clock';
-import { type IRoundTimer, newRoundTimer } from './live-state';
+} from './timers.service';
+import { newRoundTimer } from './matches.utils';
+import type { IRoundTimer, TimerCommand } from './types/matches.types';
 
 const T0 = 1_000_000;
 

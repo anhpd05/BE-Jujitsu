@@ -2,15 +2,15 @@ import type {
   IDayPackage,
   IDayPackageMatch,
 } from '@org/messaging/scoring-competition.contract';
-import { defaultSheet } from './score-sheet';
 import {
   canOpen,
+  defaultSheet,
   detailToHash,
   hashToDetail,
   newMatchRecords,
   openCommand,
-  toLiveView,
-} from './live-state';
+  toMatchView,
+} from './matches.utils';
 
 const match: IDayPackageMatch = {
   id: 21,
@@ -60,7 +60,7 @@ describe('detailToHash / hashToDetail', () => {
   });
 });
 
-describe('toLiveView', () => {
+describe('toMatchView', () => {
   it('đồng hồ đang chạy: rem = durationSeconds − accumulated, t0 = lastStartedAt', () => {
     const records = newMatchRecords(match, new Date(2026, 11, 9, 9, 5, 7));
     records.timer = {
@@ -72,7 +72,7 @@ describe('toLiveView', () => {
         accumulated: 30,
       },
     };
-    expect(toLiveView(records, new Set())).toMatchObject({
+    expect(toMatchView(records, new Set())).toMatchObject({
       matchId: '21',
       roundCount: 2,
       base: 180,
@@ -101,7 +101,7 @@ describe('toLiveView', () => {
         },
       },
     };
-    const view = toLiveView(records, new Set(['ju_T_10_aaaa0002']));
+    const view = toMatchView(records, new Set(['ju_T_10_aaaa0002']));
     expect(view.judges).toEqual([
       { pos: 'J1', name: '', online: false },
       { pos: 'J2', name: 'Giám định J2', online: true },

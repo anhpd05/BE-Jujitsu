@@ -11,10 +11,11 @@ import {
 } from '@nestjs/websockets';
 import type { Server, Socket } from 'socket.io';
 import { DeskService } from '../desk/desk.service';
-import { parseTimerCommand, TIMER_EVENTS } from './clock';
-import { isSeatPosition, type JudgeAck, JudgeService } from './judge.service';
-import { type CommandAck, LiveService } from './live.service';
-import { parseRound, parseScoreUpdate } from './score-sheet';
+import { isSeatPosition, JudgesService } from './judges.service';
+import { MatchesService } from './matches.service';
+import { parseRound, parseScoreUpdate, ScoresService } from './scores.service';
+import { parseTimerCommand, TimersService } from './timers.service';
+import type { JudgeAck, TimerAck, TimerEvent } from './types/matches.types';
 
 // Vai của tab: desk = bàn trọng tài chính, Tablet (cần token bàn); judge = máy giám định đã ghép ghế (token =
 // judgeId như MMA); pending = máy giám định đang nhập PIN; display = màn trình chiếu. pending và display không cần
@@ -24,7 +25,7 @@ type VenueRole = (typeof ROLES)[number];
 
 /** Ack của lệnh socket: lệnh của venue, hoặc lỗi chung (sai vai, payload sai, Redis lỗi). */
 type SocketAck =
-  | CommandAck
+  | TimerAck
   | JudgeAck
   | {
       ok: false;
@@ -39,22 +40,24 @@ type SocketAck =
 // và sau mỗi thay đổi. Lệnh dùng tên sự kiện của MMA (timer_start, submit_pin, approve_judge, score_update…), trả ack
 // {ok, code}. Socket.IO nằm ở origin của venue (đường /socket.io), không theo prefix api/venue.
 @WebSocketGateway()
-export class LiveGateway
+export class MatchesGateway
   implements OnGatewayConnection, OnGatewayDisconnect, OnGatewayInit
 {
-  private readonly logger = new Logger(LiveGateway.name);
+  private readonly logger = new Logger(MatchesGateway.name);
 
   @WebSocketServer() private readonly server!: Server;
 
   constructor(
-    private readonly liveService: LiveService,
-    private readonly judgeService: JudgeService,
+    private readonly matchesService: MatchesService,
+    private readonly timersService: TimersService,
+    private readonly judgesService: JudgesService,
+    private readonly scoresService: ScoresService,
     private readonly deskService: DeskService,
   ) {}
 
   // Dữ liệu trận đổi (lệnh, mở trận, hết giờ, ghép ghế) → phát cho mọi tab.
   afterInit() {
-    this.liveService.onChange(() => void this.broadcast());
+    this.matchesService.onChange(() => void this.broadcast());
   }
 
   // Kiểm vai trong handshake.auth {role, token}; sai vai hoặc thiếu token còn hạn → báo `auth_error` rồi ngắt.
@@ -68,16 +71,16 @@ export class LiveGateway
       return;
     }
     if (resolved === 'judge')
-      this.liveService.judgeConnected(client.data.judgeId);
-    client.emit('state', await this.liveService.stateEvent());
+      this.matchesService.judgeConnected(client.data.judgeId);
+    client.emit('state', await this.matchesService.stateEvent());
   }
 
   async handleDisconnect(client: Socket): Promise<void> {
     const role = await (client.data.role as Promise<VenueRole | null>);
     if (role === 'judge')
-      this.liveService.judgeDisconnected(client.data.judgeId);
+      this.matchesService.judgeDisconnected(client.data.judgeId);
     if (role === 'pending' && client.data.pendingToken)
-      await this.judgeService
+      await this.judgesService
         .dropPending(client.data.pendingToken)
         .catch((err: unknown) => this.logger.warn(errorText(err)));
   }
@@ -88,7 +91,7 @@ export class LiveGateway
     let allowed = role === 'display' || role === 'pending';
     if (role === 'desk') allowed = await this.deskService.isValid(auth.token);
     if (role === 'judge') {
-      const session = await this.judgeService.session(auth.token);
+      const session = await this.judgesService.session(auth.token);
       allowed = !!session;
       if (session) client.data.judgeId = session.judgeId;
     }
@@ -169,8 +172,8 @@ export class LiveGateway
       )
         return { ok: false, code: 'COMMAND_INVALID' };
       if (client.data.pendingToken)
-        await this.judgeService.dropPending(client.data.pendingToken);
-      const result = await this.judgeService.submitPin(
+        await this.judgesService.dropPending(client.data.pendingToken);
+      const result = await this.judgesService.submitPin(
         client.id,
         pincode,
         position,
@@ -190,7 +193,7 @@ export class LiveGateway
     return this.run(client, 'desk', 'approve_judge', async () => {
       const token = pendingTokenOf(payload);
       if (!token) return { ok: false, code: 'COMMAND_INVALID' };
-      const result = await this.judgeService.approve(token);
+      const result = await this.judgesService.approve(token);
       if (!result.ok || !('decision' in result)) return result;
       const { socketId, judgeId, position } = result.decision;
       this.server.to(socketId).emit('pin_approved', { judgeId, position });
@@ -206,7 +209,7 @@ export class LiveGateway
     return this.run(client, 'desk', 'reject_judge', async () => {
       const token = pendingTokenOf(payload);
       if (!token) return { ok: false, code: 'COMMAND_INVALID' };
-      const result = await this.judgeService.reject(token);
+      const result = await this.judgesService.reject(token);
       if (!result.ok || !('decision' in result)) return result;
       this.server.to(result.decision.socketId).emit('pin_rejected', {});
       return { ok: true };
@@ -222,7 +225,7 @@ export class LiveGateway
       const position = (payload as { position?: unknown } | null)?.position;
       if (!isSeatPosition(position))
         return { ok: false, code: 'COMMAND_INVALID' };
-      const result = await this.judgeService.remove(position);
+      const result = await this.judgesService.remove(position);
       if (!result.ok) return result;
       if ('judgeId' in result && result.judgeId)
         await this.kickJudge(result.judgeId);
@@ -240,7 +243,7 @@ export class LiveGateway
     return this.run(client, 'judge', 'score_update', async () => {
       const update = parseScoreUpdate(payload);
       if (!update) return { ok: false, code: 'COMMAND_INVALID' };
-      return this.judgeService.scoreUpdate(client.data.judgeId, update);
+      return this.scoresService.scoreUpdate(client.data.judgeId, update);
     });
   }
 
@@ -252,7 +255,7 @@ export class LiveGateway
     return this.run(client, 'judge', 'score_submit', async () => {
       const round = parseRound(payload);
       if (!round) return { ok: false, code: 'COMMAND_INVALID' };
-      return this.judgeService.submit(client.data.judgeId, round);
+      return this.scoresService.submit(client.data.judgeId, round);
     });
   }
 
@@ -264,14 +267,14 @@ export class LiveGateway
     return this.run(client, 'judge', 'score_reopen', async () => {
       const round = parseRound(payload);
       if (!round) return { ok: false, code: 'COMMAND_INVALID' };
-      return this.judgeService.reopen(client.data.judgeId, round);
+      return this.scoresService.reopen(client.data.judgeId, round);
     });
   }
 
   // Phát trạng thái mới nhất cho mọi tab đang nối.
   async broadcast(): Promise<void> {
     try {
-      this.server.emit('state', await this.liveService.stateEvent());
+      this.server.emit('state', await this.matchesService.stateEvent());
     } catch (err) {
       // Redis lỗi: tab giữ trạng thái cũ, lần phát sau sẽ đúng lại; không làm hỏng lệnh đã ghi xong.
       this.logger.warn(`Không phát được state: ${errorText(err)}`);
@@ -280,13 +283,13 @@ export class LiveGateway
 
   private runTimer(
     client: Socket,
-    event: (typeof TIMER_EVENTS)[number],
+    event: TimerEvent,
     payload: unknown,
   ): Promise<SocketAck> {
     return this.run(client, 'desk', event, async () => {
       const parsed = parseTimerCommand(event, payload);
       if (!parsed) return { ok: false, code: 'COMMAND_INVALID' };
-      return this.liveService.command(parsed.target, parsed.command);
+      return this.timersService.command(parsed.target, parsed.command);
     });
   }
 
@@ -309,7 +312,7 @@ export class LiveGateway
       } else if (need === 'judge') {
         if (
           role !== 'judge' ||
-          !(await this.judgeService.session(client.data.judgeId))
+          !(await this.judgesService.session(client.data.judgeId))
         )
           return { ok: false, code: 'JUDGE_SESSION_INVALID' };
       } else if (role !== need) {

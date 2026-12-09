@@ -1,158 +1,38 @@
-// Hàm thuần dựng dữ liệu trận đang chấm và lệnh outbox; không đọc Redis, không gọi mạng.
-// Dữ liệu trong Redis đặt tên theo hệ MMA (Docs/core-cham-diem.md mục 4.2, 6); toLiveView ghép lại thành hình dạng
-// LiveState ở FE (features/scoring/live-scoring/model.ts) để màn hình không phải đổi.
+// Hàm thuần của feature matches mà nhiều service cùng dùng: dựng dữ liệu trận mới, đổi HASH detail, phiếu mặc định,
+// ghép các khóa Redis (tên theo MMA) thành hình dạng LiveState ở FE (features/scoring/live-scoring/model.ts) để màn
+// hình không phải đổi, lệnh outbox, dòng nhật ký. Không đọc Redis, không gọi mạng.
 import type {
   IDayPackage,
   IDayPackageMatch,
   IDayPackageSide,
 } from '@org/messaging/scoring-competition.contract';
 import {
+  AUDIT_LIMIT,
   BREAK_SECONDS,
+  CORNERS,
+  COUNTER_FIELDS,
   JUDGE_SEAT_COUNT,
+  matchAuditKey,
   MEDICAL_SECONDS,
   TAKEDOWN_SECONDS,
 } from '../../common/constants';
-import { cornerStats, type ICornerStats, type ScoreSheet } from './score-sheet';
-
-// ── Dữ liệu trong Redis ──
-
-type JudgePos = 'J1' | 'J2' | 'J3' | 'J4' | 'J5';
-export type ClockStatus = 'IDLE' | 'RUNNING' | 'PAUSED' | 'STOPPED';
-
-/** Ghế đã duyệt trong `detail.judges` (như on-approve-judge.js của MMA): position 1–3, judgeId, PIN đã dùng, tên. */
-export interface IJudgeSeat {
-  judgeId: string;
-  position: number;
-  pin: string;
-  name: string;
-}
-
-/**
- * `venue:match:<id>:detail` (HASH, mọi giá trị là chuỗi): status LIVE | ENDED, current_round (hiệp đang chấm điểm),
- * timer_round (hiệp của đồng hồ), max_round (số hiệp chính), has_ot / ot_round (hiệp phụ), judges (JSON ghế).
- */
-export interface IMatchDetail {
-  status: 'LIVE' | 'ENDED';
-  current_round: number;
-  timer_round: number;
-  max_round: number;
-  has_ot: boolean;
-  ot_round: number | null;
-  judges: IJudgeSeat[];
-}
-
-/**
- * Đồng hồ đếm theo mốc như MMA: còn lại = durationSeconds − (accumulated + (now − lastStartedAt) / 1000).
- * lastStartedAt (epoch ms của laptop) chỉ có khi đang chạy; accumulated là số giây đã chạy trước lần bấm gần nhất
- * (âm khi đã cộng thêm giây).
- */
-export interface IClock {
-  durationSeconds: number;
-  lastStartedAt: number | null;
-  accumulated: number;
-}
-
-/** `venue:match:<id>:R:<r>:timer` (STRING JSON): đồng hồ chính, ném ngã, nghỉ giữa hiệp của hiệp r. */
-export interface IRoundTimer {
-  status: ClockStatus;
-  round: number;
-  mainTimer: IClock;
-  takedown: IClock & { isRunning: boolean };
-  /** Như MMA: nghỉ giữa hiệp không có accumulated, mỗi lần bắt đầu đếm lại từ durationSeconds. */
-  breakTimer: {
-    isRunning: boolean;
-    durationSeconds: number;
-    lastStartedAt: number | null;
-  };
-}
-
-/** `venue:match:<id>:medical` (STRING JSON): quỹ y tế mỗi góc, dùng chung cả trận. */
-export interface IMedical {
-  medicalRed: IClock & { isRunning: boolean };
-  medicalBlue: IClock & { isRunning: boolean };
-}
-
-/** Một dòng `venue:match:<id>:audit` (LIST, mới nhất ở đầu). */
-export interface IAuditEntry {
-  at: string;
-  actor: string;
-  pos: string;
-  message: string;
-}
-
-/** Yêu cầu ghép ghế đang chờ bàn duyệt (`venue:pin-pending:<token>`). */
-export interface IPinPending {
-  token: string;
-  judgeId: string;
-  position: number;
-  /** Giờ máy giám định gửi PIN (epoch ms); MMA không có, venue thêm để bàn hiện "gửi lúc". */
-  requestedAt: number;
-}
-
-/** Đủ các khóa của một trận để dựng màn hình. */
-export interface IMatchRecords {
-  matchId: number;
-  detail: IMatchDetail;
-  timer: IRoundTimer;
-  medical: IMedical;
-  audit: IAuditEntry[];
-  /** Phiếu theo hiệp → judgeId (chỉ ghế đang ngồi, hiệp 1…current_round). */
-  sheets: Record<number, Record<string, ScoreSheet>>;
-  pending: IPinPending[];
-}
-
-// ── Hình dạng FE nhận qua socket: phần dùng chung của LiveState (bỏ step, judge, pin, pinPos, pair của từng tab) ──
-
-type SubTimer = { on: boolean; base: number; t0: number | null; rem: number };
-type Medical = { used: number; on: boolean; t0: number | null };
-type LogLine = [time: string, actor: string, pos: string, message: string];
-type ViewSeat = { pos: JudgePos; name: string; online: boolean };
-type ViewPending = { pos: JudgePos; name: string; at: string; token: string };
-type ViewSheet = {
-  red: ICornerStats;
-  blue: ICornerStats;
-  state: 'scoring' | 'sent' | 'approved';
-};
-
-export interface ILiveView {
-  matchId: string;
-  /** Số hiệp chính của trận; lát kết thúc trận dùng để biết hiệp cuối. */
-  roundCount: number;
-  base: number;
-  rem: number;
-  status: ClockStatus;
-  t0: number | null;
-  round: number;
-  otUsed: boolean;
-  ot: boolean;
-  brk: SubTimer;
-  td: SubTimer;
-  med: { red: Medical; blue: Medical };
-  judges: ViewSeat[];
-  pending: ViewPending[];
-  rounds: Record<string, Partial<Record<JudgePos, ViewSheet>>>;
-  logs: LogLine[];
-}
-
-// ── Lệnh outbox: body đúng OpenMatchDto của writer (apps/scoring/.../dto/open-match.dto.ts) ──
-
-export interface IOutboxOpen {
-  kind: 'open';
-  matchId: number;
-  body: {
-    openId: string;
-    match: {
-      eventId: number;
-      bout: number | null;
-      category: string;
-      round: string;
-      red: { name: string; club: string };
-      blue: { name: string; club: string };
-    };
-  };
-}
-
-export type OutboxItem = IOutboxOpen;
+import type {
+  Corner,
+  CounterField,
+  IAuditEntry,
+  IClock,
+  ICornerStats,
+  IJudgeSeat,
+  IMatchDetail,
+  IMatchRecords,
+  IMatchView,
+  IOutboxOpen,
+  IRoundTimer,
+  JudgePos,
+  MedicalView,
+  ScoreSheet,
+  ViewSheet,
+} from './types/matches.types';
 
 // Trận còn mở được: chưa đấu (SCHEDULED) hoặc đang đấu dở trên cloud (FIGHTING); đủ hai góc.
 export function canOpen(match: IDayPackageMatch): boolean {
@@ -236,7 +116,7 @@ export function detailToHash(detail: IMatchDetail): Record<string, string> {
   };
 }
 
-// HASH rỗng (trận chưa có) → null. Chỉ LiveService ghi khóa này, luôn qua detailToHash.
+// HASH rỗng (trận chưa có) → null. Chỉ venue ghi khóa này, luôn qua detailToHash.
 export function hashToDetail(
   hash: Record<string, string>,
 ): IMatchDetail | null {
@@ -256,16 +136,16 @@ export function hashToDetail(
 
 // Đồng hồ FE đếm bằng `rem − (now − t0) / 1000` với t0 chỉ có khi chạy; nên rem = durationSeconds − accumulated.
 // Ghế J1–J3 luôn đủ; `online`: máy giám định của ghế đang nối socket.
-export function toLiveView(
+export function toMatchView(
   records: IMatchRecords,
   online: ReadonlySet<string>,
-): ILiveView {
+): IMatchView {
   const { detail, timer, medical } = records;
   const running = timer.status === 'RUNNING';
   const seatAt = (position: number) =>
     detail.judges.find((seat) => seat.position === position);
   const positions = Array.from({ length: JUDGE_SEAT_COUNT }, (_, i) => i + 1);
-  const rounds: ILiveView['rounds'] = {};
+  const rounds: IMatchView['rounds'] = {};
   for (let round = 1; round <= detail.current_round; round++) {
     rounds[round] = {};
     for (const position of positions) {
@@ -342,7 +222,7 @@ function toViewSheet(sheet: ScoreSheet): ViewSheet {
   };
 }
 
-function toMedical(clock: IClock & { isRunning: boolean }): Medical {
+function toMedical(clock: IClock & { isRunning: boolean }): MedicalView {
   return {
     used: clock.accumulated,
     on: clock.isRunning,
@@ -382,4 +262,61 @@ function clockText(now: Date): string {
   return [now.getHours(), now.getMinutes(), now.getSeconds()]
     .map((part) => String(part).padStart(2, '0'))
     .join(':');
+}
+
+// ── Phiếu điểm (SCORE_DEFAULTS của MMA, thêm red_/blue_finish_type) ──
+
+// Phiếu mới của một ghế một hiệp: mọi trường 0, điểm thắng mặc định 10-10, chưa nộp, chưa duyệt.
+export function defaultSheet(): ScoreSheet {
+  const sheet: ScoreSheet = {};
+  for (const corner of CORNERS) {
+    for (const field of COUNTER_FIELDS) sheet[`${corner}_${field}`] = '0';
+    sheet[`${corner}_finishes`] = '0';
+    sheet[`${corner}_finish_type`] = '';
+    sheet[`${corner}_technical_score`] = '0';
+    sheet[`${corner}_winning_score`] = '10';
+  }
+  return {
+    ...sheet,
+    submitted: 'false',
+    submitted_at: '0',
+    approved: 'false',
+    approved_at: '0',
+  };
+}
+
+// Số đếm một góc của phiếu theo tên trường FE.
+export function cornerStats(sheet: ScoreSheet, corner: Corner): ICornerStats {
+  const num = (field: CounterField) =>
+    parseInt(sheet[`${corner}_${field}`] ?? '0', 10) || 0;
+  return {
+    oob: num('out_of_bound'),
+    minus: num('minus_point'),
+    warn: num('warning'),
+    plus2: num('plus_2point'),
+    td: num('takedown'),
+    str: num('striking'),
+    fin: (sheet[`${corner}_finish_type`] ?? '') as ICornerStats['fin'],
+  };
+}
+
+/** Phần của transaction Redis mà appendAudit cần (multi() tích lệnh vào chính nó). */
+export interface IAuditWriter {
+  lPush(key: string, element: string): unknown;
+  lTrim(key: string, start: number, stop: number): unknown;
+}
+
+// Thêm một dòng nhật ký vào transaction (mới nhất ở đầu, giữ AUDIT_LIMIT dòng).
+export function appendAudit(
+  tx: IAuditWriter,
+  matchId: number,
+  message: string,
+  pos = '—',
+  actor = 'Trọng tài chính',
+): void {
+  tx.lPush(
+    matchAuditKey(matchId),
+    JSON.stringify(auditEntry(new Date(), message, actor, pos)),
+  );
+  tx.lTrim(matchAuditKey(matchId), 0, AUDIT_LIMIT - 1);
 }

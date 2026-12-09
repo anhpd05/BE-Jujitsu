@@ -2,10 +2,7 @@ import {
   ConflictException,
   Inject,
   Injectable,
-  Logger,
   NotFoundException,
-  type OnApplicationBootstrap,
-  type OnModuleDestroy,
 } from '@nestjs/common';
 import {
   REDIS_CLIENT,
@@ -13,12 +10,11 @@ import {
 } from '@org/configuration/redis.module';
 import {
   AUDIT_LIMIT,
-  EXPIRY_RETRY_MS,
+  judgeScoreKey,
   matchAuditKey,
   matchDetailKey,
   matchMedicalKey,
   OUTBOX_ERROR_KEY,
-  judgeScoreKey,
   OUTBOX_KEY,
   PIN_PENDING_PATTERN,
   roundTimerKey,
@@ -27,78 +23,39 @@ import {
 import { findPackageMatch } from '../day-package/day-package.mapper';
 import { DayPackageStore } from '../day-package/day-package.store';
 import {
-  applyTimerCommand,
-  deadlineOf,
-  expireIfDue,
-  type ITimerTarget,
-  type TimerCommand,
-  type TimerRejectCode,
-} from './clock';
-import {
-  auditEntry,
   canOpen,
   detailToHash,
   hashToDetail,
-  type IAuditEntry,
-  type ILiveView,
-  type IMatchDetail,
-  type IMatchRecords,
-  type IPinPending,
-  type IMedical,
-  type IRoundTimer,
   newMatchRecords,
   openCommand,
-  type OutboxItem,
-  toLiveView,
-} from './live-state';
+  toMatchView,
+} from './matches.utils';
+import type {
+  IAuditEntry,
+  IMatchDetail,
+  IMatchRecords,
+  IMatchView,
+  IMedical,
+  IOutboxStatus,
+  IPinPending,
+  IRoundTimer,
+  IStateEvent,
+  OutboxItem,
+} from './types/matches.types';
 
-// Tình trạng hàng lệnh chờ lên cloud, bàn trọng tài chính hiện thành badge.
-export interface IOutboxStatus {
-  pending: number;
-  error: string | null;
-}
-
-// Sự kiện `state` socket phát cho mọi tab: trận đang chấm (null nếu chưa mở), giờ server, tình trạng outbox.
-export interface IStateEvent {
-  state: ILiveView | null;
-  serverNow: number;
-  outbox: IOutboxStatus;
-}
-
-/** Trả lời (ack) một lệnh socket. STALE_COMMAND: nút nhắm trận hoặc hiệp khác với đồng hồ hiện hành. */
-export type CommandAck =
-  | { ok: true }
-  | {
-      ok: false;
-      code: TimerRejectCode | 'NO_MATCH_OPEN' | 'STALE_COMMAND';
-    };
-
-// Trận đang chấm trên laptop: mở trận, lệnh đồng hồ, hẹn giờ hết hiệp, đọc trạng thái và outbox. Một process duy nhất
-// nên mọi lệnh ghi (kể cả hết giờ) xếp hàng tuần tự bằng một promise trong RAM.
+// Trận đang chấm trên laptop: mở trận, đọc đủ các khóa của trận và ghép thành màn hình FE, outbox, máy giám định
+// online. Một process duy nhất nên mọi lệnh ghi của feature (mở trận, đồng hồ, ghép ghế, phiếu điểm, hết giờ) xếp
+// hàng tuần tự bằng một promise trong RAM (`exclusive`).
 @Injectable()
-export class LiveService implements OnApplicationBootstrap, OnModuleDestroy {
-  private readonly logger = new Logger(LiveService.name);
+export class MatchesService {
   private tail: Promise<unknown> = Promise.resolve();
-  private expiryTimer: NodeJS.Timeout | undefined;
   private readonly listeners = new Set<() => void>();
   private readonly onlineJudges = new Map<string, number>();
-  private destroyed = false;
 
   constructor(
     @Inject(REDIS_CLIENT) private readonly redis: RedisClient,
     private readonly dayPackageStore: DayPackageStore,
   ) {}
-
-  // Venue khởi động lại giữa lúc đồng hồ chạy: quá hạn thì hết giờ ngay, chưa thì hẹn tiếp. Chạy sau onModuleInit của
-  // mọi module (gói ngày đã nạp).
-  async onApplicationBootstrap() {
-    await this.runExpiryCheck();
-  }
-
-  onModuleDestroy() {
-    this.destroyed = true;
-    clearTimeout(this.expiryTimer);
-  }
 
   // Gateway đăng ký để phát `state` sau mỗi lần dữ liệu trận đổi; trả hàm huỷ.
   onChange(listener: () => void): () => void {
@@ -106,9 +63,14 @@ export class LiveService implements OnApplicationBootstrap, OnModuleDestroy {
     return () => this.listeners.delete(listener);
   }
 
+  /** Báo gateway phát `state` mới (các service gọi sau khi ghi). */
+  notify() {
+    this.listeners.forEach((listener) => listener());
+  }
+
   // Mở trận :id. Đang chấm đúng trận này → trả trạng thái cũ, không thêm lệnh. Đang chấm trận khác → 409
   // ANOTHER_MATCH_OPEN. Trận không có trong gói → 404; đã đấu, BYE hoặc chưa đủ hai góc → 409 MATCH_NOT_OPENABLE.
-  open(matchId: number, openId: string): Promise<ILiveView> {
+  open(matchId: number, openId: string): Promise<IMatchView> {
     return this.exclusive(async () => {
       const dayPackage = await this.dayPackageStore.get();
       const match = dayPackage && findPackageMatch(dayPackage, matchId);
@@ -144,33 +106,6 @@ export class LiveService implements OnApplicationBootstrap, OnModuleDestroy {
     });
   }
 
-  // Lệnh đồng hồ từ bàn trọng tài chính, áp vào đồng hồ hiệp `timer_round` của trận đang chấm; `target` phải đúng
-  // trận và hiệp đó.
-  command(target: ITimerTarget, command: TimerCommand): Promise<CommandAck> {
-    return this.exclusive(async () => {
-      const current = await this.readCurrent();
-      if (!current || current.detail.status !== 'LIVE')
-        return { ok: false, code: 'NO_MATCH_OPEN' };
-      if (
-        target.matchId !== current.matchId ||
-        target.round !== current.detail.timer_round
-      )
-        return { ok: false, code: 'STALE_COMMAND' };
-      const now = Date.now();
-      // Hẹn giờ hết hiệp có thể chạy trễ vài ms: quá hạn thì chốt hết giờ trước, lệnh áp trên đồng hồ đã dừng.
-      const expired = expireIfDue(current.timer, now);
-      if (expired) await this.saveTimer(current.matchId, expired);
-      const timer = expired?.timer ?? current.timer;
-      const result = applyTimerCommand(timer, command, now);
-      const changed = result && !('reject' in result) ? result : null;
-      if (changed) await this.saveTimer(current.matchId, changed);
-      if (expired || changed) this.afterTimerWrite(changed?.timer ?? timer);
-      return result && 'reject' in result
-        ? { ok: false, code: result.reject }
-        : { ok: true };
-    });
-  }
-
   // Sự kiện `state` hiện tại để phát cho tab.
   async stateEvent(): Promise<IStateEvent> {
     const [current, outbox] = await Promise.all([
@@ -198,74 +133,6 @@ export class LiveService implements OnApplicationBootstrap, OnModuleDestroy {
     return items.map((item) => JSON.parse(item) as OutboxItem);
   }
 
-  // Hẹn giờ tới mốc hết hiệp; tới mốc thì kiểm lại trong hàng (TTC có thể vừa cộng giây hay tạm dừng).
-  private schedule(timer: IRoundTimer | null) {
-    clearTimeout(this.expiryTimer);
-    this.expiryTimer = undefined;
-    const deadline = timer ? deadlineOf(timer) : null;
-    if (deadline === null) return;
-    this.expiryTimer = setTimeout(
-      () => void this.runExpiryCheck(),
-      Math.max(0, deadline - Date.now()),
-    );
-  }
-
-  // Kiểm hết giờ trong hàng; Redis lỗi thì thử lại sau EXPIRY_RETRY_MS, để đồng hồ không kẹt RUNNING ở 00:00 khi
-  // không ai bấm gì.
-  private runExpiryCheck(): Promise<void> {
-    return this.exclusive(() => this.checkExpiry()).catch((err: unknown) => {
-      this.logger.error(
-        `Không chốt được hết giờ, thử lại sau ${EXPIRY_RETRY_MS} ms: ${err instanceof Error ? err.message : String(err)}`,
-      );
-      if (this.destroyed) return;
-      clearTimeout(this.expiryTimer);
-      this.expiryTimer = setTimeout(
-        () => void this.runExpiryCheck(),
-        EXPIRY_RETRY_MS,
-      );
-    });
-  }
-
-  // Đọc trận đang chấm: quá hạn thì ghi hết giờ, chưa thì hẹn lại, không có trận thì huỷ hẹn. Chỉ gọi trong exclusive.
-  private async checkExpiry() {
-    const current = await this.readCurrent();
-    if (!current || current.detail.status !== 'LIVE')
-      return this.schedule(null);
-    const expired = expireIfDue(current.timer, Date.now());
-    if (!expired) return this.schedule(current.timer);
-    await this.saveTimer(current.matchId, expired);
-    this.afterTimerWrite(expired.timer);
-  }
-
-  // Ghi đồng hồ hiệp và một dòng nhật ký trong một MULTI.
-  private async saveTimer(
-    matchId: number,
-    change: { timer: IRoundTimer; message: string },
-  ) {
-    await this.redis
-      .multi()
-      .set(
-        roundTimerKey(matchId, change.timer.round),
-        JSON.stringify(change.timer),
-      )
-      .lPush(
-        matchAuditKey(matchId),
-        JSON.stringify(auditEntry(new Date(), change.message)),
-      )
-      .lTrim(matchAuditKey(matchId), 0, AUDIT_LIMIT - 1)
-      .exec();
-  }
-
-  private afterTimerWrite(timer: IRoundTimer) {
-    this.schedule(timer);
-    this.notify();
-  }
-
-  /** Báo gateway phát `state` mới (JudgeService gọi sau khi ghi). */
-  notify() {
-    this.listeners.forEach((listener) => listener());
-  }
-
   // Máy giám định nối / ngắt socket: ghế hiện online / offline trên bàn ngay. Đếm theo judgeId vì một ghế có thể mở
   // hai tab.
   judgeConnected(judgeId: string) {
@@ -286,8 +153,15 @@ export class LiveService implements OnApplicationBootstrap, OnModuleDestroy {
     return currentId === null ? null : this.readRecords(currentId);
   }
 
-  private view(records: IMatchRecords): ILiveView {
-    return toLiveView(records, new Set(this.onlineJudges.keys()));
+  /** Chạy task sau khi task trước xong (dù task trước lỗi); mọi lệnh ghi của venue dùng chung hàng này. */
+  exclusive<T>(task: () => Promise<T>): Promise<T> {
+    const run = this.tail.then(task, task);
+    this.tail = run.catch(() => undefined);
+    return run;
+  }
+
+  private view(records: IMatchRecords): IMatchView {
+    return toMatchView(records, new Set(this.onlineJudges.keys()));
   }
 
   // Đọc đủ các khóa của trận; thiếu detail hoặc đồng hồ hiệp hiện hành → null.
@@ -360,12 +234,5 @@ export class LiveService implements OnApplicationBootstrap, OnModuleDestroy {
     return requests
       .filter((request) => request !== null)
       .sort((a, b) => a.requestedAt - b.requestedAt);
-  }
-
-  /** Chạy task sau khi task trước xong (dù task trước lỗi); mọi lệnh ghi của venue dùng chung hàng này. */
-  exclusive<T>(task: () => Promise<T>): Promise<T> {
-    const run = this.tail.then(task, task);
-    this.tail = run.catch(() => undefined);
-    return run;
   }
 }
