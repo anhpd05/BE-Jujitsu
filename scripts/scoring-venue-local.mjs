@@ -126,15 +126,21 @@ const MATCH_STATE_PATTERN = 'venue:match:*:state';
 const OUTBOX_KEY = 'venue:outbox';
 const OUTBOX_ERROR_KEY = 'venue:outbox:error';
 
-// Xóa trận đang chấm, snapshot và outbox trong Redis local; giữ gói ngày và phiên bàn.
+// Xóa trận đang chấm, snapshot và outbox trong Redis local; giữ gói ngày và phiên bàn. Cấu hình lấy như venue khi
+// `nx serve`: biến môi trường của shell trước, rồi apps/scoring-venue/.env.
 async function reset() {
   const env = readEnvFile(VENUE_ENV_FILE);
-  if (!env.REDIS_URL) return fail(`thiếu REDIS_URL trong ${VENUE_ENV_FILE}`);
-  const redis = await createClient({ url: env.REDIS_URL }).connect();
+  const redisUrl = process.env.REDIS_URL || env.REDIS_URL;
+  const outboxSend = process.env.OUTBOX_SEND || env.OUTBOX_SEND;
+  if (!redisUrl)
+    return fail(`thiếu REDIS_URL (biến môi trường hoặc ${VENUE_ENV_FILE})`);
+  const redis = await createClient({ url: redisUrl }).connect();
   try {
+    // WATCH outbox: venue thêm hoặc gửi lệnh giữa lúc kiểm và lúc xóa thì transaction bị hủy, không xóa nhầm.
+    await redis.watch(OUTBOX_KEY);
     const pending = await redis.lLen(OUTBOX_KEY);
     // Đang gửi thật mà còn lệnh chờ: xóa là mất kết quả cần lên cloud.
-    if (env.OUTBOX_SEND === 'on' && pending > 0)
+    if (outboxSend === 'on' && pending > 0)
       return fail(
         `OUTBOX_SEND=on và outbox còn ${pending} lệnh chưa gửi; chờ gửi xong hoặc đặt OUTBOX_SEND=off`,
       );
@@ -143,14 +149,21 @@ async function reset() {
       MATCH: MATCH_STATE_PATTERN,
     }))
       stateKeys.push(...keys);
-    const removed = await redis.del([
-      CURRENT_MATCH_KEY,
-      OUTBOX_KEY,
-      OUTBOX_ERROR_KEY,
-      ...stateKeys,
-    ]);
+    let replies;
+    try {
+      replies = await redis
+        .multi()
+        .del([CURRENT_MATCH_KEY, OUTBOX_KEY, OUTBOX_ERROR_KEY, ...stateKeys])
+        .exec();
+    } catch (error) {
+      if (error?.name !== 'WatchError') throw error;
+    }
+    if (!replies)
+      return fail(
+        'outbox vừa thay đổi trong lúc reset, chưa xóa gì; chạy lại lệnh',
+      );
     console.log(
-      `PASS reset: xóa ${removed} khóa (${stateKeys.length} snapshot trận, ${pending} lệnh outbox). F5 các tab.`,
+      `PASS reset: xóa ${replies[0]} khóa (${stateKeys.length} snapshot trận, ${pending} lệnh outbox). F5 các tab.`,
     );
   } finally {
     await redis.quit();
