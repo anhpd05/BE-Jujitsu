@@ -12,10 +12,17 @@
 //   finish <matchId> <openId> <RED|BLUE>
 //                            publish rồi chờ trận thành FINISHED đúng góc thắng, kiểm người thắng đã sang trận vòng sau.
 //   package <eventId> <day>  lấy gói dữ liệu một ngày (TCP day-package.get) như laptop sân, in từng sàn và vài trận đầu.
+//   demo <eventId> <day>     happy case để trình bày: check → package → chọn trận chờ đấu đầu tiên đủ hai góc → bắt đầu
+//                            (FE hiện "Đang đấu") → gửi lại lệnh bắt đầu → E1 đỏ thắng (người thắng sang trận sau) →
+//                            gửi lại E1 cùng kết quả (không ghi gì). Gặp FAIL thì dừng.
+//                            CẢNH BÁO: mỗi lần demo chốt kết quả thật một trận, không quay lại được.
+// Ví dụ: node scripts/competition-messaging-smoke.mjs demo 11 1
 // RABBITMQ_URL lấy từ biến môi trường, apps/competition/.env hoặc .env gốc; TCP_HOST, TCP_PORT mặc định 127.0.0.1:4002.
-// Tài khoản admin cho `find`, `show`, `finish` lấy từ SEED_SUPER_ADMIN_EMAIL, SEED_SUPER_ADMIN_PASSWORD ở apps/identity/.env.
+// Tài khoản admin cho `find`, `show`, `finish`, `demo` lấy từ SEED_SUPER_ADMIN_EMAIL, SEED_SUPER_ADMIN_PASSWORD ở
+// apps/identity/.env.
 // (`package` không cần đăng nhập: cổng TCP nội bộ không có guard.)
 // Không in giá trị biến môi trường. Mỗi bước in PASS / FAIL / SKIP; có FAIL thì thoát mã 1.
+// Điều kiện chạy: identity, gateway, competition đang chạy (lệnh serve ở trên); RABBITMQ_URL ở BE-Jujitsu/.env.
 import { existsSync, readFileSync } from 'node:fs';
 import amqplib from 'amqplib';
 import { ClientProxyFactory, Transport } from '@nestjs/microservices';
@@ -34,6 +41,7 @@ const CHECK_INTERVAL_MS = 2000;
 const POLL_INTERVAL_MS = 500; // publish, finish: hỏi lại queue / trận mỗi 0,5 giây
 const POLL_TIMEOUT_MS = 10_000; // tối đa 10 giây
 const SETTLE_WAIT_MS = 1500; // queue đã trống thì chờ thêm để competition ghi DB xong
+const DEMO_PAUSE_MS = 5000; // demo: dừng sau khi bắt đầu trận để kịp nhìn FE
 const CORNER_VALUES = ['RED', 'BLUE'];
 // Kết quả gửi kèm mọi tin E1 của script: giống hệt nhau để tin gửi lại là tin trùng.
 const RESULT = { resultType: 'SUBMISSION', finishRound: 2, finishTime: '1:45', description: 'Thử E1 từ script' };
@@ -135,21 +143,23 @@ async function probeQueues() {
   }
 }
 
+// Chờ tối đa 30 giây tới khi cổng TCP nghe và đúng 1 competition nghe queue E1 (consumer gắn vào queue sau cổng TCP vài
+// giây nên hỏi lại queue mỗi vòng); nhiều hơn 1 consumer thì dừng chờ ngay. Trả true khi đạt.
 async function check() {
   const deadline = Date.now() + CHECK_WAIT_MS;
   let tcp = { ok: false, reason: 'chưa thử' };
   let queues = null;
   let queueError = 'chưa thử';
-  while (Date.now() < deadline) {
+  for (;;) {
     if (!tcp.ok) tcp = await probeTcp();
-    if (!queues) {
-      try {
-        queues = await probeQueues();
-      } catch (error) {
-        queueError = safeMessage(error);
-      }
+    try {
+      queues = await probeQueues();
+    } catch (error) {
+      queues = null;
+      queueError = safeMessage(error);
     }
-    if (tcp.ok && queues) break;
+    const consumers = queues?.main.consumerCount ?? 0;
+    if ((tcp.ok && consumers === 1) || consumers > 1 || Date.now() >= deadline) break;
     await sleep(CHECK_INTERVAL_MS);
   }
 
@@ -157,7 +167,7 @@ async function check() {
   else fail('tcp', tcp.reason);
   if (!queues) {
     fail('queues', queueError);
-    return;
+    return false;
   }
   const { main, dead } = queues;
   pass(MATCH_FINISHED_QUEUE, `messages=${main.messageCount} consumers=${main.consumerCount}`);
@@ -165,6 +175,7 @@ async function check() {
     fail('consumers', `cần đúng 1 competition nghe queue chung, đang có ${main.consumerCount}`);
   }
   pass(DEAD_LETTER_QUEUE, `messages=${dead.messageCount}`);
+  return tcp.ok && main.consumerCount === 1;
 }
 
 // Gọi API qua gateway bằng tài khoản admin. Lỗi HTTP ném kèm method, đường dẫn, mã và body lỗi để biết sai ở đâu.
@@ -219,19 +230,22 @@ async function find(eventId, day) {
   }
 }
 
-// Gửi một lệnh S1 rồi in kết quả dạng JSON. Lỗi (object { code, status }, chuỗi, hoặc Error) cũng in JSON và thoát mã 1.
+// Gửi một lệnh S1 rồi in kết quả dạng JSON và trả kết quả. Lỗi (object { code, status }, chuỗi, hoặc Error) cũng in
+// JSON, thoát mã 1 và trả null.
 async function sendOpening(pattern, matchId, openId) {
   if (!matchId || !openId) {
     fail(pattern, `cách dùng: ${pattern === 'match.start' ? 'start' : 'abort'} <matchId> <openId>`);
-    return;
+    return null;
   }
   try {
     const reply = await tcpSend(pattern, { matchId: Number(matchId), openId });
     console.log(JSON.stringify(reply));
+    return reply;
   } catch (error) {
     const shown = error instanceof Error ? safeMessage(error) : error;
     console.log(JSON.stringify(shown));
     process.exitCode = 1;
+    return null;
   }
 }
 
@@ -292,9 +306,9 @@ async function publish(matchId, openId, winCorner) {
 }
 
 // publish rồi chờ trận thành FINISHED với đúng góc thắng; sau đó kiểm hồ sơ người thắng đã nằm ở một trận vòng sau của
-// cùng hạng mục. Hạng mục vòng tròn hoặc trận chung kết không có "trận kế" nên SKIP.
+// cùng hạng mục. Hạng mục vòng tròn hoặc trận chung kết không có "trận kế" nên SKIP. Trả true khi không có FAIL.
 async function finish(matchId, openId, winCorner) {
-  if (!(await publish(matchId, openId, winCorner))) return;
+  if (!(await publish(matchId, openId, winCorner))) return false;
   const token = await loginAdmin();
   const deadline = Date.now() + POLL_TIMEOUT_MS;
   let match = await readMatch(matchId, token);
@@ -304,7 +318,7 @@ async function finish(matchId, openId, winCorner) {
   }
   if (match.status !== 'FINISHED' || match.win_corner !== winCorner) {
     fail('finish', `trận chưa ghi kết quả: ${JSON.stringify(pickShown(match))}`);
-    return;
+    return false;
   }
   pass('finish', JSON.stringify(pickShown(match)));
 
@@ -315,13 +329,17 @@ async function finish(matchId, openId, winCorner) {
   );
   if (match.round_robin || later.length === 0) {
     skip('next', 'hạng mục vòng tròn hoặc trận chung kết: không có trận kế');
-    return;
+    return true;
   }
   const next = later.find(
     (other) => other.red_registration_id === winnerId || other.blue_registration_id === winnerId,
   );
-  if (next) pass('next', `hồ sơ ${winnerId} đã vào trận ${next.id} #${next.bout} ${next.round_label}`);
-  else fail('next', `không thấy hồ sơ ${winnerId} ở trận vòng sau của hạng mục ${match.category_id}`);
+  if (next) {
+    pass('next', `hồ sơ ${winnerId} đã vào trận ${next.id} #${next.bout} ${next.round_label}`);
+    return true;
+  }
+  fail('next', `không thấy hồ sơ ${winnerId} ở trận vòng sau của hạng mục ${match.category_id}`);
+  return false;
 }
 
 // Gói dữ liệu một ngày qua TCP. Trả gói (để lệnh khác dùng tiếp) hoặc null khi lỗi. In một dòng tổng, mỗi sàn một dòng,
@@ -351,7 +369,66 @@ async function dayPackage(eventId, day) {
   return result;
 }
 
-const COMMANDS = { check, find, start, abort, show, publish, finish, package: dayPackage };
+// Số tin đang nằm trong DLQ của E1.
+const deadLetterCount = async () => (await probeQueues()).dead.messageCount;
+
+// Happy case để trình bày (xem chú thích đầu file). Kiểm "gửi lại E1 không ghi gì": gửi tin cùng kết quả nhưng mã lần bắt
+// đầu khác, rồi hỏi lại match.start với mã ban đầu. Trận đã xong nên không đổi và trả mã đang lưu: vẫn là mã ban đầu và
+// DLQ không thêm tin nào ⇒ tin trùng đã bị bỏ qua (không ghi, cũng không lỗi). Xem thêm log "tin trùng, bỏ qua" của
+// competition.
+// Queue trống chỉ cho biết tin đã được lấy ra, chưa chắc đã xử lý xong; nên gửi tin trùng 2 lần: competition xử lý từng
+// tin một (prefetch 1), tin thứ hai chỉ rời queue sau khi tin thứ nhất đã xác nhận xong, lúc đó mới đọc kết quả.
+async function demo(eventId, day) {
+  if (!eventId || !day) {
+    fail('demo', 'cách dùng: demo <eventId> <day>');
+    return;
+  }
+  if (!(await check())) return;
+  const result = await dayPackage(eventId, day);
+  if (!result) return;
+  const picked = result.slots
+    .flatMap((slot) => slot.matches)
+    .find((match) => match.status === 'SCHEDULED' && match.red.known && match.blue.known);
+  if (!picked) {
+    fail('pick', 'ngày không còn trận chờ đấu đủ hai góc');
+    return;
+  }
+  console.log(`PICK ${picked.id} #${picked.bout} ${picked.red.name} vs ${picked.blue.name}`);
+
+  const openId = `demo-${Date.now()}`;
+  const started = await sendOpening('match.start', picked.id, openId);
+  if (started?.status !== 'FIGHTING' || started.openId !== openId) {
+    fail('start', 'trận không chuyển sang đang đấu');
+    return;
+  }
+  pass('start', `openId=${openId}`);
+  console.log(`FE admin: màn Trận, trận #${picked.bout} hiện "Đang đấu"; màn Lịch hiện "Đang diễn ra"`);
+  await sleep(DEMO_PAUSE_MS);
+
+  const again = await sendOpening('match.start', picked.id, openId);
+  if (again?.status !== 'FIGHTING' || again.openId !== openId) {
+    fail('start-again', 'gửi lại lệnh bắt đầu làm đổi trận');
+    return;
+  }
+  pass('start-again', 'gửi lại lệnh bắt đầu không đổi gì');
+
+  if (!(await finish(picked.id, openId, 'RED'))) return;
+
+  const deadBefore = await deadLetterCount();
+  if (!(await publish(picked.id, `${openId}-dup`, 'RED'))) return;
+  if (!(await publish(picked.id, `${openId}-dup`, 'RED'))) return;
+  const after = await sendOpening('match.start', picked.id, openId);
+  const deadAfter = await deadLetterCount();
+  if (after?.status === 'FINISHED' && after.openId === openId && deadAfter === deadBefore) {
+    pass('duplicate', 'tin trùng không được ghi: mã lần bắt đầu giữ nguyên, DLQ không thêm tin');
+  } else if (after?.openId === `${openId}-dup`) {
+    fail('duplicate', 'tin trùng đã bị ghi');
+  } else {
+    fail('duplicate', JSON.stringify({ reply: after, deadBefore, deadAfter }));
+  }
+}
+
+const COMMANDS = { check, find, start, abort, show, publish, finish, package: dayPackage, demo };
 
 async function main() {
   const [name, ...args] = process.argv.slice(2);
