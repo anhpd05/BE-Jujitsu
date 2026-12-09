@@ -6,6 +6,9 @@
 //     Xóa trận đang chấm, mọi khóa venue:match:* (detail, đồng hồ, y tế, nhật ký, phiếu), PIN, phiên giám định và
 //     hàng lệnh chờ trong Redis local (giữ gói ngày, phiên bàn) để mở trận lại từ đầu khi thử. Từ chối khi
 //     OUTBOX_SEND=on mà hàng còn lệnh chưa gửi lên cloud. F5 các tab sau khi chạy.
+//   node scripts/scoring-venue-local.mjs outbox [skip]
+//     In hàng lệnh chờ lên cloud và lỗi đang dừng hàng. `skip` bỏ lệnh đầu hàng khi cloud từ chối hẳn lệnh đó, rồi
+//     bàn bấm "Gửi lại" để venue gửi tiếp.
 // Biến môi trường (tùy chọn):
 //   VENUE_API_KEY  khóa kênh V; không có thì đọc VENUE_KEY_FILE (dòng VENUE_API_KEY=) rồi apps/scoring-venue/.env.
 //   WRITER_URL     mặc định lấy ở apps/scoring-venue/.env, không có thì https://api.anhpddev.com/api/scoring/venue
@@ -133,15 +136,24 @@ const RESET_PATTERNS = [
 const OUTBOX_KEY = 'venue:outbox';
 const OUTBOX_ERROR_KEY = 'venue:outbox:error';
 
-// Xóa trận đang chấm, khóa các trận và outbox trong Redis local; giữ gói ngày và phiên bàn. Cấu hình lấy như venue khi
-// `nx serve`: biến môi trường của shell trước, rồi apps/scoring-venue/.env.
+// Nối Redis local như venue khi `nx serve`: biến môi trường của shell trước, rồi apps/scoring-venue/.env. Thiếu
+// REDIS_URL thì báo lỗi, trả null.
+async function connectRedis() {
+  const redisUrl =
+    process.env.REDIS_URL || readEnvFile(VENUE_ENV_FILE).REDIS_URL;
+  if (!redisUrl) {
+    fail(`thiếu REDIS_URL (biến môi trường hoặc ${VENUE_ENV_FILE})`);
+    return null;
+  }
+  return createClient({ url: redisUrl }).connect();
+}
+
+// Xóa trận đang chấm, khóa các trận và outbox trong Redis local; giữ gói ngày và phiên bàn.
 async function reset() {
-  const env = readEnvFile(VENUE_ENV_FILE);
-  const redisUrl = process.env.REDIS_URL || env.REDIS_URL;
-  const outboxSend = process.env.OUTBOX_SEND || env.OUTBOX_SEND;
-  if (!redisUrl)
-    return fail(`thiếu REDIS_URL (biến môi trường hoặc ${VENUE_ENV_FILE})`);
-  const redis = await createClient({ url: redisUrl }).connect();
+  const outboxSend =
+    process.env.OUTBOX_SEND || readEnvFile(VENUE_ENV_FILE).OUTBOX_SEND;
+  const redis = await connectRedis();
+  if (!redis) return;
   try {
     // WATCH outbox: venue thêm hoặc gửi lệnh giữa lúc kiểm và lúc xóa thì transaction bị hủy, không xóa nhầm.
     await redis.watch(OUTBOX_KEY);
@@ -176,10 +188,55 @@ async function reset() {
   }
 }
 
+// Tên lệnh outbox, giống describeItem của apps/scoring-venue (outbox.service.ts).
+function describeItem(item) {
+  if (item.kind === 'open') return `Lệnh mở trận ${item.matchId}`;
+  if (item.kind === 'round')
+    return `Phiếu hiệp ${item.round} trận ${item.matchId}`;
+  return `Kết quả trận ${item.matchId}`;
+}
+
+// In hàng lệnh chờ lên cloud (đầu hàng trước) và lỗi đang dừng hàng. `skip`: bỏ lệnh đầu hàng, dùng khi cloud từ chối
+// hẳn lệnh đó (ví dụ trận đã có kết quả trên cloud); lỗi vẫn giữ để bàn bấm "Gửi lại" cho venue gửi tiếp lệnh sau.
+async function outbox(skip) {
+  const redis = await connectRedis();
+  if (!redis) return;
+  try {
+    if (skip) {
+      // WATCH: venue gửi xong lệnh đầu giữa lúc đọc và lúc bỏ thì transaction bị hủy, không bỏ nhầm lệnh kế.
+      await redis.watch(OUTBOX_KEY);
+      const head = await redis.lIndex(OUTBOX_KEY, 0);
+      if (head === null) return fail('outbox rỗng, không có lệnh để bỏ');
+      let replies;
+      try {
+        replies = await redis.multi().lPop(OUTBOX_KEY).exec();
+      } catch (error) {
+        if (error?.name !== 'WatchError') throw error;
+      }
+      if (!replies)
+        return fail('outbox vừa thay đổi, chưa bỏ lệnh nào; chạy lại lệnh');
+      console.log(
+        `PASS bỏ ${describeItem(JSON.parse(head))}. Bấm "Gửi lại" trên bàn để venue gửi tiếp.`,
+      );
+    }
+    const items = await redis.lRange(OUTBOX_KEY, 0, -1);
+    const error = await redis.get(OUTBOX_ERROR_KEY);
+    console.log(
+      `outbox: ${items.length} lệnh chờ${error ? `, đang dừng: ${error}` : ''}`,
+    );
+    items.forEach((raw, index) =>
+      console.log(`  ${index + 1}. ${describeItem(JSON.parse(raw))}`),
+    );
+  } finally {
+    await redis.quit();
+  }
+}
+
 const USAGE = [
   'Cách dùng:',
   '  node scripts/scoring-venue-local.mjs pull <eventId> <day>',
   '  node scripts/scoring-venue-local.mjs reset',
+  '  node scripts/scoring-venue-local.mjs outbox [skip]',
 ].join('\n');
 
 async function main() {
@@ -187,6 +244,11 @@ async function main() {
   if (command === 'reset') {
     if (args.length !== 0) return fail('reset không nhận tham số');
     return reset();
+  }
+  if (command === 'outbox') {
+    if (args.length > 1 || (args[0] && args[0] !== 'skip'))
+      return fail('outbox chỉ nhận tham số skip');
+    return outbox(args[0] === 'skip');
   }
   if (command !== 'pull') {
     console.log(USAGE);

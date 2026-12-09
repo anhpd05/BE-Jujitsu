@@ -68,6 +68,15 @@ export const matchScoreLiveKey = (matchId: number) =>
 export const OUTBOX_KEY = 'venue:outbox';
 export const OUTBOX_ERROR_KEY = 'venue:outbox:error';
 
+// Vòng gửi outbox: mỗi lệnh chờ writer tối đa 10 giây; mất mạng hoặc writer lỗi 5xx thì gửi lại sau 1, 2, 4, 8 rồi
+// 15 giây (giữ ở 15 giây tới khi gửi được).
+export const OUTBOX_REQUEST_TIMEOUT_MS = 10_000;
+export const OUTBOX_RETRY_BASE_MS = 1000;
+export const OUTBOX_RETRY_MAX_MS = 15_000;
+
+// Header gửi khóa kênh V lên writer (VENUE_KEY_HEADER của apps/scoring).
+export const VENUE_KEY_HEADER = 'x-venue-key';
+
 // Header FE gửi token bàn trọng tài chính.
 export const DESK_TOKEN_HEADER = 'x-desk-token';
 

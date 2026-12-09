@@ -11,6 +11,7 @@ import { MatchParamsDto } from '../day-package/dto/match-params.dto';
 import { DeskGuard } from '../desk/desk.guard';
 import { OpenMatchDto } from './dto/open-match.dto';
 import { MatchesService } from './matches.service';
+import { OutboxService } from './outbox.service';
 import type {
   IMatchView,
   IOutboxStatus,
@@ -19,7 +20,10 @@ import type {
 
 @Controller()
 export class MatchesController {
-  constructor(private readonly matchesService: MatchesService) {}
+  constructor(
+    private readonly matchesService: MatchesService,
+    private readonly outboxService: OutboxService,
+  ) {}
 
   // Bàn trọng tài chính vào chấm trận :id: tạo dữ liệu trận sạch, xếp lệnh open lên cloud; service báo gateway phát
   // `state` cho mọi tab.
@@ -41,5 +45,13 @@ export class MatchesController {
       this.matchesService.outboxItems(),
     ]);
     return { ...status, items };
+  }
+
+  // Bàn bấm "Gửi lại" khi hàng bị dừng vì cloud từ chối một lệnh: bỏ lỗi, gửi lại lệnh đầu hàng ngay.
+  @Post('outbox/retry')
+  @HttpCode(200)
+  @UseGuards(DeskGuard)
+  retryOutbox(): Promise<IOutboxStatus> {
+    return this.outboxService.retry();
   }
 }
