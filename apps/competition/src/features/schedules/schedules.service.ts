@@ -13,15 +13,18 @@ import {
   Not,
   Repository,
 } from 'typeorm';
+import type { IDayPackage } from '@org/messaging/scoring-competition.contract';
 import { isCalendarDate } from '../../common/validators';
 import { compareCategories } from '../categories/category-order';
 import { Event } from '../events/entities/event.entity';
 import { Match } from '../matches/entities/match.entity';
-import { formatRoundLabel } from '../matches/matches.utils';
+import { MatchesService } from '../matches/matches.service';
+import { formatRoundLabel, toDayPackageRow } from '../matches/matches.utils';
 import type { PublishScheduleDto } from './dto/publish-schedule.dto';
 import { Slot } from './entities/slot.entity';
 import {
   assertStartedSlotsUnchanged,
+  buildDayPackage,
   buildScheduleWarnings,
   numberPublishedBouts,
   selectMatchesToPublish,
@@ -43,6 +46,7 @@ export class SchedulesService {
     @InjectRepository(Slot) private readonly slots: Repository<Slot>,
     @InjectRepository(Match) private readonly matches: Repository<Match>,
     @InjectRepository(Event) private readonly events: Repository<Event>,
+    private readonly matchesService: MatchesService,
   ) {}
 
   // Bảng xếp sàn: ngày, sàn theo ngày rồi thứ tự hiển thị, hàng chờ nháp của từng sàn; giải không có thì 404.
@@ -78,6 +82,32 @@ export class SchedulesService {
       order: { dayNumber: 'ASC' },
     });
     return listSlotDays(slots);
+  }
+
+  // Gói dữ liệu một ngày cho scoring (TCP day-package.get), chỉ lấy lịch đã công bố. Giải không có → 404
+  // EVENT_NOT_FOUND; ngày trống do buildDayPackage báo lỗi.
+  async getDayPackage(eventId: number, day: number): Promise<IDayPackage> {
+    // Bước 1: giải phải tồn tại, không thì 404.
+    const event = await this.events.findOneBy({ id: eventId });
+    if (!event) throw new NotFoundException('EVENT_NOT_FOUND');
+    // Bước 2: lấy sàn của giải, rồi các trận đã công bố trên sàn của ngày `day` (cột slot_id, không phải cột nháp).
+    const slots = await this.slots.find({ where: { eventId } });
+    const daySlotIds = slots
+      .filter((slot) => slot.dayNumber === day)
+      .map((slot) => slot.id);
+    const views = daySlotIds.length
+      ? await this.matchesService.findMatchViews({
+          eventId,
+          slotId: In(daySlotIds),
+        })
+      : [];
+    // Bước 3: dựng gói (xếp sàn, xếp trận theo hàng chờ, báo lỗi khi ngày trống).
+    return buildDayPackage({
+      event,
+      day,
+      slots,
+      rows: views.map(toDayPackageRow),
+    });
   }
 
   // Lưu bảng xếp sàn nháp rồi trả bảng đã lưu kèm cảnh báo (không chặn).

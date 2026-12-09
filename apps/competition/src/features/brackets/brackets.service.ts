@@ -232,7 +232,9 @@ export class BracketsService {
   }
 
   // Đổi góc đỏ ↔ xanh của các trận vòng tròn chưa đấu. Lỗi: hạng mục không phải vòng tròn 400 NOT_ROUND_ROBIN; trận
-  // không thuộc hạng mục hoặc không còn ở trạng thái chờ đấu 400 MATCH_NOT_SWAPPABLE.
+  // không thuộc hạng mục hoặc không còn ở trạng thái chờ đấu 400 MATCH_NOT_SWAPPABLE; trận đã có trong lịch công bố 409
+  // BRACKET_SCHEDULED (BTC gỡ khỏi lịch trước). Lý do chặn: sân chấm theo gói ngày đã tải, tin kết quả (E1) chỉ nói góc
+  // thắng; đổi góc sau khi sân tải gói thì kết quả ghi nhầm người.
   async swapRoundRobinCorners(
     categoryId: number,
     matchIds: number[],
@@ -251,6 +253,9 @@ export class BracketsService {
         matches.some((match) => match.status !== 'SCHEDULED')
       ) {
         throw new BadRequestException('MATCH_NOT_SWAPPABLE');
+      }
+      if (matches.some((match) => match.slotId !== null)) {
+        throw new ConflictException('BRACKET_SCHEDULED');
       }
       for (const match of matches) {
         await manager.update(

@@ -90,6 +90,7 @@ export const ADMIN_ID_MAX_LENGTH = 64; // id admin (IAuthUser.id) lưu ở ngư�
 export const TEAM_MAX_MEMBERS = 20; // số thành viên tối đa của một đội (không tính trưởng đội)
 export const FINISH_TIME_MAX_LENGTH = 8; // thời điểm kết thúc trận trong hiệp, dạng M:SS hoặc MM:SS
 export const MATCH_DESCRIPTION_MAX_LENGTH = 1000; // mô tả cách thắng
+export const OPEN_ID_MAX_LENGTH = 64; // mã lần bắt đầu trận do laptop ở sân tạo (lệnh match.start)
 export const MAX_FINISH_ROUND = 20; // hiệp kết thúc lớn nhất nhập được (tính cả hiệp phụ)
 
 // Múi giờ của giải: tính tuổi VĐV theo năm của ngày bắt đầu giải và giờ dự kiến của trận theo giờ Việt Nam.
@@ -139,6 +140,11 @@ export const YOUTUBE_URL_PATTERN =
 // Gọi YouTube oEmbed lấy tên video: quá thời gian này thì báo lỗi, không treo request.
 export const YOUTUBE_OEMBED_TIMEOUT_MS = 5000;
 export const YOUTUBE_OEMBED_URL = 'https://www.youtube.com/oembed';
+
+// RabbitMQ (E1): xử lý từng tin một theo thứ tự gửi (trận vòng sau không chạy trước trận vòng trước).
+export const RMQ_PREFETCH_COUNT = 1;
+// Nest chỉ nghe lần nối lỗi đầu tiên: số lớn hơn 1 làm app treo khi broker chết. 1 = nối hỏng thì app dừng kèm lỗi.
+export const RMQ_MAX_CONNECTION_ATTEMPTS = 1;
 
 // Thông báo của giải: độ dài tiêu đề, nội dung; số ký tự nội dung đưa vào thông báo đẩy (màn khóa điện thoại cắt bớt).
 export const ANNOUNCEMENT_TITLE_MAX_LENGTH = 200;

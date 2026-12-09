@@ -1,6 +1,8 @@
-import { ConflictException } from '@nestjs/common';
+import { ConflictException, NotFoundException } from '@nestjs/common';
+import type { IDayPackageRow } from '../matches/types/matches.types';
 import {
   assertStartedSlotsUnchanged,
+  buildDayPackage,
   buildScheduleWarnings,
   numberPublishedBouts,
   selectMatchesToPublish,
@@ -9,6 +11,7 @@ import type {
   IBoutNumberingMatch,
   IBoutNumberingResult,
   IBoutNumberingSlot,
+  IDayPackageSlotInput,
   IPublishCandidate,
   IScheduleBoard,
   IStoredSlot,
@@ -437,5 +440,117 @@ describe('buildScheduleWarnings', () => {
       'Nam 62kg: còn 2 trận chưa xếp sàn',
       'Nữ 52kg: còn 1 trận chưa xếp sàn',
     ]);
+  });
+});
+
+// Sàn khi dựng gói ngày: mặc định Sàn 1 ngày 1, 08:00, thứ tự hiển thị 0.
+function packageSlot(
+  overrides: Partial<IDayPackageSlotInput> = {},
+): IDayPackageSlotInput {
+  return {
+    id: 1,
+    name: 'Sàn 1',
+    dayNumber: 1,
+    date: '2026-12-10',
+    startTime: '08:00:00',
+    displayOrder: 0,
+    ...overrides,
+  };
+}
+
+// Trận đã công bố ở sàn `slotId`, vị trí `queuePosition`: chờ đấu, 2 hiệp × 180 giây, hai góc đã có người.
+function packageRow(
+  id: number,
+  slotId: number | null,
+  queuePosition: number | null,
+  status: IDayPackageRow['match']['status'] = 'SCHEDULED',
+): IDayPackageRow {
+  return {
+    slotId,
+    queuePosition,
+    match: {
+      id,
+      bout: id,
+      category_name: 'Nam 70kg',
+      round_label: 'Tứ kết',
+      status,
+      round_count: 2,
+      round_seconds: 180,
+      red: { name: 'Đỏ', club: 'CLB A', known: true },
+      blue: { name: 'Xanh', club: 'CLB B', known: true },
+    },
+  };
+}
+
+const PACKAGE_EVENT = {
+  id: 11,
+  name: 'Giải thử',
+  schedulePublishedAt: new Date('2026-12-09T01:00:00.000Z'),
+};
+
+describe('buildDayPackage', () => {
+  it('chỉ lấy sàn của ngày, xếp theo thứ tự hiển thị; giờ bắt đầu bỏ phần giây', () => {
+    const result = buildDayPackage({
+      event: PACKAGE_EVENT,
+      day: 1,
+      slots: [
+        packageSlot({ id: 1, name: 'Sàn 1', displayOrder: 1 }),
+        packageSlot({ id: 2, name: 'Sàn 2', displayOrder: 0 }),
+        packageSlot({ id: 3, name: 'Sàn 3', dayNumber: 2 }),
+      ],
+      rows: [packageRow(10, 1, 0), packageRow(20, 2, 0), packageRow(30, 3, 0)],
+    });
+    expect(result.slots.map((slot) => slot.name)).toEqual(['Sàn 2', 'Sàn 1']);
+    expect(result.slots[0].start_time).toBe('08:00');
+    expect(result).toMatchObject({
+      event_id: 11,
+      day: 1,
+      date: '2026-12-10',
+      published_at: '2026-12-09T01:00:00.000Z',
+    });
+  });
+
+  it('trận trong sàn xếp theo vị trí hàng chờ dù mảng vào lộn xộn', () => {
+    const result = buildDayPackage({
+      event: PACKAGE_EVENT,
+      day: 1,
+      slots: [packageSlot()],
+      rows: [packageRow(12, 1, 2), packageRow(10, 1, 0), packageRow(11, 1, 1)],
+    });
+    expect(result.slots[0].matches.map((match) => match.id)).toEqual([
+      10, 11, 12,
+    ]);
+  });
+
+  it('sàn có trận đã đấu thì started; sàn chỉ có trận chờ đấu thì chưa', () => {
+    const result = buildDayPackage({
+      event: PACKAGE_EVENT,
+      day: 1,
+      slots: [packageSlot({ id: 1 }), packageSlot({ id: 2, displayOrder: 1 })],
+      rows: [packageRow(10, 1, 0, 'FINISHED'), packageRow(20, 2, 0)],
+    });
+    expect(result.slots.map((slot) => slot.started)).toEqual([true, false]);
+  });
+
+  it('ngày không có sàn → 404 DAY_NOT_FOUND', () => {
+    expect(() =>
+      buildDayPackage({
+        event: PACKAGE_EVENT,
+        day: 3,
+        slots: [packageSlot()],
+        rows: [packageRow(10, 1, 0)],
+      }),
+    ).toThrow(new NotFoundException('DAY_NOT_FOUND'));
+  });
+
+  it('ngày có sàn nhưng chưa có trận đã công bố → 409 DAY_NOT_PUBLISHED', () => {
+    expect(() =>
+      buildDayPackage({
+        event: PACKAGE_EVENT,
+        day: 1,
+        slots: [packageSlot({ id: 1 }), packageSlot({ id: 2, dayNumber: 2 })],
+        rows: [packageRow(20, 2, 0), packageRow(30, null, null)],
+      }),
+    ).toThrow(new ConflictException('DAY_NOT_PUBLISHED'));
   });
 });

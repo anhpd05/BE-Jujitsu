@@ -1191,6 +1191,8 @@ FE đổi `message` (chữ hoa) sang câu tiếng Việt. Gợi ý nội dung:
 | `PUSH_REQUIRES_PUBLIC`        | 409  | Gửi đẩy khi tin đang ẩn hoặc giải đang ẩn                                                          | Chỉ gửi đẩy khi thông báo đang hiển thị và giải công khai.               |
 | `ANNOUNCEMENT_ALREADY_PUSHED` | 409  | Gửi đẩy tin đã gửi thành công                                                                      | Thông báo này đã được gửi đẩy rồi.                                       |
 
+Mã lỗi của các lệnh TCP, tin RabbitMQ mà scoring gọi (S1, gói ngày, E1) ở mục 12.
+
 ## 7. Đổi từ mock FE sang BE
 
 Các file cần sửa nằm ở `src/api/competition/` (và route mock tương ứng khi còn dùng). BE không sửa gì của FE. Các hàm
@@ -1354,6 +1356,12 @@ cũ cùng Quân đội, Công an nhân dân, Huế, Quảng Ninh, Nghệ An, Kh�
 `node scripts/competition-demo-data.mjs` (cần BE chạy ở máy dev, xem mục 1); script chỉ gọi API admin, chạy lại không
 tạo trùng.
 
+Giải 9 cũng có lịch 3 ngày đã công bố kèm kết quả mọi trận: 23 nội dung cá nhân có sơ đồ loại trực tiếp (bốc thăm tách
+VĐV cùng đoàn, không tranh hạng 3; 3 nội dung Duo chưa có hồ sơ nên không có sơ đồ). Ngày 1 đánh tới hết tứ kết, ngày 2
+bán kết, ngày 3 chung kết, 2 sàn mỗi buổi, 15 phút mỗi trận; nội dung có chung VĐV xếp cùng sàn để không chồng giờ. Nạp
+bằng `node scripts/competition-demo-schedule.mjs` (chạy sau script trên, cũng chỉ gọi API admin, chạy lại không ghi
+đè).
+
 Hai giải thử cho đợt đăng ký, sơ đồ, lịch (cũng để lại trên DB chung): giải 10 "Thử nghiệm đợt 1 – sơ đồ" (đang ẩn,
 `is_public = false`) là giải test bảng xếp sàn, có sàn nháp, sàn chưa đấu, các sàn đã có trận xong (đã bắt đầu thi đấu, như
 "Sàn 3 (đã đấu)") và lịch đã công bố; giải 11 "Thử Nghiệm Đợt 1 … Giải" là giải của lần chạy smoke (hạng mục KO và vòng
@@ -1372,3 +1380,118 @@ tròn, lịch đã công bố trên 2 sàn, một trận đã ghi kết quả). 
 - **Danh sách giải/VĐV chỉ thấy 20 dòng:** BE phân trang, mặc định `limit=20`.
 - **Giờ lệch 7 tiếng:** gửi `start_time` thiếu múi giờ; luôn gửi kèm `+07:00` (hoặc dùng `toISOString()`), và đổi giờ
   response từ UTC sang giờ địa phương khi hiển thị.
+
+## 12. Hợp đồng với scoring (TCP S1, gói ngày, RabbitMQ E1)
+
+Phần này cho người viết scoring (đợt 3) và người vận hành; FE không gọi các lệnh này. Tên lệnh, tên queue, khuôn dữ
+liệu nằm ở `libs/messaging/src/lib/scoring-competition.contract.ts`; scoring import đúng file đó.
+
+### 12.1 Biến môi trường của competition
+
+| Biến           | Giá trị                                                               |
+| -------------- | --------------------------------------------------------------------- |
+| `TCP_HOST`     | Máy dev `127.0.0.1` (mặc định); trong container `0.0.0.0`             |
+| `TCP_PORT`     | `4002` (mặc định)                                                     |
+| `RABBITMQ_URL` | Bắt buộc. Máy dev đặt ở `BE-Jujitsu/.env` gốc (Nx tự nạp cho mọi app) |
+
+RabbitMQ không tới được lúc khởi động thì competition dừng kèm lỗi (không treo chờ); trên VPS Docker tự bật lại.
+
+**Trên VPS:** `docker-compose.apps.yml` đặt sẵn `TCP_HOST: '0.0.0.0'` và `RABBITMQ_URL: ${COMPETITION_RABBITMQ_URL:?}`.
+Trong Coolify phải có `COMPETITION_RABBITMQ_URL=amqp://<user>:<mật khẩu>@rabbitmq:5672` **trước khi deploy**; thiếu biến này
+thì `docker compose` dừng cho cả 5 service, không riêng competition. Không publish cổng 4002 ra host: cổng này không có
+xác thực.
+
+### 12.2 Lệnh TCP (scoring writer → competition, cổng 4002)
+
+| Lệnh              | Payload               | Trả về                                                                 |
+| ----------------- | --------------------- | ---------------------------------------------------------------------- |
+| `match.start`     | `{ matchId, openId }` | `{ matchId, status, openId }`: trạng thái và mã đang lưu sau khi xử lý |
+| `match.abort`     | `{ matchId, openId }` | `{ matchId, status, openId }`                                          |
+| `day-package.get` | `{ eventId, day }`    | Gói dữ liệu một ngày đã công bố (bên dưới)                             |
+
+`openId` là mã lần bắt đầu trận do laptop sân tạo, dài 1–64 ký tự. `day` từ 1 tới 366.
+
+Gói ngày:
+
+```text
+{ event_id, event_name, day, date, published_at,
+  slots: [ { id, name, start_time, started,
+             matches: [ { id, bout, category_name, round_label, status, round_count, round_seconds,
+                          red: { name, club, known }, blue: { name, club, known } } ] } ] }
+```
+
+- Chỉ lấy lịch **đã công bố** (cột `slot_id`, `queue_position` của trận), không lấy bản nháp BTC đang xếp.
+- Sàn theo thứ tự hiển thị; trận trong sàn theo hàng chờ. `start_time` dạng `HH:MM`. `started` là sàn đã có trận đang
+  đấu hoặc đã đấu. `known: false` là góc chưa có người (ví dụ "Thắng trận #3").
+- `round_count`, `round_seconds` lấy từ loại hình của hạng mục, máy chấm dùng để chạy đồng hồ.
+- `published_at` là lần công bố gần nhất của **cả giải**, không phải mã phiên bản của riêng ngày đó; giải, sàn và trận
+  được đọc bằng các câu truy vấn riêng.
+
+Lỗi trả dạng `{ code, status }` (`status` theo HTTP):
+
+| Mã                    | Khi nào                                                                  |
+| --------------------- | ------------------------------------------------------------------------ |
+| `VALIDATION_FAILED`   | Payload sai khuôn; kèm `fields` là tên các trường sai, không có `status` |
+| `MATCH_NOT_FOUND`     | 404, trận không có                                                       |
+| `MATCH_IS_BYE`        | 409, bắt đầu trận BYE                                                    |
+| `MATCH_NOT_PUBLISHED` | 409, bắt đầu trận chờ đấu chưa nằm trong lịch đã công bố                 |
+| `MATCH_NOT_READY`     | 409, bắt đầu trận chờ đấu còn thiếu người ở một góc                      |
+| `EVENT_NOT_FOUND`     | 404, giải không có                                                       |
+| `DAY_NOT_FOUND`       | 404, ngày không có sàn nào                                               |
+| `DAY_NOT_PUBLISHED`   | 409, ngày có sàn nhưng chưa có trận nào đã công bố                       |
+| `INTERNAL_ERROR`      | Lỗi lạ phía competition (đã ghi log)                                     |
+
+### 12.3 Trận đi một chiều
+
+| Lệnh                 | Trận chờ đấu          | Trận đang đấu                                                | Trận đã xong |
+| -------------------- | --------------------- | ------------------------------------------------------------ | ------------ |
+| `match.start` (mã X) | Thành đang đấu, lưu X | Cùng X: không đổi. Khác X: lưu X (laptop sân sập rồi mở lại) | Không đổi    |
+| `match.abort` (mã X) | Không đổi             | Mã đang lưu = X: thành chờ đấu, xóa mã. Khác X: không đổi    | Không đổi    |
+
+Gửi lại cùng lệnh bao nhiêu lần cũng ra cùng kết quả. Lệnh hủy mang mã cũ tới muộn không phá lần bắt đầu mới.
+
+### 12.4 E1: tin "trận đã xong" qua RabbitMQ
+
+- Queue `competition.match-finished` (quorum, tin thử lại tối đa 3 lần rồi vào `competition.match-finished.dlq`),
+  competition xử lý từng tin một theo thứ tự gửi.
+- Body: `{"pattern":"match.finished","data":{ matchId, openId, winCorner, resultType, finishRound, finishTime, description }}`,
+  không có `id` (tin sự kiện), gửi với `persistent: true`. `winCorner` là `RED` hoặc `BLUE`; bốn trường kết quả còn lại
+  bắt buộc có mặt, để trống thì gửi `null`.
+- Luật ghi:
+  - kết quả từ sân **luôn được ghi**, kể cả khi trận chưa nhận lệnh bắt đầu hoặc BTC đã nhập tay kết quả khác; người
+    thắng sang trận kế như khi BTC nhập;
+  - trận đã xong với **đúng** kết quả này (góc thắng, cách thắng, hiệp, thời điểm, mô tả; không so mã lần bắt đầu) thì
+    bỏ qua, không ghi gì;
+  - chỉ nhận trận đã nằm trong lịch công bố, không thì tin vào DLQ (`MATCH_NOT_PUBLISHED`).
+- Xử lý tin: ghi DB xong mới ack. Lỗi nghiệp vụ (trận không có, chưa trong lịch, BYE, thiếu góc, trận kế đã đấu với
+  người khác…) thì tin vào DLQ ngay. Lỗi hạ tầng (DB rớt) thì tin trả lại queue để thử lại. Tin sai khuôn vào DLQ, log
+  ghi mã lỗi và tên trường sai.
+
+### 12.5 Quy tắc vận hành
+
+- BTC **không nhập tay kết quả** (`PUT /admin/matches/:id/result`) cho trận còn trong hàng chờ của sân, vì kết quả từ sân
+  sẽ đè. Trận W.O xử tại bàn chấm.
+- Chỉ một competition (nhánh có đợt 2) được chạy với RabbitMQ chung; lệnh `check` của script đòi `consumers=1`.
+- DB chung đã có cột `matches.open_id`. Ai generate migration từ nhánh chưa có đợt 2 mà thấy `DROP COLUMN "open_id"`
+  thì xóa dòng đó, đừng chạy.
+- Tin E1 chỉ nói góc thắng (`winCorner`), gói ngày chỉ có tên từng góc. Vì vậy BE **chặn đổi góc đỏ ↔ xanh** của trận
+  vòng tròn đã có trong lịch công bố (`PUT /admin/categories/:id/bracket/corners` trả 409 `BRACKET_SCHEDULED`). Muốn
+  đổi thì gỡ trận khỏi lịch, đổi góc, công bố lại, rồi sân **tải lại gói ngày** trước khi chấm; gói cũ vẫn mang góc cũ.
+- Tin trong DLQ không tự quay lại queue chính. Xem lý do ở log competition (`E1 trận <id>: …`). Chỉ gửi lại tin bị lỗi
+  hạ tầng (DB rớt…) mà kết quả vẫn còn đúng, bằng cách để scoring gửi lại hoặc lệnh `publish` của script; tin E1 cũ có
+  kết quả khác kết quả hiện tại sẽ ghi đè.
+
+### 12.6 Thử nhanh
+
+Bật `npx nx run-many -t serve -p identity gateway competition --watch=false`, rồi chạy trong `BE-Jujitsu/`:
+
+```bash
+node scripts/competition-messaging-smoke.mjs check              # cổng TCP, hai queue, đúng 1 consumer
+node scripts/competition-messaging-smoke.mjs find 11 1          # trận chờ đấu dùng được của giải 11 ngày 1
+node scripts/competition-messaging-smoke.mjs package 11 1       # gói ngày
+node scripts/competition-messaging-smoke.mjs start <matchId> <openId>
+node scripts/competition-messaging-smoke.mjs finish <matchId> <openId> RED
+node scripts/competition-messaging-smoke.mjs demo 11 1          # cả happy case; mỗi lần chốt kết quả thật một trận
+```
+
+Tin lỗi xem ở trang quản trị RabbitMQ `http://<IP Tailscale của VPS>:15672`, queue `competition.match-finished.dlq`.

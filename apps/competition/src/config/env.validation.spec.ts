@@ -4,6 +4,7 @@ const VALID = {
   DATABASE_URL: 'postgresql://u:p@127.0.0.1:5432/competition_db',
   MONGO_URL: 'mongodb://u:p@127.0.0.1:27019/competition_content_db',
   JWKS_URL: 'http://localhost:3001/api/.well-known/jwks.json',
+  RABBITMQ_URL: 'amqp://u:p@127.0.0.1:5672',
 };
 
 describe('validateEnv', () => {
@@ -12,12 +13,20 @@ describe('validateEnv', () => {
     expect(validateEnv({ ...VALID, PORT: '4002' }).PORT).toBe(4002);
   });
 
+  it('mặc định TCP_HOST 127.0.0.1, TCP_PORT 4002; TCP_PORT chuỗi thành số', () => {
+    const env = validateEnv(VALID);
+    expect(env.TCP_HOST).toBe('127.0.0.1');
+    expect(env.TCP_PORT).toBe(4002);
+    expect(validateEnv({ ...VALID, TCP_PORT: '4100' }).TCP_PORT).toBe(4100);
+  });
+
   it('thiếu biến thì báo tên mọi biến thiếu trong một lần', () => {
     // Gọi validateEnv với env rỗng, để cả 2 lần expect cùng kiểm một lỗi.
     const validateEmptyEnv = () => validateEnv({});
     expect(validateEmptyEnv).toThrow('DATABASE_URL');
     expect(validateEmptyEnv).toThrow('MONGO_URL');
     expect(validateEmptyEnv).toThrow('JWKS_URL');
+    expect(validateEmptyEnv).toThrow('RABBITMQ_URL');
   });
 
   it('DATABASE_URL sai dạng thì lỗi không chứa mật khẩu', () => {
@@ -26,6 +35,13 @@ describe('validateEnv', () => {
       validateEnv({ ...VALID, DATABASE_URL: 'mongodb://u:secret@host/db' });
     expect(validateMongoUrl).toThrow('DATABASE_URL');
     expect(validateMongoUrl).not.toThrow('secret');
+  });
+
+  it('RABBITMQ_URL sai dạng thì lỗi không chứa mật khẩu', () => {
+    const validateHttpUrl = () =>
+      validateEnv({ ...VALID, RABBITMQ_URL: 'http://u:secret@host' });
+    expect(validateHttpUrl).toThrow('RABBITMQ_URL');
+    expect(validateHttpUrl).not.toThrow('secret');
   });
 
   it('JWKS_URL nhận địa chỉ nội bộ không có đuôi tên miền, từ chối chuỗi không phải URL', () => {
