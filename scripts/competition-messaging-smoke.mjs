@@ -6,8 +6,13 @@
 //   find <eventId> <day>     trận chờ đấu, đủ hai góc, có trong lịch đã công bố của ngày đó (đọc qua gateway bằng tài khoản admin).
 //   start <matchId> <openId> gửi lệnh bắt đầu trận (S1 match.start) như laptop ở sân.
 //   abort <matchId> <openId> gửi lệnh hủy bắt đầu trận (S1 match.abort).
+//   show <matchId>           xem trạng thái, kết quả, hai góc của một trận (qua gateway).
+//   publish <matchId> <openId> <RED|BLUE>
+//                            gửi tin "trận đã xong" (E1) vào queue như sân, chờ competition lấy tin ra.
+//   finish <matchId> <openId> <RED|BLUE>
+//                            publish rồi chờ trận thành FINISHED đúng góc thắng, kiểm người thắng đã sang trận vòng sau.
 // RABBITMQ_URL lấy từ biến môi trường, apps/competition/.env hoặc .env gốc; TCP_HOST, TCP_PORT mặc định 127.0.0.1:4002.
-// Tài khoản admin cho `find` lấy từ SEED_SUPER_ADMIN_EMAIL, SEED_SUPER_ADMIN_PASSWORD ở apps/identity/.env.
+// Tài khoản admin cho `find`, `show`, `finish` lấy từ SEED_SUPER_ADMIN_EMAIL, SEED_SUPER_ADMIN_PASSWORD ở apps/identity/.env.
 // Không in giá trị biến môi trường. Mỗi bước in PASS / FAIL / SKIP; có FAIL thì thoát mã 1.
 import { existsSync, readFileSync } from 'node:fs';
 import amqplib from 'amqplib';
@@ -23,6 +28,25 @@ const DEAD_LETTER_QUEUE = `${MATCH_FINISHED_QUEUE}.dlq`;
 const TCP_TIMEOUT_MS = 3000;
 const CHECK_WAIT_MS = 30_000;
 const CHECK_INTERVAL_MS = 2000;
+const POLL_INTERVAL_MS = 500; // publish, finish: hỏi lại queue / trận mỗi 0,5 giây
+const POLL_TIMEOUT_MS = 10_000; // tối đa 10 giây
+const SETTLE_WAIT_MS = 1500; // queue đã trống thì chờ thêm để competition ghi DB xong
+const CORNER_VALUES = ['RED', 'BLUE'];
+// Kết quả gửi kèm mọi tin E1 của script: giống hệt nhau để tin gửi lại là tin trùng.
+const RESULT = { resultType: 'SUBMISSION', finishRound: 2, finishTime: '1:45', description: 'Thử E1 từ script' };
+const SHOW_FIELDS = [
+  'id',
+  'event_id',
+  'status',
+  'win_corner',
+  'result_type',
+  'finish_round',
+  'finish_time',
+  'category_id',
+  'round_number',
+  'red_registration_id',
+  'blue_registration_id',
+];
 
 // Đọc KEY=VALUE trong file .env (bỏ dòng chú thích, bỏ ngoặc kép bao quanh).
 function readEnvFile(path) {
@@ -211,7 +235,93 @@ async function sendOpening(pattern, matchId, openId) {
 const start = (matchId, openId) => sendOpening('match.start', matchId, openId);
 const abort = (matchId, openId) => sendOpening('match.abort', matchId, openId);
 
-const COMMANDS = { check, find, start, abort };
+// Đọc một trận qua gateway (route admin, cần token).
+const readMatch = (matchId, token) => api('GET', `/competition/admin/matches/${matchId}`, undefined, token);
+
+// Chỉ lấy các trường SHOW_FIELDS của trận để in gọn.
+const pickShown = (match) => Object.fromEntries(SHOW_FIELDS.map((field) => [field, match[field]]));
+
+async function show(matchId) {
+  if (!matchId) {
+    fail('show', 'cách dùng: show <matchId>');
+    return;
+  }
+  const token = await loginAdmin();
+  console.log(JSON.stringify(pickShown(await readMatch(matchId, token))));
+}
+
+// Gửi tin E1 vào queue y như sân: body { pattern, data } không có id (tin sự kiện), persistent. Chờ RabbitMQ xác nhận đã
+// nhận, rồi chờ queue trống (competition đã lấy tin ra) và thêm 1,5 giây cho phần ghi DB. Trả true khi gửi xong.
+async function publish(matchId, openId, winCorner) {
+  if (!matchId || !openId || !CORNER_VALUES.includes(winCorner)) {
+    fail('publish', 'cách dùng: publish <matchId> <openId> <RED|BLUE>');
+    return false;
+  }
+  const data = { matchId: Number(matchId), openId, winCorner, ...RESULT };
+  const connection = await amqplib.connect(RABBITMQ_URL);
+  try {
+    const channel = await connection.createConfirmChannel();
+    channel.sendToQueue(
+      MATCH_FINISHED_QUEUE,
+      Buffer.from(JSON.stringify({ pattern: 'match.finished', data })),
+      { persistent: true },
+    );
+    await channel.waitForConfirms();
+    const deadline = Date.now() + POLL_TIMEOUT_MS;
+    let waiting = (await channel.checkQueue(MATCH_FINISHED_QUEUE)).messageCount;
+    while (waiting > 0 && Date.now() < deadline) {
+      await sleep(POLL_INTERVAL_MS);
+      waiting = (await channel.checkQueue(MATCH_FINISHED_QUEUE)).messageCount;
+    }
+    if (waiting > 0) {
+      fail('publish', `sau ${POLL_TIMEOUT_MS / 1000} giây queue vẫn còn ${waiting} tin: competition có đang nghe không?`);
+      return false;
+    }
+    await sleep(SETTLE_WAIT_MS);
+    pass('publish', `trận ${data.matchId} ${winCorner} openId=${openId}`);
+    return true;
+  } catch (error) {
+    fail('publish', safeMessage(error));
+    return false;
+  } finally {
+    await connection.close();
+  }
+}
+
+// publish rồi chờ trận thành FINISHED với đúng góc thắng; sau đó kiểm hồ sơ người thắng đã nằm ở một trận vòng sau của
+// cùng hạng mục. Hạng mục vòng tròn hoặc trận chung kết không có "trận kế" nên SKIP.
+async function finish(matchId, openId, winCorner) {
+  if (!(await publish(matchId, openId, winCorner))) return;
+  const token = await loginAdmin();
+  const deadline = Date.now() + POLL_TIMEOUT_MS;
+  let match = await readMatch(matchId, token);
+  while (!(match.status === 'FINISHED' && match.win_corner === winCorner) && Date.now() < deadline) {
+    await sleep(POLL_INTERVAL_MS);
+    match = await readMatch(matchId, token);
+  }
+  if (match.status !== 'FINISHED' || match.win_corner !== winCorner) {
+    fail('finish', `trận chưa ghi kết quả: ${JSON.stringify(pickShown(match))}`);
+    return;
+  }
+  pass('finish', JSON.stringify(pickShown(match)));
+
+  const winnerId = winCorner === 'RED' ? match.red_registration_id : match.blue_registration_id;
+  const all = await api('GET', `/competition/admin/events/${match.event_id}/matches`, undefined, token);
+  const later = all.filter(
+    (other) => other.category_id === match.category_id && other.round_number > match.round_number,
+  );
+  if (match.round_robin || later.length === 0) {
+    skip('next', 'hạng mục vòng tròn hoặc trận chung kết: không có trận kế');
+    return;
+  }
+  const next = later.find(
+    (other) => other.red_registration_id === winnerId || other.blue_registration_id === winnerId,
+  );
+  if (next) pass('next', `hồ sơ ${winnerId} đã vào trận ${next.id} #${next.bout} ${next.round_label}`);
+  else fail('next', `không thấy hồ sơ ${winnerId} ở trận vòng sau của hạng mục ${match.category_id}`);
+}
+
+const COMMANDS = { check, find, start, abort, show, publish, finish };
 
 async function main() {
   const [name, ...args] = process.argv.slice(2);

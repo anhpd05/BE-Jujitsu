@@ -1,5 +1,6 @@
 import { ConflictException } from '@nestjs/common';
 import {
+  decideScoringResult,
   planMatchAbort,
   planMatchStart,
   planResultChanges,
@@ -7,7 +8,9 @@ import {
 import type {
   INextMatchState,
   IOpeningTarget,
+  IRecordResultInput,
   IResultTarget,
+  IScoringResultTarget,
 } from './types/matches.types';
 
 // Trận đang ghi: hồ sơ 11 góc đỏ, 12 góc xanh; người thắng vào góc xanh của trận kế.
@@ -257,5 +260,69 @@ describe('planMatchAbort', () => {
         'open-a',
       ),
     ).toBe(false);
+  });
+});
+
+// Kết quả sân gửi tới khi test E1: đỏ thắng bằng khóa tay ở hiệp 2, phút 1:45.
+const INCOMING: IRecordResultInput = {
+  winCorner: 'RED',
+  resultType: 'SUBMISSION',
+  finishRound: 2,
+  finishTime: '1:45',
+  description: 'Khóa tay',
+};
+
+// Trận đang lưu đúng kết quả INCOMING (đã xong); ghi đè từng trường để tạo ca khác.
+function stored(
+  overrides: Partial<IScoringResultTarget> = {},
+): IScoringResultTarget {
+  return {
+    status: 'FINISHED',
+    winCorner: 'RED',
+    resultType: 'SUBMISSION',
+    finishRound: 2,
+    finishTime: '1:45',
+    winMethodDesc: 'Khóa tay',
+    ...overrides,
+  };
+}
+
+describe('decideScoringResult', () => {
+  it('trận đã xong với đúng kết quả này (sân gửi lại tin): bỏ qua', () => {
+    expect(decideScoringResult(stored(), INCOMING)).toBe('duplicate');
+  });
+
+  it('trận đã xong nhưng khác góc thắng (BTC nhập tay khác sân): ghi đè', () => {
+    expect(decideScoringResult(stored({ winCorner: 'BLUE' }), INCOMING)).toBe(
+      'apply',
+    );
+  });
+
+  it('trận đã xong, chỉ khác thời điểm kết thúc: vẫn ghi', () => {
+    expect(decideScoringResult(stored({ finishTime: '1:46' }), INCOMING)).toBe(
+      'apply',
+    );
+  });
+
+  it('trận đang đấu: ghi kết quả', () => {
+    expect(
+      decideScoringResult(
+        stored({
+          status: 'FIGHTING',
+          winCorner: null,
+          resultType: null,
+          finishRound: null,
+          finishTime: null,
+          winMethodDesc: null,
+        }),
+        INCOMING,
+      ),
+    ).toBe('apply');
+  });
+
+  it('trận chờ đấu mà trường kết quả trùng (dữ liệu sót lại): vẫn ghi vì chưa xong', () => {
+    expect(decideScoringResult(stored({ status: 'SCHEDULED' }), INCOMING)).toBe(
+      'apply',
+    );
   });
 });

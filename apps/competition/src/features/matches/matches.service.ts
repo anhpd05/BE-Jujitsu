@@ -14,6 +14,7 @@ import {
   Repository,
 } from 'typeorm';
 import type {
+  IMatchFinishedEvent,
   IMatchOpeningReply,
   IMatchOpeningRequest,
 } from '@org/messaging/scoring-competition.contract';
@@ -29,6 +30,7 @@ import type {
   IOpeningTarget,
   IRecordResultInput,
   IResultTarget,
+  IScoringResultTarget,
 } from './types/matches.types';
 
 // Quan hệ nạp kèm khi dựng response trận: hạng mục + loại hình (sắp, nhãn), hồ sơ hai góc + VĐV + CLB, sàn đã công bố.
@@ -128,10 +130,12 @@ export class MatchesService {
 
   // Ghi (hoặc sửa) kết quả chính thức và đưa người thắng vào góc của trận kế; trả điều BTC cần biết. Lỗi: trận không
   // có 404; trận BYE, thiếu góc, sơ đồ chưa công bố, trận kế đã đấu với người thắng khác thì 409. Giải đã kết thúc vẫn
-  // ghi được (BTC sửa sau giải).
+  // ghi được (BTC sửa sau giải). Có `openId` (kết quả từ sân qua E1) thì ghi luôn mã lần bắt đầu trong cùng
+  // transaction; BTC nhập tay qua HTTP không truyền nên mã đang lưu giữ nguyên.
   async recordResult(
     id: number,
     input: IRecordResultInput,
+    openId?: string,
   ): Promise<INotice[]> {
     const found = await this.matches.findOne({
       where: { id },
@@ -205,6 +209,7 @@ export class MatchesService {
           finishRound: input.finishRound,
           finishTime: input.finishTime,
           winMethodDesc: input.description,
+          ...(openId === undefined ? {} : { openId }),
         },
       );
       if (next) {
@@ -221,6 +226,42 @@ export class MatchesService {
       }
       return notices;
     });
+  }
+
+  // Kết quả trận từ sân (E1 match.finished). Chỉ nhận trận đã có trong lịch công bố (trận sân đang chấm); tin trùng (trận
+  // đã xong với đúng kết quả này) thì bỏ qua, không ghi gì; còn lại ghi bằng recordResult kèm mã lần bắt đầu, kể cả khi
+  // đè kết quả BTC đã nhập (sân là nơi chấm thật). Lỗi nghiệp vụ (404, 409) ném ra để consumer chuyển tin vào DLQ.
+  // Kiểm trùng nằm ngoài khóa giải vẫn an toàn vì consumer xử lý từng tin một (prefetch 1, chỉ một competition nghe).
+  async applyScoringResult(
+    event: IMatchFinishedEvent,
+  ): Promise<'applied' | 'duplicate'> {
+    const match = await this.matches.findOne({
+      where: { id: event.matchId },
+      select: {
+        id: true,
+        slotId: true,
+        status: true,
+        winCorner: true,
+        resultType: true,
+        finishRound: true,
+        finishTime: true,
+        winMethodDesc: true,
+      },
+    });
+    if (!match) throw new NotFoundException('MATCH_NOT_FOUND');
+    if (match.slotId === null) {
+      throw new ConflictException('MATCH_NOT_PUBLISHED');
+    }
+    const input: IRecordResultInput = {
+      winCorner: event.winCorner,
+      resultType: event.resultType,
+      finishRound: event.finishRound,
+      finishTime: event.finishTime,
+      description: event.description,
+    };
+    if (decideScoringResult(match, input) === 'duplicate') return 'duplicate';
+    await this.recordResult(event.matchId, input, event.openId);
+    return 'applied';
   }
 
   // Lệnh "bắt đầu trận" từ sân (S1 match.start): chuyển trận sang đang đấu và lưu mã lần bắt đầu.
@@ -354,4 +395,23 @@ export function planMatchAbort(
   openId: string,
 ): boolean {
   return target.status === 'FIGHTING' && target.openId === openId;
+}
+
+/**
+ * Kết quả `incoming` từ sân (E1) có phải ghi không. Sân là nơi chấm thật nên luôn ghi ('apply'), trừ khi trận đã xong
+ * với đúng kết quả này: cùng góc thắng, cách thắng, hiệp, thời điểm, mô tả ('duplicate', tin gửi lại, bỏ qua). Không so
+ * mã lần bắt đầu: ví dụ sân gửi lại cùng kết quả sau khi mở lại laptop (mã mới) vẫn là tin trùng.
+ */
+export function decideScoringResult(
+  current: IScoringResultTarget,
+  incoming: IRecordResultInput,
+): 'apply' | 'duplicate' {
+  const same =
+    current.status === 'FINISHED' &&
+    current.winCorner === incoming.winCorner &&
+    current.resultType === incoming.resultType &&
+    current.finishRound === incoming.finishRound &&
+    current.finishTime === incoming.finishTime &&
+    current.winMethodDesc === incoming.description;
+  return same ? 'duplicate' : 'apply';
 }

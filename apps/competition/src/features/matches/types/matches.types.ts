@@ -61,3 +61,15 @@ export interface IOpeningTarget {
   blueRegistrationId: number | null;
   slotId: number | null;
 }
+
+/**
+ * Trận khi nhận kết quả từ sân (E1): trạng thái và kết quả đang lưu, để biết tin gửi tới có trùng kết quả đã ghi không.
+ */
+export interface IScoringResultTarget {
+  status: MatchStatus;
+  winCorner: Corner | null;
+  resultType: MatchResultType | null;
+  finishRound: number | null;
+  finishTime: string | null;
+  winMethodDesc: string | null;
+}
