@@ -59,16 +59,11 @@ class VenueEnv {
   })
   VENUE_DESK_CODE!: string;
 
-  // Giải và ngày thi đấu laptop này phụ trách (khớp với gói ngày trong DAY_PACKAGE_FILE).
+  // Giải laptop này phụ trách. Ngày lấy theo gói trong DAY_PACKAGE_FILE: chấm ngày nào thì `pull` ngày đó.
   @Transform(parseEnvNumber)
   @IsInt()
   @Min(1)
   EVENT_ID!: number;
-
-  @Transform(parseEnvNumber)
-  @IsInt()
-  @Min(1)
-  DAY!: number;
 
   // File gói ngày do `node scripts/scoring-venue-local.mjs pull` ghi; đường dẫn tương đối tính từ thư mục chạy lệnh
   // (`nx serve` chạy ở gốc BE-Jujitsu).
@@ -84,6 +79,6 @@ class VenueEnv {
   @IsUrl(HTTP_URL_OPTIONS) CORS_ORIGIN = 'http://localhost:3010';
 }
 
-// Kiểm env của scoring-venue; trả env đã ép kiểu (PORT, EVENT_ID, DAY là số), sai thì ném lỗi liệt kê mọi biến sai.
+// Kiểm env của scoring-venue; trả env đã ép kiểu (PORT, EVENT_ID là số), sai thì ném lỗi liệt kê mọi biến sai.
 export const validateEnv = (raw: Record<string, unknown>) =>
   validateEnvClass(VenueEnv, raw);

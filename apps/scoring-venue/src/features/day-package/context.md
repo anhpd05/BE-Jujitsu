@@ -21,7 +21,7 @@ file, rồi nạp vào Redis local mỗi lần venue khởi động. Không gọ
 ## Phụ thuộc
 
 - Lib: `@org/configuration/redis.module` (`REDIS_CLIENT`), `@org/messaging/scoring-competition.contract` (kiểu gói ngày).
-- Biến môi trường: `DAY_PACKAGE_FILE`, `EVENT_ID`, `DAY`.
+- Biến môi trường: `DAY_PACKAGE_FILE`, `EVENT_ID` (ngày lấy theo gói trong file; gói khác giải thì app dừng).
 
 ## Luật nghiệp vụ chính
 

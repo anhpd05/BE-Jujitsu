@@ -26,14 +26,14 @@ export class DayPackageStore implements OnModuleInit {
   }
 
   // Đọc file gói ngày rồi ghi đè vào Redis. Không có file → cảnh báo, vẫn khởi động (chỉ giữ gói cũ trong Redis nếu
-  // đúng EVENT_ID/DAY); file hỏng hoặc khác giải/ngày trong env → ném lỗi, app dừng.
+  // đúng EVENT_ID); file hỏng hoặc là gói của giải khác → ném lỗi, app dừng. Ngày nào cũng nhận: chấm ngày nào thì
+  // pull ngày đó.
   async loadDayPackageFile(): Promise<void> {
     // Đường dẫn tương đối tính từ thư mục chạy lệnh; `nx serve` chạy ở gốc BE-Jujitsu.
     const filePath = resolve(
       this.config.getOrThrow<string>('DAY_PACKAGE_FILE'),
     );
     const eventId = this.config.getOrThrow<number>('EVENT_ID');
-    const day = this.config.getOrThrow<number>('DAY');
 
     // Bước 1: đọc file. Chưa kéo gói thì chỉ báo cách kéo, màn chọn sàn trả danh sách rỗng.
     let fileText: string;
@@ -45,17 +45,17 @@ export class DayPackageStore implements OnModuleInit {
         err instanceof Error && 'code' in err && err.code === 'ENOENT';
       if (!fileMissing) throw err;
       this.logger.warn(
-        `Chưa có file gói ngày ${filePath}. Kéo bằng: node scripts/scoring-venue-local.mjs pull ${eventId} ${day}`,
+        `Chưa có file gói ngày ${filePath}. Kéo bằng: node scripts/scoring-venue-local.mjs pull ${eventId} <ngày>`,
       );
-      await this.dropCacheOfOtherDay(eventId, day);
+      await this.dropCacheOfOtherEvent(eventId);
       return;
     }
 
-    // Bước 2: kiểm sơ bộ; gói khác giải/ngày trong env thì dừng app, vì chấm nhầm giải nguy hiểm hơn không chấm được.
+    // Bước 2: kiểm sơ bộ; gói của giải khác thì dừng app, vì chấm nhầm giải nguy hiểm hơn không chấm được.
     const dayPackage = parseDayPackageFile(fileText, filePath);
-    if (dayPackage.event_id !== eventId || dayPackage.day !== day)
+    if (dayPackage.event_id !== eventId)
       throw new Error(
-        `File ${filePath} là gói giải ${dayPackage.event_id} ngày ${dayPackage.day}, khác EVENT_ID=${eventId} DAY=${day} trong env`,
+        `File ${filePath} là gói của giải ${dayPackage.event_id}, khác EVENT_ID=${eventId} trong env`,
       );
 
     // Bước 3: ghi nguyên gói (đã bỏ khoảng trắng) vào Redis.
@@ -69,13 +69,13 @@ export class DayPackageStore implements OnModuleInit {
     );
   }
 
-  // Không có file mà Redis còn gói của giải/ngày khác (lần chạy trước) thì xóa, để FE không thấy trận của giải khác.
-  private async dropCacheOfOtherDay(eventId: number, day: number) {
+  // Không có file mà Redis còn gói của giải khác (lần chạy trước) thì xóa, để FE không thấy trận của giải khác.
+  private async dropCacheOfOtherEvent(eventId: number) {
     const cached = await this.get();
-    if (!cached || (cached.event_id === eventId && cached.day === day)) return;
+    if (!cached || cached.event_id === eventId) return;
     await this.redis.del(DAY_PACKAGE_KEY);
     this.logger.warn(
-      `Đã bỏ gói ngày cũ giải ${cached.event_id} ngày ${cached.day} trong Redis vì khác EVENT_ID/DAY`,
+      `Đã bỏ gói ngày cũ của giải ${cached.event_id} trong Redis vì khác EVENT_ID`,
     );
   }
 

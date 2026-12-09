@@ -6,16 +6,14 @@ const VALID = {
   VENUE_API_KEY: 'k'.repeat(32),
   VENUE_DESK_CODE: '123456',
   EVENT_ID: '10',
-  DAY: '2',
   DAY_PACKAGE_FILE: 'apps/scoring-venue/data/day-package-10-2.json',
 };
 
 describe('validateEnv', () => {
-  it('đủ biến thì qua; PORT mặc định 3006, EVENT_ID và DAY thành số, OUTBOX_SEND mặc định off', () => {
+  it('đủ biến thì qua; PORT mặc định 3006, EVENT_ID thành số, OUTBOX_SEND mặc định off', () => {
     const env = validateEnv(VALID);
     expect(env.PORT).toBe(3006);
     expect(env.EVENT_ID).toBe(10);
-    expect(env.DAY).toBe(2);
     expect(env.OUTBOX_SEND).toBe('off');
     expect(env.CORS_ORIGIN).toBe('http://localhost:3010');
     expect(validateEnv({ ...VALID, PORT: '3106' }).PORT).toBe(3106);
