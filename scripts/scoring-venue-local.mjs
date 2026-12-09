@@ -2,7 +2,9 @@
 //   node scripts/scoring-venue-local.mjs pull <eventId> <day>
 //     Kéo gói ngày từ writer production (kênh V) về file JSON, để venue nạp vào Redis lúc khởi động (không tốn trận
 //     thật, chấm lại được nhiều lần). Cần Internet; chạy lại khi BTC công bố lại lịch.
-// Sau này thêm: `outbox` (in hàng lệnh chờ gửi), `reset <matchId>` (xóa khóa Redis của trận để chấm lại).
+//   node scripts/scoring-venue-local.mjs reset
+//     Xóa trận đang chấm, snapshot các trận và hàng lệnh chờ trong Redis local (giữ gói ngày, phiên bàn) để mở trận
+//     lại từ đầu khi thử. Từ chối khi OUTBOX_SEND=on mà hàng còn lệnh chưa gửi lên cloud. F5 các tab sau khi chạy.
 // Biến môi trường (tùy chọn):
 //   VENUE_API_KEY  khóa kênh V; không có thì đọc VENUE_KEY_FILE (dòng VENUE_API_KEY=) rồi apps/scoring-venue/.env.
 //   WRITER_URL     mặc định lấy ở apps/scoring-venue/.env, không có thì https://api.anhpddev.com/api/scoring/venue
@@ -10,6 +12,7 @@
 // Không bao giờ in khóa.
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname } from 'node:path';
+import { createClient } from 'redis';
 
 const VENUE_ENV_FILE = 'apps/scoring-venue/.env';
 const DEFAULT_WRITER_URL = 'https://api.anhpddev.com/api/scoring/venue';
@@ -117,12 +120,57 @@ async function pull(eventId, day) {
     );
 }
 
+// Khóa Redis của venue, giống apps/scoring-venue/src/common/constants.ts.
+const CURRENT_MATCH_KEY = 'venue:mat:current';
+const MATCH_STATE_PATTERN = 'venue:match:*:state';
+const OUTBOX_KEY = 'venue:outbox';
+const OUTBOX_ERROR_KEY = 'venue:outbox:error';
+
+// Xóa trận đang chấm, snapshot và outbox trong Redis local; giữ gói ngày và phiên bàn.
+async function reset() {
+  const env = readEnvFile(VENUE_ENV_FILE);
+  if (!env.REDIS_URL) return fail(`thiếu REDIS_URL trong ${VENUE_ENV_FILE}`);
+  const redis = await createClient({ url: env.REDIS_URL }).connect();
+  try {
+    const pending = await redis.lLen(OUTBOX_KEY);
+    // Đang gửi thật mà còn lệnh chờ: xóa là mất kết quả cần lên cloud.
+    if (env.OUTBOX_SEND === 'on' && pending > 0)
+      return fail(
+        `OUTBOX_SEND=on và outbox còn ${pending} lệnh chưa gửi; chờ gửi xong hoặc đặt OUTBOX_SEND=off`,
+      );
+    const stateKeys = [];
+    for await (const keys of redis.scanIterator({
+      MATCH: MATCH_STATE_PATTERN,
+    }))
+      stateKeys.push(...keys);
+    const removed = await redis.del([
+      CURRENT_MATCH_KEY,
+      OUTBOX_KEY,
+      OUTBOX_ERROR_KEY,
+      ...stateKeys,
+    ]);
+    console.log(
+      `PASS reset: xóa ${removed} khóa (${stateKeys.length} snapshot trận, ${pending} lệnh outbox). F5 các tab.`,
+    );
+  } finally {
+    await redis.quit();
+  }
+}
+
+const USAGE = [
+  'Cách dùng:',
+  '  node scripts/scoring-venue-local.mjs pull <eventId> <day>',
+  '  node scripts/scoring-venue-local.mjs reset',
+].join('\n');
+
 async function main() {
   const [command, ...args] = process.argv.slice(2);
+  if (command === 'reset') {
+    if (args.length !== 0) return fail('reset không nhận tham số');
+    return reset();
+  }
   if (command !== 'pull') {
-    console.log(
-      'Cách dùng: node scripts/scoring-venue-local.mjs pull <eventId> <day>',
-    );
+    console.log(USAGE);
     if (command && command !== '--help') fail(`lệnh không hợp lệ: ${command}`);
     return;
   }

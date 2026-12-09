@@ -9,6 +9,35 @@ export const API_GLOBAL_PREFIX = 'api/venue';
 // Khóa Redis giữ gói ngày (JSON nguyên văn writer trả), nạp từ file lúc khởi động.
 export const DAY_PACKAGE_KEY = 'venue:daypkg';
 
+// Id trận laptop đang chấm (con trỏ); mỗi laptop một trận hiện hành.
+export const CURRENT_MATCH_KEY = 'venue:mat:current';
+
+// Snapshot trận đang chấm (đồng hồ, ghế giám định, điểm từng hiệp), cùng hình dạng phần dùng chung của LiveState ở FE.
+export const matchStateKey = (matchId: number) =>
+  `venue:match:${matchId}:state`;
+
+// Phiên bàn trọng tài chính: token do POST /desk/login phát, sống DESK_TOKEN_TTL_SECONDS giây.
+export const deskTokenKey = (token: string) => `venue:desk:${token}`;
+export const DESK_TOKEN_TTL_SECONDS = 24 * 60 * 60;
+
+// Hàng lệnh chờ gửi lên writer (LIST, đầu hàng gửi trước) và lỗi 4xx làm dừng hàng.
+export const OUTBOX_KEY = 'venue:outbox';
+export const OUTBOX_ERROR_KEY = 'venue:outbox:error';
+
+// Header FE gửi token bàn trọng tài chính.
+export const DESK_TOKEN_HEADER = 'x-desk-token';
+
+// Mã lần mở trận (openId) do FE sinh: tối đa 64 ký tự, giống OPEN_ID_MAX_LENGTH của writer.
+export const OPEN_ID_MAX_LENGTH = 64;
+
+// Số ghế giám định của một sàn (J1–J3).
+export const JUDGE_SEAT_COUNT = 3;
+
+// Mặc định đồng hồ phụ và bước chỉnh đồng hồ chính (giây), giống initialLive() của FE.
+export const CLOCK_STEP_SECONDS = 10;
+export const BREAK_SECONDS = 60;
+export const TAKEDOWN_SECONDS = 20;
+
 // Nhịp mỗi trận (phút) để vẽ khung giờ sàn và giờ dự kiến từng trận; giống MATCH_MINUTES của
 // scripts/competition-demo-schedule.mjs vì gói ngày không mang số phút mỗi trận của sàn.
 export const MATCH_MINUTES = 15;

@@ -90,3 +90,12 @@ export interface IVenueMatch {
   finishTime: string | null;
   referee: string | null;
 }
+
+// GET /context: giải và ngày của gói ngày đang giữ trên laptop.
+export interface IVenueContext {
+  eventId: string;
+  eventName: string;
+  day: number;
+  date: string;
+  publishedAt: string | null;
+}

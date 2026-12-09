@@ -15,9 +15,22 @@ import type {
 
 const MINUTES_PER_DAY = 24 * 60;
 
-// Mỗi sàn của gói ngày thành một thẻ ở màn chọn sàn, giữ thứ tự sàn trong gói.
-export function toMatCards(dayPackage: IDayPackage): IMatCard[] {
-  return dayPackage.slots.map(toMatCard);
+// Mỗi sàn của gói ngày thành một thẻ ở màn chọn sàn, giữ thứ tự sàn trong gói. currentId: trận laptop đang chấm
+// (venue:mat:current), null nếu chưa mở trận nào.
+export function toMatCards(
+  dayPackage: IDayPackage,
+  currentId: number | null,
+): IMatCard[] {
+  return dayPackage.slots.map((slot) => toMatCard(slot, currentId));
+}
+
+// Trận trong gói ngày theo id (dạng gói, chưa đổi sang MatchDTO); không có thì null.
+export function findPackageMatch(
+  dayPackage: IDayPackage,
+  matchId: number,
+): IDayPackageMatch | null {
+  const located = locateMatch(dayPackage, matchId);
+  return located ? located.slot.matches[located.queueIndex] : null;
 }
 
 // Tìm trận theo id trong gói ngày; không có thì null.
@@ -48,22 +61,20 @@ export function nextInQueue(
     : toVenueMatch(dayPackage, located.slot, nextIndex);
 }
 
-// Id trận đang đấu đầu tiên trong gói (theo thứ tự sàn), không có thì null.
-export function currentMatch(dayPackage: IDayPackage): string | null {
-  for (const slot of dayPackage.slots) {
-    const fighting = slot.matches.find((match) => match.status === 'FIGHTING');
-    if (fighting) return String(fighting.id);
-  }
-  return null;
-}
-
 // Đổi một sàn thành thẻ sàn: đếm trận theo trạng thái, chọn trận hiện trên thẻ, tính khung giờ.
-function toMatCard(slot: IDayPackageSlot): IMatCard {
+function toMatCard(slot: IDayPackageSlot, currentId: number | null): IMatCard {
   const { matches } = slot;
-  // Trận đang đấu được ưu tiên hiện trên thẻ; không có thì trận chờ đấu đầu hàng (sàn đấu xong hết thì null).
-  const fighting = matches.find((match) => match.status === 'FIGHTING');
+  // Trận laptop đang chấm hiện trên thẻ trước; rồi trận đang đấu dở trên cloud (mở lại được); rồi trận chờ đấu đầu
+  // hàng (sàn đấu xong hết thì null).
+  const liveMatch = matches.find((match) => match.id === currentId);
   const shownMatch =
-    fighting ?? matches.find((match) => match.status === 'SCHEDULED');
+    liveMatch ??
+    matches.find((match) => match.status === 'FIGHTING') ??
+    matches.find((match) => match.status === 'SCHEDULED');
+  // Trận đang chấm trên laptop vẫn là SCHEDULED trong gói (gói kéo trước khi mở) nhưng đã rời hàng chờ.
+  const waiting =
+    countByStatus(matches, 'SCHEDULED') -
+    (liveMatch?.status === 'SCHEDULED' ? 1 : 0);
   const startMinutes = parseClockMinutes(slot.start_time);
   // Khung giờ: từ giờ bắt đầu sàn tới lúc trận cuối xong nếu mỗi trận đúng MATCH_MINUTES phút.
   const endMinutes = startMinutes + matches.length * MATCH_MINUTES;
@@ -73,16 +84,16 @@ function toMatCard(slot: IDayPackageSlot): IMatCard {
     timeRange: `${formatClock(startMinutes)} – ${formatClock(endMinutes)}`,
     total: matches.length,
     done: countByStatus(matches, 'FINISHED'),
-    waiting: countByStatus(matches, 'SCHEDULED'),
-    live: fighting !== undefined,
+    waiting,
+    live: liveMatch !== undefined,
     next: shownMatch ? toMatCardNext(shownMatch) : null,
     timeline: {
       name: slot.name,
       start: startMinutes,
       count: matches.length,
       pace: MATCH_MINUTES,
-      // Đã rời hàng chờ: đang đấu, đã đấu hoặc được miễn đấu (BYE).
-      started: matches.length - countByStatus(matches, 'SCHEDULED'),
+      // Đã rời hàng chờ: đang chấm, đang đấu, đã đấu hoặc được miễn đấu (BYE).
+      started: matches.length - waiting,
     },
   };
 }

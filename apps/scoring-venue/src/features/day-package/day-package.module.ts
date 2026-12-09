@@ -6,5 +6,6 @@ import { MatsController } from './mats.controller';
 @Module({
   controllers: [MatsController],
   providers: [DayPackageStore],
+  exports: [DayPackageStore],
 })
 export class DayPackageModule {}

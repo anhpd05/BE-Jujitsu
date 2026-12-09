@@ -69,6 +69,8 @@
     "@nestjs/config": "^4.0.4",
     "@nestjs/core": "^11.0.0",
     "@nestjs/platform-express": "^11.0.0",
+    "@nestjs/platform-socket.io": "^11.2.12",
+    "@nestjs/websockets": "^11.2.12",
     "@org/configuration": "*",
     "@org/interceptors": "*",
     "@org/messaging": "*",

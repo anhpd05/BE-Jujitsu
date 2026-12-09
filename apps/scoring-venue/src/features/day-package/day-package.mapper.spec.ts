@@ -4,8 +4,8 @@ import type {
   ScoringMatchStatus,
 } from '@org/messaging/scoring-competition.contract';
 import {
-  currentMatch,
   findMatch,
+  findPackageMatch,
   nextInQueue,
   toMatCards,
 } from './day-package.mapper';
@@ -65,8 +65,8 @@ function buildDayPackage(): IDayPackage {
 }
 
 describe('toMatCards', () => {
-  it('đếm total/done/waiting/live, khung giờ 14:30 + 7 trận × 15 phút, dải thời gian', () => {
-    const [mat] = toMatCards(buildDayPackage());
+  it('chưa mở trận: đếm total/done/waiting, khung giờ 14:30 + 7 trận × 15 phút, live false', () => {
+    const [mat] = toMatCards(buildDayPackage(), null);
     expect(mat).toMatchObject({
       slotId: '5',
       name: 'Sàn 1',
@@ -74,26 +74,33 @@ describe('toMatCards', () => {
       total: 7,
       done: 2,
       waiting: 3,
-      live: true,
+      live: false,
       timeline: { name: 'Sàn 1', start: 870, count: 7, pace: 15, started: 4 },
     });
   });
 
-  it('next ưu tiên trận đang đấu dù có trận chờ đấu đứng trước', () => {
-    const [mat] = toMatCards(buildDayPackage());
-    expect(mat.next).toMatchObject({ id: '3', bout: 30, walkover: false });
+  it('trận laptop đang chấm: hiện trên thẻ, live true, rời hàng chờ', () => {
+    const [mat] = toMatCards(buildDayPackage(), 5);
+    expect(mat).toMatchObject({ live: true, waiting: 2 });
+    expect(mat.next?.id).toBe('5');
+    expect(mat.timeline.started).toBe(5);
   });
 
-  it('sàn không có trận đang đấu: next là trận chờ đấu đầu hàng, live false', () => {
-    const [, mat] = toMatCards(buildDayPackage());
+  it('trận đang chấm ở sàn khác: sàn này không live', () => {
+    const [, mat] = toMatCards(buildDayPackage(), 5);
     expect(mat.live).toBe(false);
     expect(mat.next?.id).toBe('8');
+  });
+
+  it('chưa mở trận: next ưu tiên trận đang đấu dở trên cloud dù có trận chờ đấu đứng trước', () => {
+    const [mat] = toMatCards(buildDayPackage(), null);
+    expect(mat.next).toMatchObject({ id: '3', bout: 30, walkover: false });
   });
 
   it('sàn đã đấu hết: next null', () => {
     const dayPackage = buildDayPackage();
     dayPackage.slots[1].matches = [buildMatch(8, 'FINISHED')];
-    expect(toMatCards(dayPackage)[1].next).toBeNull();
+    expect(toMatCards(dayPackage, null)[1].next).toBeNull();
   });
 });
 
@@ -151,11 +158,13 @@ describe('nextInQueue', () => {
   });
 });
 
-describe('currentMatch', () => {
-  it('trả id trận đang đấu đầu tiên; không có thì null', () => {
+describe('findPackageMatch', () => {
+  it('trả trận dạng gói theo id; không có thì null', () => {
     const dayPackage = buildDayPackage();
-    expect(currentMatch(dayPackage)).toBe('3');
-    dayPackage.slots[0].matches[2] = buildMatch(3, 'FINISHED');
-    expect(currentMatch(dayPackage)).toBeNull();
+    expect(findPackageMatch(dayPackage, 9)).toMatchObject({
+      id: 9,
+      round_seconds: 180,
+    });
+    expect(findPackageMatch(dayPackage, 99)).toBeNull();
   });
 });

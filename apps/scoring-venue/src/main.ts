@@ -6,6 +6,7 @@ import { ServiceExceptionFilter } from '@org/interceptors/service-exception.filt
 import { TimeoutInterceptor } from '@org/interceptors/timeout.interceptor';
 import { AppModule } from './app/app.module';
 import { API_GLOBAL_PREFIX, SERVICE_NAME } from './common/constants';
+import { VenueIoAdapter } from './core/io-adapter';
 
 // Khởi động venue trên laptop sân: dựng app, bật CORS cho FE, bật validation, đặt prefix api/venue, nghe cổng PORT;
 // lỗi nào cũng ném ra cho .catch xử lý. Không có Swagger: FE gọi thẳng laptop, không qua gateway.
@@ -21,7 +22,10 @@ async function bootstrap() {
 
   const config = app.get(ConfigService);
   // FE (tab bàn, giám định, display) chạy ở origin khác cổng venue nên trình duyệt cần CORS; chỉ mở cho đúng CORS_ORIGIN.
-  app.enableCors({ origin: config.getOrThrow<string>('CORS_ORIGIN') });
+  const corsOrigin = config.getOrThrow<string>('CORS_ORIGIN');
+  app.enableCors({ origin: corsOrigin });
+  // Socket.IO (gateway LiveGateway) dùng chung cổng HTTP, cùng CORS_ORIGIN.
+  app.useWebSocketAdapter(new VenueIoAdapter(app, corsOrigin));
 
   // Không có ValidationPipe thì client gửi được cả trường không có trong DTO.
   // Mọi lỗi về một dạng IErrorBody (có code, requestId, service) và request quá 15 giây thì trả 408.
