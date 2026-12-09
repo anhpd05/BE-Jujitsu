@@ -13,7 +13,8 @@ import type { IMyMission } from './types/missions.types';
 export class MeMissionsController {
   constructor(private readonly myMissions: MyMissionsService) {}
 
-  // Trả nhiệm vụ của kỳ (mặc định DAILY) kèm tiến độ, lúc kỳ kết thúc và số nhiệm vụ đã nhận / tổng.
+  // Trả nhiệm vụ của kỳ (mặc định DAILY) kèm tiến độ, lúc kỳ kết thúc, số nhiệm vụ đã nhận / tổng của kỳ và của cả
+  // tuần (week_done / week_total).
   @UserRoute()
   @Get('missions')
   async listMyMissions(
@@ -22,11 +23,14 @@ export class MeMissionsController {
   ) {
     const period = query.period ?? 'DAILY';
     const items = await this.myMissions.listMyMissions(user.id, period);
+    const week = await this.myMissions.getWeekSummary(user.id);
     return {
       period,
       resets_at: periodResetsAt(period, new Date()),
       done: items.filter((i) => i.status === 'CLAIMED').length,
       total: items.length,
+      week_done: week.done,
+      week_total: week.total,
       items: items.map(toMyMissionResponse),
     };
   }
