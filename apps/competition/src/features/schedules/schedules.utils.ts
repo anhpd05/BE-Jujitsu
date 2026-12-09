@@ -1,9 +1,12 @@
-import { ConflictException } from '@nestjs/common';
+import { ConflictException, NotFoundException } from '@nestjs/common';
+import type { IDayPackage } from '@org/messaging/scoring-competition.contract';
+import type { IDayPackageRow } from '../matches/types/matches.types';
 import { getPlannedStartMinutes } from '../matches/matches.utils';
 import type {
   IBoutNumberingMatch,
   IBoutNumberingResult,
   IBoutNumberingSlot,
+  IDayPackageSlotInput,
   IPublishCandidate,
   IQueuePlace,
   IScheduleBoard,
@@ -13,7 +16,8 @@ import type {
   IWarningSlot,
 } from './types/schedules.types';
 
-// Hàm thuần của lịch thi đấu: đánh số trận, khóa sàn đã bắt đầu, chọn trận cần công bố, cảnh báo bảng xếp sàn.
+// Hàm thuần của lịch thi đấu: đánh số trận, khóa sàn đã bắt đầu, chọn trận cần công bố, cảnh báo bảng xếp sàn, gói dữ
+// liệu một ngày cho scoring.
 
 // Số phút của một ngày: giờ kết thúc dự kiến quá mốc này là quá 24:00.
 const MINUTES_PER_DAY = 24 * 60;
@@ -178,6 +182,50 @@ export function buildScheduleWarnings(input: IScheduleWarningInput): string[] {
     ...findOverloadWarnings(input.slots),
     ...findUnscheduledWarnings(input.matches, placements),
   ];
+}
+
+/**
+ * Gói dữ liệu ngày `day` cho scoring: sàn của ngày theo thứ tự hiển thị (rồi id), trận đã công bố của từng sàn theo
+ * hàng chờ. `started` của sàn là đã có trận đang đấu hoặc đã đấu (giống luật khóa sàn khi công bố lại). Ngày không có
+ * sàn → 404 DAY_NOT_FOUND; có sàn nhưng chưa có trận đã công bố nào → 409 DAY_NOT_PUBLISHED.
+ */
+export function buildDayPackage(input: {
+  event: { id: number; name: string; schedulePublishedAt: Date | null };
+  day: number;
+  slots: IDayPackageSlotInput[];
+  rows: IDayPackageRow[];
+}): IDayPackage {
+  const daySlots = input.slots
+    .filter((slot) => slot.dayNumber === input.day)
+    .sort((a, b) => a.displayOrder - b.displayOrder || a.id - b.id);
+  if (daySlots.length === 0) throw new NotFoundException('DAY_NOT_FOUND');
+  const slotIds = new Set(daySlots.map((slot) => slot.id));
+  const dayRows = input.rows.filter(
+    (row) => row.slotId !== null && slotIds.has(row.slotId),
+  );
+  if (dayRows.length === 0) throw new ConflictException('DAY_NOT_PUBLISHED');
+  return {
+    event_id: input.event.id,
+    event_name: input.event.name,
+    day: input.day,
+    date: daySlots[0].date,
+    published_at: input.event.schedulePublishedAt?.toISOString() ?? null,
+    slots: daySlots.map((slot) => {
+      const matches = dayRows
+        .filter((row) => row.slotId === slot.id)
+        .sort((a, b) => (a.queuePosition ?? 0) - (b.queuePosition ?? 0))
+        .map((row) => row.match);
+      return {
+        id: slot.id,
+        name: slot.name,
+        start_time: slot.startTime.slice(0, 5),
+        started: matches.some(
+          (match) => match.status === 'FIGHTING' || match.status === 'FINISHED',
+        ),
+        matches,
+      };
+    }),
+  };
 }
 
 // Chỗ của một trận trong bảng nháp: sàn, ngày, giờ bắt đầu và kết thúc dự kiến (phút từ 0 giờ).

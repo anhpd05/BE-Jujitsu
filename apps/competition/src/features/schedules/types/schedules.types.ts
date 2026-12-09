@@ -118,3 +118,13 @@ export interface IPublishResult {
   renumbered: number;
   warnings: string[];
 }
+
+/** Sàn khi dựng gói ngày cho scoring; giờ bắt đầu dạng `HH:MM:SS` như cột `time` (hoặc `HH:MM`). */
+export interface IDayPackageSlotInput {
+  id: number;
+  name: string;
+  dayNumber: number;
+  date: string;
+  startTime: string;
+  displayOrder: number;
+}

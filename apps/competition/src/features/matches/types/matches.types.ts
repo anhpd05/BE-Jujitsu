@@ -1,3 +1,4 @@
+import type { IDayPackageMatch } from '@org/messaging/scoring-competition.contract';
 import type {
   Corner,
   Match,
@@ -72,4 +73,14 @@ export interface IScoringResultTarget {
   finishRound: number | null;
   finishTime: string | null;
   winMethodDesc: string | null;
+}
+
+/**
+ * Một trận của lịch đã công bố khi dựng gói ngày: sàn và vị trí hàng chờ (để gom, xếp; không gửi đi) và dữ liệu trận
+ * gửi cho scoring.
+ */
+export interface IDayPackageRow {
+  slotId: number | null;
+  queuePosition: number | null;
+  match: IDayPackageMatch;
 }

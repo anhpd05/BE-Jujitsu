@@ -1,7 +1,8 @@
+import type { IDayPackageSide } from '@org/messaging/scoring-competition.contract';
 import { formatAgeGroup } from '../categories/category-order';
 import type { Registration } from '../registrations/entities/registration.entity';
 import type { Corner, Match, MatchResultType } from './entities/match.entity';
-import type { IMatchView } from './types/matches.types';
+import type { IDayPackageRow, IMatchView } from './types/matches.types';
 
 // Hàm thuần dùng chung của trận: matches, brackets, schedules cùng gọi.
 
@@ -186,4 +187,38 @@ function formatWinText(match: Match): string {
   if (match.winCorner === 'RED') return 'Đỏ thắng';
   if (match.winCorner === 'BLUE') return 'Xanh thắng';
   return 'Chưa có góc thắng';
+}
+
+/**
+ * Một trận trong gói ngày cho scoring: các trường máy chấm cần (lấy từ toMatchResponse nên tên, CLB, nhãn vòng giống
+ * màn web) cộng số hiệp và số giây mỗi hiệp của loại hình để chạy đồng hồ. Ví dụ loại hình 2 hiệp × 180 giây →
+ * `round_count: 2`, `round_seconds: 180`.
+ */
+export function toDayPackageRow(view: IMatchView): IDayPackageRow {
+  const response = toMatchResponse(view);
+  const { discipline } = view.match.category;
+  return {
+    slotId: view.match.slotId,
+    queuePosition: view.match.queuePosition,
+    match: {
+      id: response.id,
+      bout: response.bout,
+      category_name: response.category_name,
+      round_label: response.round_label,
+      status: response.status,
+      round_count: discipline.roundCount,
+      round_seconds: discipline.roundSeconds,
+      red: toDayPackageSide(response.red),
+      blue: toDayPackageSide(response.blue),
+    },
+  };
+}
+
+// Một góc trong gói ngày: tên, CLB, có người thật hay chỉ là chữ giữ chỗ (ví dụ "Thắng trận #3").
+function toDayPackageSide(side: {
+  name: string;
+  club: string;
+  known: boolean;
+}): IDayPackageSide {
+  return { name: side.name, club: side.club, known: side.known };
 }

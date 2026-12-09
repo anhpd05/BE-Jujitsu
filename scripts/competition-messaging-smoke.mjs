@@ -11,8 +11,10 @@
 //                            gửi tin "trận đã xong" (E1) vào queue như sân, chờ competition lấy tin ra.
 //   finish <matchId> <openId> <RED|BLUE>
 //                            publish rồi chờ trận thành FINISHED đúng góc thắng, kiểm người thắng đã sang trận vòng sau.
+//   package <eventId> <day>  lấy gói dữ liệu một ngày (TCP day-package.get) như laptop sân, in từng sàn và vài trận đầu.
 // RABBITMQ_URL lấy từ biến môi trường, apps/competition/.env hoặc .env gốc; TCP_HOST, TCP_PORT mặc định 127.0.0.1:4002.
 // Tài khoản admin cho `find`, `show`, `finish` lấy từ SEED_SUPER_ADMIN_EMAIL, SEED_SUPER_ADMIN_PASSWORD ở apps/identity/.env.
+// (`package` không cần đăng nhập: cổng TCP nội bộ không có guard.)
 // Không in giá trị biến môi trường. Mỗi bước in PASS / FAIL / SKIP; có FAIL thì thoát mã 1.
 import { existsSync, readFileSync } from 'node:fs';
 import amqplib from 'amqplib';
@@ -23,6 +25,7 @@ const ENV_FILES = ['apps/competition/.env', '.env'];
 const IDENTITY_ENV_FILE = 'apps/identity/.env';
 const API_URL = process.env.API_URL ?? 'http://localhost:3100/api';
 const FIND_PRINT_LIMIT = 5;
+const PACKAGE_PRINT_LIMIT = 3; // package: số trận đầu in ra mỗi sàn
 const MATCH_FINISHED_QUEUE = 'competition.match-finished';
 const DEAD_LETTER_QUEUE = `${MATCH_FINISHED_QUEUE}.dlq`;
 const TCP_TIMEOUT_MS = 3000;
@@ -321,7 +324,34 @@ async function finish(matchId, openId, winCorner) {
   else fail('next', `không thấy hồ sơ ${winnerId} ở trận vòng sau của hạng mục ${match.category_id}`);
 }
 
-const COMMANDS = { check, find, start, abort, show, publish, finish };
+// Gói dữ liệu một ngày qua TCP. Trả gói (để lệnh khác dùng tiếp) hoặc null khi lỗi. In một dòng tổng, mỗi sàn một dòng,
+// và tối đa 3 trận đầu mỗi sàn dạng "<id> #<số trận> <vòng> <đỏ> vs <xanh> [<trạng thái>] <số hiệp>x<giây mỗi hiệp>s".
+async function dayPackage(eventId, day) {
+  if (!eventId || !day) {
+    fail('package', 'cách dùng: package <eventId> <day>');
+    return null;
+  }
+  let result;
+  try {
+    result = await tcpSend('day-package.get', { eventId: Number(eventId), day: Number(day) });
+  } catch (error) {
+    fail('package', JSON.stringify(error instanceof Error ? safeMessage(error) : error));
+    return null;
+  }
+  const total = result.slots.reduce((sum, slot) => sum + slot.matches.length, 0);
+  pass('package', `${result.event_name} ngày ${result.day} (${result.date}), ${result.slots.length} sàn, ${total} trận`);
+  for (const slot of result.slots) {
+    console.log(`  ${slot.name} ${slot.start_time} started=${slot.started} ${slot.matches.length} trận`);
+    for (const match of slot.matches.slice(0, PACKAGE_PRINT_LIMIT)) {
+      console.log(
+        `    ${match.id} #${match.bout} ${match.round_label} ${match.red.name} vs ${match.blue.name} [${match.status}] ${match.round_count}x${match.round_seconds}s`,
+      );
+    }
+  }
+  return result;
+}
+
+const COMMANDS = { check, find, start, abort, show, publish, finish, package: dayPackage };
 
 async function main() {
   const [name, ...args] = process.argv.slice(2);
