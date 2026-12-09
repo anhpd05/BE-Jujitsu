@@ -23,6 +23,7 @@ import { MergeDaysIntoSlots1796732050440 } from './1796732050440-MergeDaysIntoSl
 import { DropMatsAndCompetitionDays1796732050441 } from './1796732050441-DropMatsAndCompetitionDays';
 import { RemoveDrawAndNoContest1796745838094 } from './1796745838094-RemoveDrawAndNoContest';
 import { Referee } from '../../features/referees/entities/referee.entity';
+import { MatchSeat } from '../../features/referee-assignments/entities/match-seat.entity';
 import { ProBout } from '../../features/pro/entities/pro-bout.entity';
 import { ProEvent } from '../../features/pro/entities/pro-event.entity';
 import { ProFighter } from '../../features/pro/entities/pro-fighter.entity';
@@ -33,6 +34,8 @@ import { AddRefereesAndEventReferees1796752558975 } from './1796752558975-AddRef
 import { AddProLeaguesAndFighters1796789124308 } from './1796789124308-AddProLeaguesAndFighters';
 import { AddMatchOpenId1796792801285 } from './1796792801285-AddMatchOpenId';
 import { AddWeighIns1796810295854 } from './1796810295854-AddWeighIns';
+import { AddRefereeAssignments1796832971718 } from './1796832971718-AddRefereeAssignments';
+import { RemoveRosterAndFixedRoles1796835033125 } from './1796835033125-RemoveRosterAndFixedRoles';
 
 export const COMPETITION_ENTITIES = [
   Club,
@@ -45,6 +48,7 @@ export const COMPETITION_ENTITIES = [
   Match,
   Referee,
   EventReferee,
+  MatchSeat,
   ProLeague,
   ProFighter,
   ProEvent,
@@ -69,6 +73,8 @@ export const COMPETITION_MIGRATIONS = [
   AddProLeaguesAndFighters1796789124308,
   AddMatchOpenId1796792801285,
   AddWeighIns1796810295854,
+  AddRefereeAssignments1796832971718,
+  RemoveRosterAndFixedRoles1796835033125,
 ];
 
 // Tạo DataSource (kết nối TypeORM) tới `databaseUrl`, chỉ nạp entity và migration của competition.

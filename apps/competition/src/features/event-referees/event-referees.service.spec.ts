@@ -1,5 +1,5 @@
 import { NotFoundException } from '@nestjs/common';
-import type { Repository } from 'typeorm';
+import type { DataSource, Repository } from 'typeorm';
 import type { Club } from '../clubs/entities/club.entity';
 import type { Event } from '../events/entities/event.entity';
 import type { Referee } from '../referees/entities/referee.entity';
@@ -61,6 +61,7 @@ function createServiceWithMocks(options: {
     referees as unknown as Repository<Referee>,
     events as unknown as Repository<Event>,
     {} as Repository<Club>,
+    {} as DataSource,
   );
   return { service, savedRows };
 }
@@ -99,6 +100,21 @@ describe('EventRefereesService.addReferees', () => {
     });
   });
 
+  it('hồ sơ chưa có đơn vị vẫn thêm được: bản chụp không đơn vị', async () => {
+    const { service, savedRows } = createServiceWithMocks({
+      profiles: { 2: buildReferee(2, null) },
+    });
+    const result = await service.addReferees(9, [
+      { refereeId: 2, isNeutral: false, note: '' },
+    ]);
+    expect(result.failed).toEqual([]);
+    expect(savedRows[0]).toMatchObject({
+      clubId: null,
+      clubName: '',
+      clubShortName: '',
+    });
+  });
+
   it('mỗi hồ sơ xử lý riêng: lỗi hồ sơ này không chặn hồ sơ khác', async () => {
     const { service } = createServiceWithMocks({
       profiles: {
@@ -114,9 +130,11 @@ describe('EventRefereesService.addReferees', () => {
       { refereeId: 3, isNeutral: false, note: '' },
       { refereeId: 99, isNeutral: false, note: '' },
     ]);
-    expect(result.added.map((row) => row.name)).toEqual(['Trọng tài 1']);
+    expect(result.added.map((row) => row.name)).toEqual([
+      'Trọng tài 1',
+      'Trọng tài 2',
+    ]);
     expect(result.failed).toEqual([
-      { refereeId: 2, name: 'Trọng tài 2', error: 'REFEREE_NO_CLUB' },
       { refereeId: 3, name: 'Trọng tài 3', error: 'REFEREE_ALREADY_IN_EVENT' },
       { refereeId: 99, name: '', error: 'REFEREE_NOT_FOUND' },
     ]);

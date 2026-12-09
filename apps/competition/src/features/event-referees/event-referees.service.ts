@@ -5,10 +5,11 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { In, IsNull, Repository } from 'typeorm';
+import { DataSource, In, IsNull, Repository } from 'typeorm';
 import { isUniqueViolation } from '../../common/utils';
 import { Club } from '../clubs/entities/club.entity';
 import { Event } from '../events/entities/event.entity';
+import { MatchSeat } from '../referee-assignments/entities/match-seat.entity';
 import { Referee } from '../referees/entities/referee.entity';
 import { EventReferee } from './entities/event-referee.entity';
 import type {
@@ -36,6 +37,7 @@ export class EventRefereesService {
     @InjectRepository(Referee) private readonly referees: Repository<Referee>,
     @InjectRepository(Event) private readonly events: Repository<Event>,
     @InjectRepository(Club) private readonly clubs: Repository<Club>,
+    private readonly dataSource: DataSource,
   ) {}
 
   // Trả trọng tài của giải (thêm trước hiện trước), kèm hồ sơ gốc để so đơn vị hiện tại; giải không có thì 404.
@@ -106,9 +108,13 @@ export class EventRefereesService {
     const { clubId, ...rest } = changes;
     const columns: Partial<EventReferee> = { ...rest };
     if (clubId !== undefined) {
-      const club = await this.clubs.findOneBy({ id: clubId });
-      if (!club) throw new NotFoundException('CLUB_NOT_FOUND');
-      Object.assign(columns, clubSnapshot(club));
+      if (clubId === null) {
+        Object.assign(columns, clubSnapshot(null));
+      } else {
+        const club = await this.clubs.findOneBy({ id: clubId });
+        if (!club) throw new NotFoundException('CLUB_NOT_FOUND');
+        Object.assign(columns, clubSnapshot(club));
+      }
     }
     // update() không tự lọc dòng đã xóa: điều kiện deletedAt IsNull() đặt ngay trong câu UPDATE.
     const result = await this.eventReferees.update(
@@ -120,42 +126,52 @@ export class EventRefereesService {
     return this.getEventReferee(id);
   }
 
-  // Lấy đơn vị hiện tại của hồ sơ gốc vào bản chụp (xử lý cảnh báo đơn vị đã đổi); hồ sơ chưa có đơn vị thì 409
-  // REFEREE_NO_CLUB, không có thì 404.
+  // Lấy đơn vị hiện tại của hồ sơ gốc vào bản chụp (xử lý cảnh báo đơn vị đã đổi); hồ sơ gốc không còn đơn vị thì bản chụp
+  // cũng thành không đơn vị. Không có trọng tài thì 404 EVENT_REFEREE_NOT_FOUND.
   async acceptClubChange(id: number): Promise<IEventRefereeView> {
     const eventReferee = await this.eventReferees.findOne({
       where: { id },
       relations: { referee: { club: true } },
     });
     if (!eventReferee) throw new NotFoundException('EVENT_REFEREE_NOT_FOUND');
-    const currentClub = eventReferee.referee?.club;
-    if (!currentClub) throw new ConflictException('REFEREE_NO_CLUB');
     await this.eventReferees.update(
       { id, deletedAt: IsNull() },
-      clubSnapshot(currentClub),
+      clubSnapshot(eventReferee.referee?.club ?? null),
     );
     return this.getEventReferee(id);
   }
 
-  // Gỡ trọng tài khỏi giải (xóa mềm); không có thì 404 EVENT_REFEREE_NOT_FOUND. Khi có phân công trận, trọng tài còn
-  // ghế sẽ bị chặn ở đây bằng 409 (xem context.md).
+  // Gỡ trọng tài khỏi giải (xóa mềm). Không có thì 404 EVENT_REFEREE_NOT_FOUND; người còn giữ ghế ở một trận (kể cả
+  // trận đã đấu, để giữ lịch sử) thì 409 EVENT_REFEREE_HAS_ASSIGNMENTS.
   async removeEventReferee(id: number): Promise<void> {
-    const result = await this.eventReferees.softDelete({ id });
-    if (!result.affected)
-      throw new NotFoundException('EVENT_REFEREE_NOT_FOUND');
+    await this.dataSource.transaction(async (manager) => {
+      if (!(await manager.existsBy(EventReferee, { id }))) {
+        throw new NotFoundException('EVENT_REFEREE_NOT_FOUND');
+      }
+      if (await manager.existsBy(MatchSeat, { eventRefereeId: id })) {
+        throw new ConflictException('EVENT_REFEREE_HAS_ASSIGNMENTS');
+      }
+      await manager.softDelete(EventReferee, { id });
+    });
   }
 
   // Gắn màu đơn vị lúc chụp (từ bảng CLB, kể cả CLB đã xóa mềm) vào các dòng trọng tài để response vẽ thanh màu.
   private async withClubColors(
     rows: EventReferee[],
   ): Promise<IEventRefereeView[]> {
-    const clubIds = [...new Set(rows.map((row) => row.clubId))];
+    const clubIds = [
+      ...new Set(
+        rows.flatMap((row) => (row.clubId === null ? [] : [row.clubId])),
+      ),
+    ];
     const clubs = clubIds.length
       ? await this.clubs.find({ where: { id: In(clubIds) }, withDeleted: true })
       : [];
     const colorByClub = new Map(clubs.map((club) => [club.id, club.color]));
     return rows.map((row) =>
-      Object.assign(row, { clubColor: colorByClub.get(row.clubId) ?? null }),
+      Object.assign(row, {
+        clubColor: row.clubId === null ? null : (colorByClub.get(row.clubId) ?? null),
+      }),
     );
   }
 
@@ -180,7 +196,6 @@ export class EventRefereesService {
       relations: { club: true },
     });
     if (!profile) return 'REFEREE_NOT_FOUND';
-    if (!profile.club) return 'REFEREE_NO_CLUB';
     if (await this.isInEvent(eventId, profile.id)) {
       return 'REFEREE_ALREADY_IN_EVENT';
     }
@@ -193,7 +208,7 @@ export class EventRefereesService {
           level: profile.level,
           nationality: profile.nationality,
           birthYear: profile.birthYear,
-          ...clubSnapshot(profile.club),
+          ...clubSnapshot(profile.club ?? null),
           capturedAt: new Date(),
           isNeutral: pick.isNeutral,
           note: pick.note,
@@ -220,11 +235,11 @@ export class EventRefereesService {
   }
 }
 
-// Các cột đơn vị của bản chụp lấy từ một CLB.
-function clubSnapshot(club: Club) {
+// Các cột đơn vị của bản chụp lấy từ một CLB; null (chưa có đơn vị) thì id null, tên rỗng.
+function clubSnapshot(club: Club | null) {
   return {
-    clubId: club.id,
-    clubName: club.name,
-    clubShortName: club.shortName,
+    clubId: club ? club.id : null,
+    clubName: club ? club.name : '',
+    clubShortName: club ? club.shortName : '',
   };
 }

@@ -66,8 +66,9 @@ export class EventReferee extends TimestampedEntity {
   birthYear!: number | null;
 
   // Đơn vị lúc chụp: giữ id để so với đơn vị hiện tại của hồ sơ (lệch thì báo drift), kèm tên để hiển thị khi CLB bị xóa.
-  @Column({ name: 'club_id', type: 'int' })
-  clubId!: number;
+  // Hồ sơ chưa có đơn vị vẫn thêm được vào giải: club_id null, tên và tên viết tắt là chuỗi rỗng.
+  @Column({ name: 'club_id', type: 'int', nullable: true })
+  clubId!: number | null;
 
   @Column({ name: 'club_name', length: NAME_MAX_LENGTH })
   clubName!: string;

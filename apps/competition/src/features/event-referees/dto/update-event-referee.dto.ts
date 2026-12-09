@@ -52,14 +52,14 @@ export class UpdateEventRefereeDto {
   nationality?: string;
 
   /**
-   * Id CLB (đơn vị) dùng trong giải
+   * Id CLB (đơn vị) dùng trong giải; null để bỏ đơn vị
    * @example 3
    */
-  @ValidateIf((_, value) => value !== undefined)
+  @ValidateIf((_, value) => value !== undefined && value !== null)
   @IsInt()
   @Min(1)
   @Max(PG_INT_MAX)
-  club_id?: number;
+  club_id?: number | null;
 
   /**
    * Trọng tài trung lập
