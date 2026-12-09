@@ -49,3 +49,15 @@ export interface IRecordResultInput {
   finishTime: string | null;
   description: string | null;
 }
+
+/**
+ * Những gì cần biết về một trận khi nhận lệnh bắt đầu / hủy bắt đầu từ sân (S1): trạng thái, mã lần bắt đầu đang lưu,
+ * hai góc, sàn trong lịch đã công bố (`slotId` null nghĩa là trận chưa có trong lịch đã công bố).
+ */
+export interface IOpeningTarget {
+  status: MatchStatus;
+  openId: string | null;
+  redRegistrationId: number | null;
+  blueRegistrationId: number | null;
+  slotId: number | null;
+}

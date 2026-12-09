@@ -1,6 +1,14 @@
 import { ConflictException } from '@nestjs/common';
-import { planResultChanges } from './matches.service';
-import type { INextMatchState, IResultTarget } from './types/matches.types';
+import {
+  planMatchAbort,
+  planMatchStart,
+  planResultChanges,
+} from './matches.service';
+import type {
+  INextMatchState,
+  IOpeningTarget,
+  IResultTarget,
+} from './types/matches.types';
 
 // Trận đang ghi: hồ sơ 11 góc đỏ, 12 góc xanh; người thắng vào góc xanh của trận kế.
 const TARGET: IResultTarget = {
@@ -150,5 +158,104 @@ describe('planResultChanges', () => {
       nextCornerValue: null,
       notices: [{ text: RELOAD_WARNING, tone: 'warn' }],
     });
+  });
+});
+
+// Trận mặc định khi test lệnh bắt đầu / hủy: chờ đấu, đủ hai góc, đã có trong lịch công bố (sàn 3), chưa có mã.
+function target(overrides: Partial<IOpeningTarget> = {}): IOpeningTarget {
+  return {
+    status: 'SCHEDULED',
+    openId: null,
+    redRegistrationId: 1,
+    blueRegistrationId: 2,
+    slotId: 3,
+    ...overrides,
+  };
+}
+
+describe('planMatchStart', () => {
+  it('trận chờ đấu đủ điều kiện: chuyển sang đang đấu', () => {
+    expect(planMatchStart(target(), 'open-a')).toBe(true);
+  });
+
+  it('đang đấu cùng mã (sân gửi lại lệnh): không ghi gì', () => {
+    expect(
+      planMatchStart(
+        target({ status: 'FIGHTING', openId: 'open-a' }),
+        'open-a',
+      ),
+    ).toBe(false);
+  });
+
+  it('đang đấu mã khác (laptop sân mở lại): lưu mã mới', () => {
+    expect(
+      planMatchStart(
+        target({ status: 'FIGHTING', openId: 'open-a' }),
+        'open-b',
+      ),
+    ).toBe(true);
+  });
+
+  it('trận đã xong: không quay lại đang đấu', () => {
+    expect(planMatchStart(target({ status: 'FINISHED' }), 'open-a')).toBe(
+      false,
+    );
+  });
+
+  it('trận đã xong dù không còn trong lịch công bố: vẫn chỉ bỏ qua, không báo lỗi', () => {
+    expect(
+      planMatchStart(target({ status: 'FINISHED', slotId: null }), 'open-a'),
+    ).toBe(false);
+  });
+
+  it('trận BYE (miễn đấu) → 409 MATCH_IS_BYE', () => {
+    expect(() => planMatchStart(target({ status: 'BYE' }), 'open-a')).toThrow(
+      new ConflictException('MATCH_IS_BYE'),
+    );
+  });
+
+  it('trận chờ đấu chưa có trong lịch công bố → 409 MATCH_NOT_PUBLISHED', () => {
+    expect(() => planMatchStart(target({ slotId: null }), 'open-a')).toThrow(
+      new ConflictException('MATCH_NOT_PUBLISHED'),
+    );
+  });
+
+  it('trận chờ đấu thiếu người góc xanh → 409 MATCH_NOT_READY', () => {
+    expect(() =>
+      planMatchStart(target({ blueRegistrationId: null }), 'open-a'),
+    ).toThrow(new ConflictException('MATCH_NOT_READY'));
+  });
+});
+
+describe('planMatchAbort', () => {
+  it('đang đấu, mã khớp: về chờ đấu', () => {
+    expect(
+      planMatchAbort(
+        target({ status: 'FIGHTING', openId: 'open-a' }),
+        'open-a',
+      ),
+    ).toBe(true);
+  });
+
+  it('đang đấu, mã khác (lệnh cũ tới muộn): giữ nguyên', () => {
+    expect(
+      planMatchAbort(
+        target({ status: 'FIGHTING', openId: 'open-b' }),
+        'open-a',
+      ),
+    ).toBe(false);
+  });
+
+  it('trận chờ đấu: không có gì để hủy', () => {
+    expect(planMatchAbort(target(), 'open-a')).toBe(false);
+  });
+
+  it('trận đã xong: không quay lại chờ đấu', () => {
+    expect(
+      planMatchAbort(
+        target({ status: 'FINISHED', openId: 'open-a' }),
+        'open-a',
+      ),
+    ).toBe(false);
   });
 });

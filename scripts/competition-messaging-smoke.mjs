@@ -2,8 +2,12 @@
 //   npx nx run-many -t serve -p identity gateway competition --watch=false   (cửa sổ khác)
 //   node scripts/competition-messaging-smoke.mjs <lệnh> ...                  (chạy từ thư mục BE-Jujitsu)
 // Lệnh:
-//   check   cổng TCP đang nghe; queue competition.match-finished và .dlq tồn tại, đúng 1 competition đang nghe.
+//   check                    cổng TCP đang nghe; queue competition.match-finished và .dlq tồn tại, đúng 1 competition đang nghe.
+//   find <eventId> <day>     trận chờ đấu, đủ hai góc, có trong lịch đã công bố của ngày đó (đọc qua gateway bằng tài khoản admin).
+//   start <matchId> <openId> gửi lệnh bắt đầu trận (S1 match.start) như laptop ở sân.
+//   abort <matchId> <openId> gửi lệnh hủy bắt đầu trận (S1 match.abort).
 // RABBITMQ_URL lấy từ biến môi trường, apps/competition/.env hoặc .env gốc; TCP_HOST, TCP_PORT mặc định 127.0.0.1:4002.
+// Tài khoản admin cho `find` lấy từ SEED_SUPER_ADMIN_EMAIL, SEED_SUPER_ADMIN_PASSWORD ở apps/identity/.env.
 // Không in giá trị biến môi trường. Mỗi bước in PASS / FAIL / SKIP; có FAIL thì thoát mã 1.
 import { existsSync, readFileSync } from 'node:fs';
 import amqplib from 'amqplib';
@@ -11,6 +15,9 @@ import { ClientProxyFactory, Transport } from '@nestjs/microservices';
 import { firstValueFrom, timeout } from 'rxjs';
 
 const ENV_FILES = ['apps/competition/.env', '.env'];
+const IDENTITY_ENV_FILE = 'apps/identity/.env';
+const API_URL = process.env.API_URL ?? 'http://localhost:3100/api';
+const FIND_PRINT_LIMIT = 5;
 const MATCH_FINISHED_QUEUE = 'competition.match-finished';
 const DEAD_LETTER_QUEUE = `${MATCH_FINISHED_QUEUE}.dlq`;
 const TCP_TIMEOUT_MS = 3000;
@@ -133,7 +140,78 @@ async function check() {
   pass(DEAD_LETTER_QUEUE, `messages=${dead.messageCount}`);
 }
 
-const COMMANDS = { check };
+// Gọi API qua gateway bằng tài khoản admin. Lỗi HTTP ném kèm method, đường dẫn, mã và body lỗi để biết sai ở đâu.
+async function api(method, path, body, token) {
+  const headers = { 'Content-Type': 'application/json' };
+  if (token) headers.Authorization = `Bearer ${token}`;
+  const response = await fetch(`${API_URL}${path}`, {
+    method,
+    headers,
+    body: body === undefined ? undefined : JSON.stringify(body),
+  });
+  const text = await response.text();
+  if (!response.ok) throw new Error(`${method} ${path} → ${response.status} ${text}`);
+  return text ? JSON.parse(text) : null;
+}
+
+// Đăng nhập admin bằng tài khoản seed của identity; trả access token.
+async function loginAdmin() {
+  const identityEnv = readEnvFile(IDENTITY_ENV_FILE);
+  const email = identityEnv.SEED_SUPER_ADMIN_EMAIL;
+  const password = identityEnv.SEED_SUPER_ADMIN_PASSWORD;
+  if (!email || !password) throw new Error(`thiếu SEED_SUPER_ADMIN_EMAIL / SEED_SUPER_ADMIN_PASSWORD ở ${IDENTITY_ENV_FILE}`);
+  const login = await api('POST', '/identity/admin/auth/login', { email, password });
+  return login.access_token;
+}
+
+// Tìm trận dùng được để chạy thử S1: chờ đấu, đủ hai góc, có sàn trong lịch đã công bố của ngày `day`.
+// In tối đa 5 trận rồi dòng READY <tổng số trận thỏa>.
+async function find(eventId, day) {
+  if (!eventId || !day) {
+    fail('find', 'cách dùng: find <eventId> <day>');
+    return;
+  }
+  const token = await loginAdmin();
+  const matches = await api('GET', `/competition/admin/events/${eventId}/matches?published=1`, undefined, token);
+  const ready = matches.filter(
+    (match) =>
+      match.status === 'SCHEDULED' &&
+      match.day === Number(day) &&
+      match.slot_id !== null &&
+      match.red_registration_id !== null &&
+      match.blue_registration_id !== null,
+  );
+  for (const match of ready.slice(0, FIND_PRINT_LIMIT)) {
+    console.log(
+      `${match.id} #${match.bout} ${match.slot_name} ${match.category_name} ${match.round_label} ${match.red.name} vs ${match.blue.name}`,
+    );
+  }
+  console.log(`READY ${ready.length}`);
+  if (ready.length === 0) {
+    console.log('Ngày này chưa có trận chờ đấu trong lịch đã công bố: vào FE màn Lịch, công bố ngày rồi chạy lại');
+  }
+}
+
+// Gửi một lệnh S1 rồi in kết quả dạng JSON. Lỗi (object { code, status }, chuỗi, hoặc Error) cũng in JSON và thoát mã 1.
+async function sendOpening(pattern, matchId, openId) {
+  if (!matchId || !openId) {
+    fail(pattern, `cách dùng: ${pattern === 'match.start' ? 'start' : 'abort'} <matchId> <openId>`);
+    return;
+  }
+  try {
+    const reply = await tcpSend(pattern, { matchId: Number(matchId), openId });
+    console.log(JSON.stringify(reply));
+  } catch (error) {
+    const shown = error instanceof Error ? safeMessage(error) : error;
+    console.log(JSON.stringify(shown));
+    process.exitCode = 1;
+  }
+}
+
+const start = (matchId, openId) => sendOpening('match.start', matchId, openId);
+const abort = (matchId, openId) => sendOpening('match.abort', matchId, openId);
+
+const COMMANDS = { check, find, start, abort };
 
 async function main() {
   const [name, ...args] = process.argv.slice(2);

@@ -13,15 +13,20 @@ import {
   Not,
   Repository,
 } from 'typeorm';
+import type {
+  IMatchOpeningReply,
+  IMatchOpeningRequest,
+} from '@org/messaging/scoring-competition.contract';
 import { compareCategories } from '../categories/category-order';
 import { Event } from '../events/entities/event.entity';
-import { type Corner, Match } from './entities/match.entity';
+import { type Corner, Match, type MatchStatus } from './entities/match.entity';
 import { formatRoundLabel, getRegistrationPerson } from './matches.utils';
 import type {
   IFeederInfo,
   IMatchView,
   INextMatchState,
   INotice,
+  IOpeningTarget,
   IRecordResultInput,
   IResultTarget,
 } from './types/matches.types';
@@ -217,6 +222,61 @@ export class MatchesService {
       return notices;
     });
   }
+
+  // Lệnh "bắt đầu trận" từ sân (S1 match.start): chuyển trận sang đang đấu và lưu mã lần bắt đầu.
+  // Có đổi hay không do planMatchStart quyết. Trả về trạng thái trận sau khi xử lý để sân biết kết quả.
+  async startFromScoring({
+    matchId,
+    openId,
+  }: IMatchOpeningRequest): Promise<IMatchOpeningReply> {
+    return this.changeOpening(matchId, (match) =>
+      planMatchStart(match, openId) ? { status: 'FIGHTING', openId } : null,
+    );
+  }
+
+  // Lệnh "hủy bắt đầu" từ sân (S1 match.abort): đưa trận về chờ đấu và xóa mã, chỉ khi mã gửi tới đúng là mã đang lưu.
+  // Mã không khớp (lệnh cũ tới muộn) thì giữ nguyên trận.
+  async abortFromScoring({
+    matchId,
+    openId,
+  }: IMatchOpeningRequest): Promise<IMatchOpeningReply> {
+    return this.changeOpening(matchId, (match) =>
+      planMatchAbort(match, openId)
+        ? { status: 'SCHEDULED', openId: null }
+        : null,
+    );
+  }
+
+  // Phần chung của bắt đầu và hủy: khóa giải, đọc lại trận, hỏi `plan` có đổi gì không (null là không đổi) rồi ghi.
+  // Khóa giải trước để hai lệnh tới cùng lúc (ví dụ sân bấm bắt đầu đúng lúc BTC nhập kết quả) chạy lần lượt, không ghi
+  // đè lên nhau. Không có trận thì 404 MATCH_NOT_FOUND.
+  private async changeOpening(
+    id: number,
+    plan: (
+      match: Match,
+    ) => { status: MatchStatus; openId: string | null } | null,
+  ): Promise<IMatchOpeningReply> {
+    const found = await this.matches.findOne({
+      where: { id },
+      select: { id: true, eventId: true },
+    });
+    if (!found) throw new NotFoundException('MATCH_NOT_FOUND');
+    return this.dataSource.transaction(async (manager) => {
+      await manager.findOne(Event, {
+        where: { id: found.eventId },
+        lock: { mode: 'pessimistic_write' },
+      });
+      // Đọc lại sau khi khóa: trong lúc chờ khóa, trận có thể vừa bị người khác đổi.
+      const match = await manager.findOne(Match, { where: { id } });
+      if (!match) throw new NotFoundException('MATCH_NOT_FOUND');
+      const change = plan(match);
+      if (change) {
+        await manager.update(Match, { id, deletedAt: IsNull() }, change);
+      }
+      const after = change ?? { status: match.status, openId: match.openId };
+      return { matchId: id, status: after.status, openId: after.openId };
+    });
+  }
 }
 
 /**
@@ -260,4 +320,38 @@ export function planResultChanges(
     tone: 'warn',
   });
   return { nextCornerValue: nextMatch ? winnerId : null, notices };
+}
+
+/**
+ * Lệnh "bắt đầu trận" mang mã `openId` có làm đổi trận không: true là phải ghi "đang đấu + mã này", false là giữ nguyên.
+ * - Chờ đấu, đủ điều kiện → true.
+ * - Đang đấu cùng mã → false: sân gửi lại lệnh cũ (ví dụ mạng chập chờn), không cần ghi.
+ * - Đang đấu mã khác → true: laptop ở sân tắt rồi mở lại nên tạo mã mới; sân là bên đúng nên lưu mã mới.
+ * - Đã xong → false: trận chỉ đi một chiều, không quay lại đang đấu.
+ * Từ chối (409): trận BYE (miễn đấu), trận chờ đấu chưa có trong lịch đã công bố, trận chờ đấu còn thiếu người một góc.
+ */
+export function planMatchStart(
+  target: IOpeningTarget,
+  openId: string,
+): boolean {
+  if (target.status === 'BYE') throw new ConflictException('MATCH_IS_BYE');
+  if (target.status === 'FINISHED') return false;
+  if (target.status === 'FIGHTING') return target.openId !== openId;
+  if (target.slotId === null)
+    throw new ConflictException('MATCH_NOT_PUBLISHED');
+  if (target.redRegistrationId === null || target.blueRegistrationId === null) {
+    throw new ConflictException('MATCH_NOT_READY');
+  }
+  return true;
+}
+
+/**
+ * Lệnh "hủy bắt đầu" mang mã `openId` có đưa trận về chờ đấu không: chỉ khi trận đang đấu và mã khớp mã đang lưu.
+ * Ví dụ trận đang lưu mã B2, lệnh hủy mang mã A1 của lần bắt đầu trước tới muộn → false, không phá lần bắt đầu B2.
+ */
+export function planMatchAbort(
+  target: IOpeningTarget,
+  openId: string,
+): boolean {
+  return target.status === 'FIGHTING' && target.openId === openId;
 }
