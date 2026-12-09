@@ -27,6 +27,7 @@ import { RefereesModule } from '../features/referees/referees.module';
 import { AthleteProfilesModule } from '../features/athlete-profiles/athlete-profiles.module';
 import { ProModule } from '../features/pro/pro.module';
 import { VideosModule } from '../features/videos/videos.module';
+import { WeighInModule } from '../features/weigh-in/weigh-in.module';
 
 @Module({
   imports: [
@@ -71,6 +72,7 @@ import { VideosModule } from '../features/videos/videos.module';
     ProModule,
     AthleteProfilesModule,
     AnnouncementsModule,
+    WeighInModule,
   ],
   controllers: [HealthController],
   providers: [
