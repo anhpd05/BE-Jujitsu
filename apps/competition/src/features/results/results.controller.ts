@@ -4,13 +4,13 @@ import { ParseDbIdPipe } from '../../common/db-id.pipe';
 import { ResultsService } from './results.service';
 import type { IEventResults, IMedalist } from './types/results.types';
 
-// CMS của BTC: kết quả chính thức của giải. Quyền dùng chung MATCHES_LIST (ai xem được trận thì xem được kết quả).
+// CMS của BTC: kết quả chính thức của giải. Quyền RESULTS_LIST (kéo theo EVENTS_LIST, MATCHES_LIST).
 @Controller('admin')
 export class AdminResultsController {
   constructor(private readonly results: ResultsService) {}
 
   // Trả bục trao giải từng hạng mục đã đấu xong, bảng tổng sắp theo CLB, hạng mục đội chưa hỗ trợ và hạng mục có WO.
-  @AdminRoute('MATCHES_LIST')
+  @AdminRoute('RESULTS_LIST')
   @Get('events/:eventId/results')
   async getResults(@Param('eventId', ParseDbIdPipe) eventId: number) {
     return toResultsResponse(await this.results.getResults(eventId));

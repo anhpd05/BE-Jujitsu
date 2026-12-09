@@ -125,6 +125,7 @@ quyền ở cột "Cần kèm": thiếu thì identity trả `400 PERMISSION_DEPE
 | `MATCHES_LIST`                  | GET    | `/admin/events/:eventId/matches`                       | `EVENTS_LIST`                                                                                                                                |
 | `MATCHES_DETAIL`                | GET    | `/admin/matches/:id`                                   | `MATCHES_LIST`, `EVENTS_LIST`                                                                                                                |
 | `MATCHES_RECORD_RESULT`         | PUT    | `/admin/matches/:id/result`                            | `MATCHES_LIST`, `MATCHES_DETAIL`, `EVENTS_LIST`                                                                                              |
+| `RESULTS_LIST`                  | GET    | `/admin/events/:eventId/results`                       | `EVENTS_LIST`, `MATCHES_LIST`                                                                                                                |
 | `SCHEDULES_DETAIL`              | GET    | `/admin/events/:eventId/schedule`                      | `EVENTS_LIST`, `MATCHES_LIST`                                                                                                                |
 | `SCHEDULES_UPDATE`              | PUT    | `/admin/events/:eventId/schedule`                      | `SCHEDULES_DETAIL`, `EVENTS_LIST`, `MATCHES_LIST`                                                                                            |
 | `SCHEDULES_PUBLISH`             | POST   | `/admin/events/:eventId/schedule/publish`              | `SCHEDULES_DETAIL`, `SCHEDULES_UPDATE`, `EVENTS_LIST`, `MATCHES_LIST`                                                                        |
@@ -878,7 +879,7 @@ vòng tròn không có dòng này. Dòng `warn` luôn có. Lỗi: `404 MATCH_NOT
 
 | Route                                | Quyền          | Trả                                                                                                    |
 | ------------------------------------ | -------------- | ------------------------------------------------------------------------------------------------------ |
-| `GET /admin/events/:eventId/results` | `MATCHES_LIST` | Bục trao giải, bảng tổng sắp theo CLB, hạng mục đội chưa hỗ trợ, hạng mục có WO. `404 EVENT_NOT_FOUND` |
+| `GET /admin/events/:eventId/results` | `RESULTS_LIST` | Bục trao giải, bảng tổng sắp theo CLB, hạng mục đội chưa hỗ trợ, hạng mục có WO. `404 EVENT_NOT_FOUND` |
 
 Chỉ đọc, không có bảng riêng: huy chương tính từ trận mỗi lần gọi (cùng luật với hồ sơ VĐV công khai). Loại trực tiếp: vàng
 thắng chung kết, bạc thua chung kết, đồng cho hai người thua bán kết. Vòng tròn: chỉ trao khi mọi trận đã xong, xếp theo số

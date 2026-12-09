@@ -657,6 +657,14 @@ export const ALL_PERMISSIONS = {
       'MATCHES_LIST',
     ],
   },
+  RESULTS_LIST: {
+    appService: 'competition',
+    module: 'results',
+    method: 'GET',
+    path: '/competition/admin/events/:eventId/results',
+    name: 'Xem kết quả và tổng sắp huy chương của giải',
+    requires: ['EVENTS_LIST', 'MATCHES_LIST'],
+  },
   SCHEDULES_DAYS: {
     appService: 'competition',
     module: 'schedules',
