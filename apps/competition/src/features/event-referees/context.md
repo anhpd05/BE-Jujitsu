@@ -4,7 +4,7 @@ Trọng tài của từng giải: chụp lại hồ sơ gốc (`referees`) lúc 
 
 ## Dữ liệu sở hữu
 
-- Bảng: `event_referees` (xóa mềm). Unique (`event_id`, `referee_id`) giữa dòng chưa xóa. Bản chụp: tên, hạng, quốc tịch, năm sinh, đơn vị (`club_id`, `club_name`, `club_short_name`), `captured_at`; thêm `is_neutral`, `note`.
+- Bảng: `event_referees` (xóa mềm). Unique (`event_id`, `referee_id`) giữa dòng chưa xóa. Bản chụp: tên, hạng, quốc tịch, năm sinh, đơn vị (`club_id` có thể null, `club_name`, `club_short_name`), `captured_at`; thêm `is_neutral`, `note`.
 
 ## API (prefix `/api/competition`, chỉ admin)
 
@@ -23,6 +23,6 @@ Trọng tài của từng giải: chụp lại hồ sơ gốc (`referees`) lúc 
 
 ## Luật nghiệp vụ chính
 
-- Thêm vào giải theo từng hồ sơ (`picks`), hồ sơ lỗi không chặn hồ sơ khác; response `{ added, failed }`, mỗi dòng `failed` có `error`: `REFEREE_NOT_FOUND`, `REFEREE_NO_CLUB` (hồ sơ chưa có đơn vị), `REFEREE_ALREADY_IN_EVENT`, `REFEREE_BUSY_ELSEWHERE` (đang ở giải khác chưa `ENDED`: một trọng tài không làm hai giải cùng lúc).
-- `drift` ≠ null khi hồ sơ gốc đã đổi đơn vị khác bản chụp; `accept-unit` lấy đơn vị hiện tại vào bản chụp (hồ sơ chưa có đơn vị → 409 `REFEREE_NO_CLUB`).
-- Gỡ trọng tài là xóa mềm. Khi BE có phân công trận (ghế, vai cố định), gỡ trọng tài còn ghế phải trả 409 trước khi xóa; hiện chưa có module phân công nên chưa chặn.
+- Thêm vào giải theo từng hồ sơ (`picks`), hồ sơ lỗi không chặn hồ sơ khác; response `{ added, failed }`, mỗi dòng `failed` có `error`: `REFEREE_NOT_FOUND`, `REFEREE_ALREADY_IN_EVENT`. Hồ sơ chưa có đơn vị vẫn thêm được (bản chụp `club_id` null, tên rỗng). Một hồ sơ được thêm vào nhiều giải cùng lúc (không chặn theo giải khác).
+- `drift` ≠ null khi hồ sơ gốc đã đổi đơn vị khác bản chụp; `accept-unit` lấy đơn vị hiện tại vào bản chụp (hồ sơ gốc không còn đơn vị thì bản chụp cũng không có). `PATCH` nhận `club_id: null` để bỏ đơn vị.
+- Gỡ trọng tài là xóa mềm. Người còn giữ ghế ở một trận (kể cả trận đã đấu) → 409 `EVENT_REFEREE_HAS_ASSIGNMENTS`: phải gỡ khỏi trận trước (xem `referee-assignments`).

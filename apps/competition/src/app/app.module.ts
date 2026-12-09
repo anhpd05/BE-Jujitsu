@@ -19,6 +19,7 @@ import { CategoriesModule } from '../features/categories/categories.module';
 import { ClubsModule } from '../features/clubs/clubs.module';
 import { DisciplinesModule } from '../features/disciplines/disciplines.module';
 import { EventRefereesModule } from '../features/event-referees/event-referees.module';
+import { RefereeAssignmentsModule } from '../features/referee-assignments/referee-assignments.module';
 import { EventsModule } from '../features/events/events.module';
 import { MatchesModule } from '../features/matches/matches.module';
 import { ResultsModule } from '../features/results/results.module';
@@ -70,6 +71,7 @@ import { WeighInModule } from '../features/weigh-in/weigh-in.module';
     RegistrationsModule,
     RefereesModule,
     EventRefereesModule,
+    RefereeAssignmentsModule,
     VideosModule,
     ProModule,
     AthleteProfilesModule,

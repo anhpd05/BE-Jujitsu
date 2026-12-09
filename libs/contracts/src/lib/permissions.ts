@@ -765,6 +765,22 @@ export const ALL_PERMISSIONS = {
     name: 'Gỡ trọng tài khỏi giải',
     requires: ['EVENT_REFEREES_LIST', 'EVENTS_LIST'],
   },
+  REFEREE_ASSIGNMENTS_VIEW: {
+    appService: 'competition',
+    module: 'referee-assignments',
+    method: 'GET',
+    path: '/competition/admin/events/:eventId/referee-assignment',
+    name: 'Xem phân công trọng tài của giải',
+    requires: ['EVENTS_LIST', 'EVENT_REFEREES_LIST'],
+  },
+  REFEREE_ASSIGNMENTS_DRAW: {
+    appService: 'competition',
+    module: 'referee-assignments',
+    method: 'POST',
+    path: '/competition/admin/matches/:matchId/referee-draw',
+    name: 'Bốc thăm giám định tại trận',
+    requires: ['REFEREE_ASSIGNMENTS_VIEW', 'EVENTS_LIST', 'EVENT_REFEREES_LIST'],
+  },
   VIDEOS_LIST: {
     appService: 'competition',
     module: 'videos',
