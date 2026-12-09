@@ -1,0 +1,77 @@
+import {
+  Body,
+  Controller,
+  Get,
+  HttpCode,
+  Param,
+  Post,
+  Put,
+  Query,
+  UseGuards,
+} from '@nestjs/common';
+import { ApiHeader, ApiTags } from '@nestjs/swagger';
+import { Public } from '@org/guards/auth.guard';
+import { VENUE_KEY_HEADER } from '../../common/constants';
+import { AbortMatchDto } from './dto/abort-match.dto';
+import { DayPackageQueryDto } from './dto/day-package-query.dto';
+import { FinishMatchDto } from './dto/finish-match.dto';
+import { MatchParamsDto } from './dto/match-params.dto';
+import { MatchRoundParamsDto } from './dto/match-round-params.dto';
+import { OpenMatchDto } from './dto/open-match.dto';
+import { SaveRoundDto } from './dto/save-round.dto';
+import { MatchesService } from './matches.service';
+import { VenueApiKeyGuard } from './venue-api-key.guard';
+
+// Kênh V: laptop tại sân gọi qua gateway, xác thực bằng header x-venue-key (không dùng JWT).
+// @Public cho guard JWT toàn app đi qua, rồi VenueApiKeyGuard kiểm khóa.
+// 4xx: lỗi nghiệp vụ, sân không gửi lại. 502: lệch hợp đồng. 5xx khác: sân gửi lại đúng lệnh.
+@ApiTags('venue')
+@ApiHeader({ name: VENUE_KEY_HEADER, required: true })
+@Public()
+@UseGuards(VenueApiKeyGuard)
+@Controller('venue')
+export class VenueMatchesController {
+  constructor(private readonly matches: MatchesService) {}
+
+  // Lấy gói ngày thi đấu từ competition (S1), trả nguyên gói.
+  @Get('day-package')
+  dayPackage(@Query() query: DayPackageQueryDto) {
+    return this.matches.getDayPackage(query.eventId, query.day);
+  }
+
+  // Mở trận: competition chuyển trận sang FIGHTING (S1) rồi mới ghi hồ sơ vào Mongo.
+  @Post('matches/:id/open')
+  @HttpCode(200)
+  open(@Param() params: MatchParamsDto, @Body() dto: OpenMatchDto) {
+    return this.matches.open(params.id, dto);
+  }
+
+  // Hủy mở trận: competition hủy (S1) rồi xóa phiếu của lần mở đó ở Mongo.
+  @Post('matches/:id/abort')
+  @HttpCode(200)
+  abort(@Param() params: MatchParamsDto, @Body() dto: AbortMatchDto) {
+    return this.matches.abort(params.id, dto);
+  }
+
+  // Lưu phiếu đã duyệt của một hiệp vào Mongo (không gọi competition); gửi lại thì ghi đè.
+  @Put('matches/:id/rounds/:round')
+  async saveRound(
+    @Param() params: MatchRoundParamsDto,
+    @Body() dto: SaveRoundDto,
+  ) {
+    await this.matches.saveRound(params.id, params.round, dto);
+    return {
+      matchId: params.id,
+      round: params.round,
+      judges: dto.judges.length,
+    };
+  }
+
+  // Chốt trận: lưu kết quả vào Mongo rồi gửi E1; 200 khi RabbitMQ đã xác nhận, 503 thì sân gửi lại.
+  @Post('matches/:id/finish')
+  @HttpCode(200)
+  async finish(@Param() params: MatchParamsDto, @Body() dto: FinishMatchDto) {
+    await this.matches.finish(params.id, dto);
+    return { matchId: params.id, openId: dto.openId };
+  }
+}

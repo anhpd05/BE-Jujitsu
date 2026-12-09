@@ -1,6 +1,14 @@
-import { ConflictException, NotFoundException } from '@nestjs/common';
+import {
+  ConflictException,
+  NotFoundException,
+  ServiceUnavailableException,
+} from '@nestjs/common';
+import type { IMatchOpeningReply } from '@org/messaging/scoring-competition.contract';
 import type { Model } from 'mongoose';
-import { MatchesService } from './matches.service';
+import type { CompetitionClient } from './competition.client';
+import type { FinishMatchDto } from './dto/finish-match.dto';
+import type { OpenMatchDto } from './dto/open-match.dto';
+import { decideOpening, MatchesService } from './matches.service';
 import type { MatchScore } from './schemas/match-score.schema';
 import type {
   ICornerSheet,
@@ -51,6 +59,12 @@ describe('MatchesService', () => {
     exists: jest.Mock;
     findById: jest.Mock;
   };
+  let competition: {
+    start: jest.Mock;
+    abort: jest.Mock;
+    dayPackage: jest.Mock;
+    matchFinished: jest.Mock;
+  };
   let service: MatchesService;
 
   beforeEach(() => {
@@ -62,7 +76,16 @@ describe('MatchesService', () => {
         select: () => ({ lean: async () => doc }),
       })),
     };
-    service = new MatchesService(model as unknown as Model<MatchScore>);
+    competition = {
+      start: jest.fn(),
+      abort: jest.fn(),
+      dayPackage: jest.fn(),
+      matchFinished: jest.fn(async () => undefined),
+    };
+    service = new MatchesService(
+      model as unknown as Model<MatchScore>,
+      competition as unknown as CompetitionClient,
+    );
   });
 
   describe('writeOpening', () => {
@@ -168,6 +191,102 @@ describe('MatchesService', () => {
         boom,
       );
       expect(model.findById).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('điều phối S1/E1', () => {
+    const reply = (
+      status: IMatchOpeningReply['status'],
+      openId: string | null,
+    ): IMatchOpeningReply => ({ matchId: 7, status, openId });
+    const openDto = { openId: 'a', match: snapshot } as OpenMatchDto;
+    const finishDto = {
+      openId: 'a',
+      ...result,
+      match: snapshot,
+    } as FinishMatchDto;
+
+    it('decideOpening: FIGHTING cùng mã → write, mã khác → stale, FINISHED → finished', () => {
+      expect(decideOpening(reply('FIGHTING', 'a'), 'a')).toBe('write');
+      expect(decideOpening(reply('FIGHTING', 'b'), 'a')).toBe('stale');
+      expect(decideOpening(reply('FINISHED', 'a'), 'a')).toBe('finished');
+    });
+
+    it('open: S1 trả FIGHTING cùng mã → ghi Mongo 1 lần, trả reply', async () => {
+      const r = reply('FIGHTING', 'a');
+      competition.start.mockResolvedValue(r);
+      await expect(service.open(7, openDto)).resolves.toBe(r);
+      expect(competition.start).toHaveBeenCalledWith({
+        matchId: 7,
+        openId: 'a',
+      });
+      expect(model.updateOne).toHaveBeenCalledTimes(1);
+    });
+
+    it('open: S1 trả FINISHED → 409 MATCH_ALREADY_FINISHED, không đụng Mongo', async () => {
+      competition.start.mockResolvedValue(reply('FINISHED', null));
+      await expect(service.open(7, openDto)).rejects.toThrow(
+        new ConflictException('MATCH_ALREADY_FINISHED'),
+      );
+      expect(model.updateOne).not.toHaveBeenCalled();
+    });
+
+    it('open: S1 báo lỗi (MATCH_IS_BYE) → ném đúng lỗi đó, không đụng Mongo', async () => {
+      const bye = new ConflictException('MATCH_IS_BYE');
+      competition.start.mockRejectedValue(bye);
+      await expect(service.open(7, openDto)).rejects.toBe(bye);
+      expect(model.updateOne).not.toHaveBeenCalled();
+    });
+
+    it('finish: Mongo trước, E1 sau, E1 mang đủ trường', async () => {
+      await service.finish(7, finishDto);
+      expect(model.updateOne.mock.invocationCallOrder[0]).toBeLessThan(
+        competition.matchFinished.mock.invocationCallOrder[0],
+      );
+      expect(competition.matchFinished).toHaveBeenCalledWith({
+        matchId: 7,
+        openId: 'a',
+        winCorner: 'RED',
+        resultType: 'DECISION',
+        finishRound: null,
+        finishTime: null,
+        description: null,
+      });
+    });
+
+    it.each(['STALE_OPEN_ID', 'RESULT_ALREADY_RECORDED'])(
+      'finish: writeResult 409 %s → không gửi E1',
+      async (code) => {
+        model.updateOne.mockRejectedValue(duplicate());
+        doc =
+          code === 'STALE_OPEN_ID'
+            ? { openId: 'khac', result: null }
+            : { openId: 'a', result: { ...result, winCorner: 'BLUE' } };
+        await expect(service.finish(7, finishDto)).rejects.toThrow(
+          new ConflictException(code),
+        );
+        expect(competition.matchFinished).not.toHaveBeenCalled();
+      },
+    );
+
+    it('finish: E1 reject 503 → ném 503', async () => {
+      const down = new ServiceUnavailableException('BROKER_UNAVAILABLE');
+      competition.matchFinished.mockRejectedValue(down);
+      await expect(service.finish(7, finishDto)).rejects.toBe(down);
+    });
+
+    it('abort: S1 trước, rồi Mongo lọc result null', async () => {
+      const r = reply('SCHEDULED', null);
+      competition.abort.mockResolvedValue(r);
+      await expect(service.abort(7, { openId: 'a' })).resolves.toBe(r);
+      expect(competition.abort.mock.invocationCallOrder[0]).toBeLessThan(
+        model.updateOne.mock.invocationCallOrder[0],
+      );
+      expect(model.updateOne.mock.calls[0][0]).toEqual({
+        _id: 7,
+        openId: 'a',
+        result: null,
+      });
     });
   });
 });

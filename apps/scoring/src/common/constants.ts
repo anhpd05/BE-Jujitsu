@@ -40,3 +40,6 @@ export const RMQ_CLIENT_SOCKET_OPTIONS = {
   reconnectTimeInSeconds: 2,
   connectionOptions: { timeout: 3000 },
 };
+
+// Header laptop sân gửi khóa API (so với biến VENUE_API_KEY).
+export const VENUE_KEY_HEADER = 'x-venue-key';

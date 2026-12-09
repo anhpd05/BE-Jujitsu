@@ -10,8 +10,10 @@ import {
   RMQ_CLIENT_SOCKET_OPTIONS,
 } from '../../common/constants';
 import { CompetitionClient } from './competition.client';
+import { VenueMatchesController } from './matches.controller';
 import { MatchesService } from './matches.service';
 import { MatchScore, MatchScoreSchema } from './schemas/match-score.schema';
+import { VenueApiKeyGuard } from './venue-api-key.guard';
 
 // Phiếu đã duyệt từng hiệp và kết quả trận, lưu ở Mongo scoring_db; gọi competition qua S1 (TCP) và E1 (RabbitMQ).
 // Cả hai client nối lười ở lần gọi đầu nên không chặn khởi động: broker hay competition chết thì scoring vẫn chạy.
@@ -49,7 +51,8 @@ import { MatchScore, MatchScoreSchema } from './schemas/match-score.schema';
       },
     ]),
   ],
-  providers: [MatchesService, CompetitionClient],
+  controllers: [VenueMatchesController],
+  providers: [MatchesService, CompetitionClient, VenueApiKeyGuard],
   exports: [MatchesService, CompetitionClient],
 })
 export class MatchesModule {}

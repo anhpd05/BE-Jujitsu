@@ -4,7 +4,16 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
+import type {
+  IDayPackage,
+  IMatchOpeningReply,
+} from '@org/messaging/scoring-competition.contract';
 import type { Model } from 'mongoose';
+import { CompetitionClient } from './competition.client';
+import type { AbortMatchDto } from './dto/abort-match.dto';
+import type { FinishMatchDto } from './dto/finish-match.dto';
+import type { OpenMatchDto } from './dto/open-match.dto';
+import type { SaveRoundDto } from './dto/save-round.dto';
 import { MatchScore } from './schemas/match-score.schema';
 import type {
   IJudgeSheet,
@@ -18,7 +27,64 @@ import type {
 export class MatchesService {
   constructor(
     @InjectModel(MatchScore.name) private readonly scores: Model<MatchScore>,
+    private readonly competition: CompetitionClient,
   ) {}
+
+  // Gói ngày thi đấu cho laptop sân: hỏi competition (S1), trả nguyên gói.
+  getDayPackage(eventId: number, day: number): Promise<IDayPackage> {
+    return this.competition.dayPackage({ eventId, day });
+  }
+
+  // Mở trận: S1 trước, Mongo sau. Mongo lỗi → 5xx, sân gửi lại (S1 nhận lại cùng openId không đổi gì).
+  // Trận đã xong thì không ghi gì: ghi là xóa mất phiếu và kết quả.
+  async open(matchId: number, dto: OpenMatchDto): Promise<IMatchOpeningReply> {
+    const reply = await this.competition.start({ matchId, openId: dto.openId });
+    const decision = decideOpening(reply, dto.openId);
+    if (decision === 'finished')
+      throw new ConflictException('MATCH_ALREADY_FINISHED');
+    if (decision === 'stale') throw new ConflictException('STALE_OPEN_ID');
+    await this.writeOpening(matchId, dto.openId, dto.match);
+    return reply;
+  }
+
+  // Hủy mở trận: S1 trước; hồ sơ chỉ bị xóa phiếu khi đúng mã và chưa có kết quả.
+  async abort(
+    matchId: number,
+    dto: AbortMatchDto,
+  ): Promise<IMatchOpeningReply> {
+    const reply = await this.competition.abort({
+      matchId,
+      openId: dto.openId,
+    });
+    await this.writeAbort(matchId, dto.openId);
+    return reply;
+  }
+
+  // Lưu phiếu một hiệp (chỉ Mongo, không gọi competition).
+  async saveRound(
+    matchId: number,
+    round: number,
+    dto: SaveRoundDto,
+  ): Promise<void> {
+    await this.writeRound(matchId, dto.openId, round, dto.judges);
+  }
+
+  // Chốt trận: Mongo trước, E1 sau. E1 lỗi → 503, sân gửi lại đúng lệnh này.
+  async finish(matchId: number, dto: FinishMatchDto): Promise<void> {
+    const result: IMatchResult = {
+      winCorner: dto.winCorner,
+      resultType: dto.resultType,
+      finishRound: dto.finishRound,
+      finishTime: dto.finishTime,
+      description: dto.description,
+    };
+    await this.writeResult(matchId, dto.openId, result, dto.match);
+    await this.competition.matchFinished({
+      matchId,
+      openId: dto.openId,
+      ...result,
+    });
+  }
 
   // Ghi hồ sơ lần mở trận. Cùng openId: giữ nguyên (gửi lại). Khác hoặc chưa có: xóa phiếu cũ, lưu mã mới.
   // Lọc theo _id và result: null, so mã trong pipeline: lọc thêm openId kèm upsert sẽ va khóa _id (lỗi E11000).
@@ -124,10 +190,7 @@ export class MatchesService {
 }
 
 // Hai kết quả giống nhau khi đủ 5 trường giống nhau (cùng tiêu chí duplicate của competition).
-export const sameResult = (
-  a: IMatchResult | null,
-  b: IMatchResult,
-): boolean =>
+export const sameResult = (a: IMatchResult | null, b: IMatchResult): boolean =>
   a !== null &&
   a.winCorner === b.winCorner &&
   a.resultType === b.resultType &&
@@ -141,3 +204,14 @@ export const isDuplicateKey = (error: unknown): boolean =>
   error !== null &&
   'code' in error &&
   error.code === 11000;
+
+// S1 match.start đã trả lời: ghi hồ sơ khi trận đang đấu đúng lần mở này; trận đã xong thì 'finished'; còn lại 'stale'.
+export function decideOpening(
+  reply: IMatchOpeningReply,
+  openId: string,
+): 'write' | 'finished' | 'stale' {
+  if (reply.status === 'FINISHED') return 'finished';
+  return reply.status === 'FIGHTING' && reply.openId === openId
+    ? 'write'
+    : 'stale';
+}
