@@ -652,9 +652,9 @@ Gửi lại cùng lệnh bao nhiêu lần cũng ra cùng kết quả. Lệnh h�
 - Chỉ một competition (nhánh có đợt 2) được chạy với RabbitMQ chung; lệnh `check` của script đòi `consumers=1`.
 - DB chung đã có cột `matches.open_id`. Ai generate migration từ nhánh chưa có đợt 2 mà thấy `DROP COLUMN "open_id"`
   thì xóa dòng đó, đừng chạy.
-- Tin E1 chỉ nói góc thắng (`winCorner`), gói ngày chỉ có tên từng góc. Vì vậy **không đổi góc đỏ ↔ xanh** của trận vòng
-  tròn đã công bố sau khi sân tải gói ngày; lỡ đổi thì sân phải tải lại gói trước khi chấm, không thì kết quả ghi nhầm
-  người.
+- Tin E1 chỉ nói góc thắng (`winCorner`), gói ngày chỉ có tên từng góc. Vì vậy BE **chặn đổi góc đỏ ↔ xanh** của trận
+  vòng tròn đã có trong lịch công bố (`PUT /admin/categories/:id/bracket/corners` trả 409 `BRACKET_SCHEDULED`). Muốn
+  đổi thì gỡ trận khỏi lịch, đổi góc, công bố lại, rồi sân **tải lại gói ngày** trước khi chấm; gói cũ vẫn mang góc cũ.
 - Tin trong DLQ không tự quay lại queue chính. Xem lý do ở log competition (`E1 trận <id>: …`). Chỉ gửi lại tin bị lỗi
   hạ tầng (DB rớt…) mà kết quả vẫn còn đúng, bằng cách để scoring gửi lại hoặc lệnh `publish` của script; tin E1 cũ có
   kết quả khác kết quả hiện tại sẽ ghi đè.
