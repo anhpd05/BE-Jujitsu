@@ -728,7 +728,9 @@ Hai tầng:
 
 1. **build**: `npm ci`, rồi `nx run $APP:prune`. Task `prune` = build app + ghi `package.json` chỉ chứa thư viện app đó dùng
    - chép các lib `@org/*` nó import vào `dist/workspace_modules/`.
-2. **run**: chỉ nhận `apps/$APP/dist`, `npm ci --omit=dev`, chạy bằng user `node` (không phải root): `node main.js`.
+2. **run**: chỉ nhận `apps/$APP/dist`, `npm install --omit=dev` theo lockfile thu gọn (không dùng `npm ci`: lockfile do
+   Nx prune sinh ra có thể đặt sai gói lồng nhau, xem chú thích trong `Dockerfile`), chạy bằng user `node` (không phải
+   root): `node main.js`.
 
 Image nền `node:24-bookworm-slim` (Debian, không dùng alpine vì `bcrypt` là module native). Image cuối không có source
 `.ts`, devDependencies, `.env` hay `keys/`.
