@@ -90,6 +90,7 @@ export const ADMIN_ID_MAX_LENGTH = 64; // id admin (IAuthUser.id) lưu ở ngư�
 export const TEAM_MAX_MEMBERS = 20; // số thành viên tối đa của một đội (không tính trưởng đội)
 export const FINISH_TIME_MAX_LENGTH = 8; // thời điểm kết thúc trận trong hiệp, dạng M:SS hoặc MM:SS
 export const MATCH_DESCRIPTION_MAX_LENGTH = 1000; // mô tả cách thắng
+export const OPEN_ID_MAX_LENGTH = 64; // mã lần bắt đầu trận do laptop ở sân tạo (lệnh match.start)
 export const MAX_FINISH_ROUND = 20; // hiệp kết thúc lớn nhất nhập được (tính cả hiệp phụ)
 
 // Múi giờ của giải: tính tuổi VĐV theo năm của ngày bắt đầu giải và giờ dự kiến của trận theo giờ Việt Nam.

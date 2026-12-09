@@ -21,6 +21,7 @@ import { DropMatsAndCompetitionDays1796732050441 } from './1796732050441-DropMat
 import { RemoveDrawAndNoContest1796745838094 } from './1796745838094-RemoveDrawAndNoContest';
 import { Referee } from '../../features/referees/entities/referee.entity';
 import { AddRefereesAndEventReferees1796752558975 } from './1796752558975-AddRefereesAndEventReferees';
+import { AddMatchOpenId1796792801285 } from './1796792801285-AddMatchOpenId';
 
 export const COMPETITION_ENTITIES = [
   Club,
@@ -45,6 +46,7 @@ export const COMPETITION_MIGRATIONS = [
   DropMatsAndCompetitionDays1796732050441,
   RemoveDrawAndNoContest1796745838094,
   AddRefereesAndEventReferees1796752558975,
+  AddMatchOpenId1796792801285,
 ];
 
 // Tạo DataSource (kết nối TypeORM) tới `databaseUrl`, chỉ nạp entity và migration của competition.
