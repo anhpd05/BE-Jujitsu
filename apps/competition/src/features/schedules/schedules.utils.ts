@@ -185,9 +185,8 @@ export function buildScheduleWarnings(input: IScheduleWarningInput): string[] {
 }
 
 /**
- * Gói dữ liệu ngày `day` cho scoring: sàn của ngày theo thứ tự hiển thị (rồi id), trận đã công bố của từng sàn theo
- * hàng chờ. `started` của sàn là đã có trận đang đấu hoặc đã đấu (giống luật khóa sàn khi công bố lại). Ngày không có
- * sàn → 404 DAY_NOT_FOUND; có sàn nhưng chưa có trận đã công bố nào → 409 DAY_NOT_PUBLISHED.
+ * Gói dữ liệu ngày `day` cho scoring từ sàn và trận đã công bố. Ngày không có sàn → 404 DAY_NOT_FOUND; có sàn nhưng chưa
+ * có trận đã công bố → 409 DAY_NOT_PUBLISHED.
  */
 export function buildDayPackage(input: {
   event: { id: number; name: string; schedulePublishedAt: Date | null };
@@ -195,15 +194,18 @@ export function buildDayPackage(input: {
   slots: IDayPackageSlotInput[];
   rows: IDayPackageRow[];
 }): IDayPackage {
+  // Bước 1: lấy sàn của ngày, xếp theo thứ tự hiển thị rồi id. Không có sàn → 404.
   const daySlots = input.slots
     .filter((slot) => slot.dayNumber === input.day)
     .sort((a, b) => a.displayOrder - b.displayOrder || a.id - b.id);
   if (daySlots.length === 0) throw new NotFoundException('DAY_NOT_FOUND');
+  // Bước 2: lấy trận nằm trên các sàn đó. Không có trận nào → 409.
   const slotIds = new Set(daySlots.map((slot) => slot.id));
   const dayRows = input.rows.filter(
     (row) => row.slotId !== null && slotIds.has(row.slotId),
   );
   if (dayRows.length === 0) throw new ConflictException('DAY_NOT_PUBLISHED');
+  // Bước 3: mỗi sàn kèm trận theo hàng chờ; `started` là sàn đã có trận đang đấu hoặc đã đấu (giống luật khóa sàn).
   return {
     event_id: input.event.id,
     event_name: input.event.name,

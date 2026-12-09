@@ -190,9 +190,8 @@ function formatWinText(match: Match): string {
 }
 
 /**
- * Một trận trong gói ngày cho scoring: các trường máy chấm cần (lấy từ toMatchResponse nên tên, CLB, nhãn vòng giống
- * màn web) cộng số hiệp và số giây mỗi hiệp của loại hình để chạy đồng hồ. Ví dụ loại hình 2 hiệp × 180 giây →
- * `round_count: 2`, `round_seconds: 180`.
+ * Đổi một trận sang dạng gói ngày cho scoring: các trường máy chấm cần (lấy từ toMatchResponse nên giống màn web) cộng số
+ * hiệp, số giây mỗi hiệp của loại hình để chạy đồng hồ (ví dụ 2 hiệp × 180 giây).
  */
 export function toDayPackageRow(view: IMatchView): IDayPackageRow {
   const response = toMatchResponse(view);

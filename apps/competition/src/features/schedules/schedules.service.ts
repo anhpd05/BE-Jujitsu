@@ -84,11 +84,13 @@ export class SchedulesService {
     return listSlotDays(slots);
   }
 
-  // Gói dữ liệu một ngày cho scoring (TCP day-package.get): chỉ lịch đã công bố (cột slot_id, queue_position của trận,
-  // không phải cột nháp). Giải không có → 404 EVENT_NOT_FOUND; lỗi ngày trống do buildDayPackage báo.
+  // Gói dữ liệu một ngày cho scoring (TCP day-package.get), chỉ lấy lịch đã công bố. Giải không có → 404
+  // EVENT_NOT_FOUND; ngày trống do buildDayPackage báo lỗi.
   async getDayPackage(eventId: number, day: number): Promise<IDayPackage> {
+    // Bước 1: giải phải tồn tại, không thì 404.
     const event = await this.events.findOneBy({ id: eventId });
     if (!event) throw new NotFoundException('EVENT_NOT_FOUND');
+    // Bước 2: lấy sàn của giải, rồi các trận đã công bố trên sàn của ngày `day` (cột slot_id, không phải cột nháp).
     const slots = await this.slots.find({ where: { eventId } });
     const daySlotIds = slots
       .filter((slot) => slot.dayNumber === day)
@@ -99,6 +101,7 @@ export class SchedulesService {
           slotId: In(daySlotIds),
         })
       : [];
+    // Bước 3: dựng gói (xếp sàn, xếp trận theo hàng chờ, báo lỗi khi ngày trống).
     return buildDayPackage({
       event,
       day,

@@ -562,9 +562,11 @@ Tên do framework quy định (`onModuleInit`, `canActivate`) giữ nguyên.
 
 ### 9.3 Comment
 
-Người đọc là sinh viên mới làm quen microservice. Đầu mỗi hàm có 1–2 dòng nói **hàm làm gì** bằng lời dễ hiểu (nhận gì,
-trả gì, khi nào báo lỗi), không chép lại tên hàm. Comment trong thân hàm tối đa 2–3 dòng, chỉ nói **vì sao**. Không vẽ sơ
-đồ đánh số ①②③, không có đoạn "Tóm lại 3 điều". Comment viết bằng tiếng Việt, đúng như code hiện có.
+Người đọc là sinh viên mới làm quen microservice. Comment đầu hàm (đầu class, hằng) chỉ 1–2 dòng cô đọng nói **nó làm
+gì** (nhận gì, trả gì, khi nào báo lỗi), không chép lại tên hàm. Phần giải thích chính nằm **trong thân hàm**, ngay trên
+hoặc cuối dòng code nó nói tới: dòng này để làm gì, ý nghĩa ra sao, kèm ví dụ khi cần; hàm nhiều bước ghi
+`// Bước 1: …`, `// Bước 2: …`; tham số cấu hình có comment cuối từng dòng. Mỗi comment tối đa 2–3 dòng. Không vẽ sơ đồ
+đánh số ①②③, không có đoạn "Tóm lại 3 điều". Comment viết bằng tiếng Việt. Mẫu: `libs/messaging/src/lib/rabbitmq-tcp.transport.ts`.
 
 ### 9.4 Test
 
