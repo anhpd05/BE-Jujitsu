@@ -15,3 +15,14 @@ export const MONGO_SERVER_SELECTION_TIMEOUT_MS = 10_000;
 
 // Khóa API của laptop sân (header x-venue-key): độ dài tối thiểu để khó đoán.
 export const VENUE_KEY_MIN_LENGTH = 32;
+
+// Giới hạn dữ liệu sân gửi lên (DTO và schema dùng chung).
+export const OPEN_ID_MAX_LENGTH = 64; // mã lần mở trận do laptop sân sinh, giống competition
+export const PG_INT_MAX = 2_147_483_647; // id trận, id giải là SERIAL của competition
+export const MAX_ROUND = 20; // hiệp lớn nhất (tính cả hiệp phụ), giống MAX_FINISH_ROUND của competition
+export const MAX_JUDGES_PER_ROUND = 5; // số ghế giám định tối đa một hiệp
+export const MAX_SCORE_FIELD = 999; // trần một trường điểm thô, chặn số vô lý
+export const MAX_WARNINGS = 3; // cảnh cáo tối đa mỗi góc (luật TTTTC)
+export const NAME_MAX_LENGTH = 255; // tên VĐV, CLB, hạng mục, giám định
+export const ROUND_LABEL_MAX_LENGTH = 100; // tên vòng ("Tứ kết", "Bảng A - lượt 2")
+export const MATCH_DESCRIPTION_MAX_LENGTH = 1000; // mô tả cách thắng, giống competition

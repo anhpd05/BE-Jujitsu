@@ -9,6 +9,7 @@ import { MONGO_SERVER_SELECTION_TIMEOUT_MS } from '../common/constants';
 import { validateEnv } from '../config/env.validation';
 import { AdminRouteCheckModule } from '../core/admin-routes/admin-route-check.module';
 import { HealthController } from '../core/health/health.controller';
+import { MatchesModule } from '../features/matches/matches.module';
 
 @Module({
   imports: [
@@ -31,6 +32,8 @@ import { HealthController } from '../core/health/health.controller';
     TerminusModule,
     // Kiểm route @AdminRoute khớp danh mục quyền mỗi lần khởi động.
     AdminRouteCheckModule,
+    // Phiếu đã duyệt từng hiệp và kết quả trận (Mongo).
+    MatchesModule,
   ],
   controllers: [HealthController],
   providers: [
