@@ -1,0 +1,121 @@
+import { readFile } from 'node:fs/promises';
+import { resolve } from 'node:path';
+import { Inject, Injectable, Logger, type OnModuleInit } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
+import {
+  REDIS_CLIENT,
+  type RedisClient,
+} from '@org/configuration/redis.module';
+import type { IDayPackage } from '@org/messaging/scoring-competition.contract';
+import { DAY_PACKAGE_KEY } from '../../common/constants';
+
+// Giữ gói ngày của laptop sân trong Redis: nạp từ file DAY_PACKAGE_FILE lúc khởi động, đọc lại khi FE hỏi.
+// Không gọi mạng: file do `node scripts/scoring-venue-local.mjs pull` kéo về lúc còn Internet.
+@Injectable()
+export class DayPackageStore implements OnModuleInit {
+  private readonly logger = new Logger(DayPackageStore.name);
+
+  constructor(
+    @Inject(REDIS_CLIENT) private readonly redis: RedisClient,
+    private readonly config: ConfigService,
+  ) {}
+
+  // Nest gọi một lần lúc khởi động, trước khi nhận request.
+  async onModuleInit() {
+    await this.loadDayPackageFile();
+  }
+
+  // Đọc file gói ngày rồi ghi đè vào Redis. Không có file → cảnh báo, vẫn khởi động (chỉ giữ gói cũ trong Redis nếu
+  // đúng EVENT_ID/DAY); file hỏng hoặc khác giải/ngày trong env → ném lỗi, app dừng.
+  async loadDayPackageFile(): Promise<void> {
+    // Đường dẫn tương đối tính từ thư mục chạy lệnh; `nx serve` chạy ở gốc BE-Jujitsu.
+    const filePath = resolve(
+      this.config.getOrThrow<string>('DAY_PACKAGE_FILE'),
+    );
+    const eventId = this.config.getOrThrow<number>('EVENT_ID');
+    const day = this.config.getOrThrow<number>('DAY');
+
+    // Bước 1: đọc file. Chưa kéo gói thì chỉ báo cách kéo, màn chọn sàn trả danh sách rỗng.
+    let fileText: string;
+    try {
+      fileText = await readFile(filePath, 'utf8');
+    } catch (err) {
+      // Chỉ bỏ qua lỗi file không tồn tại (ENOENT); lỗi khác (không có quyền, là thư mục) vẫn ném.
+      const fileMissing =
+        err instanceof Error && 'code' in err && err.code === 'ENOENT';
+      if (!fileMissing) throw err;
+      this.logger.warn(
+        `Chưa có file gói ngày ${filePath}. Kéo bằng: node scripts/scoring-venue-local.mjs pull ${eventId} ${day}`,
+      );
+      await this.dropCacheOfOtherDay(eventId, day);
+      return;
+    }
+
+    // Bước 2: kiểm sơ bộ; gói khác giải/ngày trong env thì dừng app, vì chấm nhầm giải nguy hiểm hơn không chấm được.
+    const dayPackage = parseDayPackageFile(fileText, filePath);
+    if (dayPackage.event_id !== eventId || dayPackage.day !== day)
+      throw new Error(
+        `File ${filePath} là gói giải ${dayPackage.event_id} ngày ${dayPackage.day}, khác EVENT_ID=${eventId} DAY=${day} trong env`,
+      );
+
+    // Bước 3: ghi nguyên gói (đã bỏ khoảng trắng) vào Redis.
+    await this.redis.set(DAY_PACKAGE_KEY, JSON.stringify(dayPackage));
+    const matchCount = dayPackage.slots.reduce(
+      (sum, slot) => sum + slot.matches.length,
+      0,
+    );
+    this.logger.log(
+      `Đã nạp gói ngày giải ${dayPackage.event_id} ngày ${dayPackage.day}: ${dayPackage.slots.length} sàn, ${matchCount} trận`,
+    );
+  }
+
+  // Không có file mà Redis còn gói của giải/ngày khác (lần chạy trước) thì xóa, để FE không thấy trận của giải khác.
+  private async dropCacheOfOtherDay(eventId: number, day: number) {
+    const cached = await this.get();
+    if (!cached || (cached.event_id === eventId && cached.day === day)) return;
+    await this.redis.del(DAY_PACKAGE_KEY);
+    this.logger.warn(
+      `Đã bỏ gói ngày cũ giải ${cached.event_id} ngày ${cached.day} trong Redis vì khác EVENT_ID/DAY`,
+    );
+  }
+
+  // Gói ngày đang giữ; chưa nạp lần nào thì null.
+  async get(): Promise<IDayPackage | null> {
+    const storedText = await this.redis.get(DAY_PACKAGE_KEY);
+    if (storedText === null) return null;
+    // Chỉ chính store ghi khóa này, sau khi đã kiểm hình dạng ở loadDayPackageFile.
+    return JSON.parse(storedText);
+  }
+}
+
+// Parse nội dung file gói ngày và kiểm sơ bộ có event_id, day (số nguyên), slots (mảng); sai thì ném lỗi nói rõ file nào.
+function parseDayPackageFile(fileText: string, filePath: string): IDayPackage {
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(fileText);
+  } catch (err) {
+    throw new Error(
+      `File gói ngày ${filePath} không phải JSON hợp lệ (${err instanceof Error ? err.message : String(err)}). Kéo lại bằng scripts/scoring-venue-local.mjs pull`,
+    );
+  }
+  if (!hasDayPackageShape(parsed)) {
+    throw new Error(
+      `File gói ngày ${filePath} thiếu event_id, day hoặc slots. Kéo lại bằng scripts/scoring-venue-local.mjs pull`,
+    );
+  }
+  return parsed;
+}
+
+// Kiểm sơ bộ hình dạng gói ngày: đủ để biết file đúng loại, không kiểm từng trận.
+function hasDayPackageShape(value: unknown): value is IDayPackage {
+  return (
+    typeof value === 'object' &&
+    value !== null &&
+    'event_id' in value &&
+    Number.isInteger(value.event_id) &&
+    'day' in value &&
+    Number.isInteger(value.day) &&
+    'slots' in value &&
+    Array.isArray(value.slots)
+  );
+}

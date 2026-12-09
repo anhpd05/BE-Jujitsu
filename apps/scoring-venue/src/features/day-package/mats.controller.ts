@@ -1,0 +1,66 @@
+import {
+  Controller,
+  Get,
+  NotFoundException,
+  Param,
+  Query,
+  Res,
+} from '@nestjs/common';
+import type { Response } from 'express';
+import {
+  currentMatch,
+  findMatch,
+  nextInQueue,
+  toMatCards,
+} from './day-package.mapper';
+import { DayPackageStore } from './day-package.store';
+import { MatchParamsDto } from './dto/match-params.dto';
+import { MatsQueryDto } from './dto/mats-query.dto';
+import type { IMatCard, IVenueMatch } from './venue-dto.types';
+
+// Màn chọn sàn và thông tin trận cho FE, đọc từ gói ngày trong Redis. Không cần đăng nhập (chỉ dữ liệu lịch công khai).
+// Route trả "có thể null" dùng @Res() và res.json: Nest đổi giá trị null thành body rỗng, FE (axios) sẽ nhận "" chứ
+// không phải null.
+@Controller()
+export class MatsController {
+  constructor(private readonly dayPackageStore: DayPackageStore) {}
+
+  // Thẻ các sàn của giải/ngày. Chưa có gói hoặc gói đang giữ là giải/ngày khác → mảng rỗng.
+  @Get('mats')
+  async listMats(@Query() query: MatsQueryDto): Promise<IMatCard[]> {
+    const dayPackage = await this.dayPackageStore.get();
+    const isRequestedDay =
+      dayPackage !== null &&
+      String(dayPackage.event_id) === query.eventId &&
+      dayPackage.day === query.day;
+    return isRequestedDay ? toMatCards(dayPackage) : [];
+  }
+
+  // Id trận đang đấu, không có thì JSON null.
+  @Get('mats/current')
+  async getCurrentMatchId(@Res() res: Response): Promise<void> {
+    const dayPackage = await this.dayPackageStore.get();
+    res.json(dayPackage ? currentMatch(dayPackage) : null);
+  }
+
+  // Một trận trong gói ngày. Chưa có gói hoặc gói không có trận → 404 MATCH_NOT_IN_DAY_PACKAGE.
+  @Get('matches/:id')
+  async getMatch(@Param() params: MatchParamsDto): Promise<IVenueMatch> {
+    const dayPackage = await this.dayPackageStore.get();
+    const match = dayPackage && findMatch(dayPackage, params.id);
+    if (!match) throw new NotFoundException('MATCH_NOT_IN_DAY_PACKAGE');
+    return match;
+  }
+
+  // Trận chờ đấu kế sau trận :id trong cùng sàn, hết hàng thì JSON null. Trận :id không có → 404 như getMatch.
+  @Get('matches/:id/next')
+  async getNextMatch(
+    @Param() params: MatchParamsDto,
+    @Res() res: Response,
+  ): Promise<void> {
+    const dayPackage = await this.dayPackageStore.get();
+    if (!dayPackage || !findMatch(dayPackage, params.id))
+      throw new NotFoundException('MATCH_NOT_IN_DAY_PACKAGE');
+    res.json(nextInQueue(dayPackage, params.id));
+  }
+}
