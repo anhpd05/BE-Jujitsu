@@ -15,12 +15,21 @@ import { Slot } from '../../features/schedules/entities/slot.entity';
 import { InitCompetition1763950000000 } from './1763950000000-init-competition';
 import { AlignClubsAthletesAndAddEventsCategories1795506381719 } from './1795506381719-AlignClubsAthletesAndAddEventsCategories';
 import { ClubShortNameUniqueAmongLiveClubs1795506500000 } from './1795506500000-ClubShortNameUniqueAmongLiveClubs';
+import { AddEventAnnouncements1796218940294 } from './1796218940294-AddEventAnnouncements';
+import { MoveAnnouncementsToMongo1796220000000 } from './1796220000000-MoveAnnouncementsToMongo';
 import { AddRegistrationsMatchesSchedules1796225777721 } from './1796225777721-AddRegistrationsMatchesSchedules';
 import { MergeDaysIntoSlots1796732050440 } from './1796732050440-MergeDaysIntoSlots';
 import { DropMatsAndCompetitionDays1796732050441 } from './1796732050441-DropMatsAndCompetitionDays';
 import { RemoveDrawAndNoContest1796745838094 } from './1796745838094-RemoveDrawAndNoContest';
 import { Referee } from '../../features/referees/entities/referee.entity';
+import { ProBout } from '../../features/pro/entities/pro-bout.entity';
+import { ProEvent } from '../../features/pro/entities/pro-event.entity';
+import { ProFighter } from '../../features/pro/entities/pro-fighter.entity';
+import { ProLeague } from '../../features/pro/entities/pro-league.entity';
+import { ProRankRow } from '../../features/pro/entities/pro-rank-row.entity';
+import { ProRankTable } from '../../features/pro/entities/pro-rank-table.entity';
 import { AddRefereesAndEventReferees1796752558975 } from './1796752558975-AddRefereesAndEventReferees';
+import { AddProLeaguesAndFighters1796789124308 } from './1796789124308-AddProLeaguesAndFighters';
 import { AddMatchOpenId1796792801285 } from './1796792801285-AddMatchOpenId';
 
 export const COMPETITION_ENTITIES = [
@@ -34,6 +43,12 @@ export const COMPETITION_ENTITIES = [
   Match,
   Referee,
   EventReferee,
+  ProLeague,
+  ProFighter,
+  ProEvent,
+  ProBout,
+  ProRankTable,
+  ProRankRow,
 ];
 
 // Theo thứ tự chạy; khai tường minh, không dùng glob vì webpack gộp code vào một file.
@@ -41,11 +56,14 @@ export const COMPETITION_MIGRATIONS = [
   InitCompetition1763950000000,
   AlignClubsAthletesAndAddEventsCategories1795506381719,
   ClubShortNameUniqueAmongLiveClubs1795506500000,
+  AddEventAnnouncements1796218940294,
+  MoveAnnouncementsToMongo1796220000000,
   AddRegistrationsMatchesSchedules1796225777721,
   MergeDaysIntoSlots1796732050440,
   DropMatsAndCompetitionDays1796732050441,
   RemoveDrawAndNoContest1796745838094,
   AddRefereesAndEventReferees1796752558975,
+  AddProLeaguesAndFighters1796789124308,
   AddMatchOpenId1796792801285,
 ];
 

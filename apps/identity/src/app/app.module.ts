@@ -10,6 +10,7 @@ import { validateEnv } from '../config/env.validation';
 import { HealthController } from '../core/health/health.controller';
 import { AdminsModule } from '../features/admins/admins.module';
 import { AuthModule } from '../features/auth/auth.module';
+import { MissionsModule } from '../features/missions/missions.module';
 import { PermissionsModule } from '../features/permissions/permissions.module';
 import { RolesModule } from '../features/roles/roles.module';
 import { SessionModule } from '../features/session/session.module';
@@ -39,6 +40,7 @@ import { UsersModule } from '../features/users/users.module';
     AdminsModule,
     RolesModule,
     PermissionsModule,
+    MissionsModule,
   ],
   controllers: [HealthController],
   providers: [

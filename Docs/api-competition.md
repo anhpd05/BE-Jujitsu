@@ -1,11 +1,14 @@
 # API competition cho FE ghép
 
-Tài liệu cho người làm `BaseWeb-Jujitsu` nối màn **CLB, VĐV, loại hình, giải đấu, hạng mục (nội dung)** vào BE thật thay
-cho mock. Mọi ví dụ trong file này là **response thật** lấy từ BE đang chạy (24/11/2026). Swagger của BE để tra thêm:
+Tài liệu cho người làm `BaseWeb-Jujitsu` nối các màn **CLB, VĐV, loại hình, giải đấu, hạng mục (nội dung), đăng ký, sơ đồ,
+trận, lịch theo sàn** vào BE thật thay cho mock. Ví dụ của route đọc (GET) trong file này lấy từ BE đang chạy (ví dụ mới
+lấy ngày 09/12/2026, đã cắt bớt cho gọn); ví dụ của route ghi (POST, PUT) dựng theo code, ghi rõ ở từng chỗ. Swagger của BE để tra thêm:
 `http://localhost:3100/api/docs` → chọn **competition** (bấm **Authorize**, dán access token).
 
-Phạm vi BE hiện có: CLB, VĐV, loại hình, giải đấu, hạng mục, và 3 route công khai cho fan. **Chưa có**: ngày thi đấu,
-thảm, lịch, đăng ký, cân, sơ đồ, kết quả, dashboard (xem mục 8).
+Phạm vi BE hiện có: CLB, VĐV, loại hình, giải đấu, hạng mục, đăng ký (nhập, duyệt, từ chối, loại, gỡ), sơ đồ thi đấu (bốc
+thăm, bốc lại, xếp tay, công bố), trận và ghi kết quả chính thức, lịch theo sàn (nháp, chốt), và 3 route công khai cho fan
+(giải, hạng mục). BE cũng đã có trọng tài, trọng tài của giải và video nhưng file này chưa mô tả. **Chưa có**: cân, huy
+chương và bảng xếp hạng, trang kết quả của BTC, kết quả và lịch công khai cho fan, dashboard (xem mục 8).
 
 ## 1. Bật BE thật ở máy dev
 
@@ -25,10 +28,10 @@ thảm, lịch, đăng ký, cân, sơ đồ, kết quả, dashboard (xem mục 8
    DEV_API_PROXY_TARGET=http://localhost:3100
    ```
 
-   `competition/admin` nghĩa là mọi đường dẫn `/admin/...` của competition đi BE thật, còn lại (lịch, đăng ký, sơ đồ...)
-   vẫn mock. **Chưa thêm `competition/public`**: BE mới có 3 route công khai (giải, hạng mục) mà FE còn gọi
-   `/public/events/:id/schedule`, `/matches`, `/results`, `/public/categories/:id/bracket` chưa có ở BE; bật cả tiền tố
-   `/public` là các route đó gọi BE và nhận 404. Khi nào FE tách được từng route thì bật.
+   `competition/admin` nghĩa là mọi đường dẫn `/admin/...` của competition (gồm đăng ký, sơ đồ, trận, lịch) đi BE thật, còn
+   lại (cân, dashboard, huy chương, xuất sơ đồ...) vẫn mock. **Chưa thêm `competition/public`**: BE mới có 3 route công khai
+   (giải, hạng mục) mà FE còn gọi `/public/events/:id/schedule`, `/matches`, `/results`, `/public/categories/:id/bracket`
+   chưa có ở BE; bật cả tiền tố `/public` là các route đó gọi BE và nhận 404. Khi nào FE tách được từng route thì bật.
 
 3. Đăng nhập CMS bằng tài khoản **SUPER_ADMIN** (xem `SEED_SUPER_ADMIN_*` trong `apps/identity/.env`). Tài khoản role
    khác chỉ vào được các route role đó được gán quyền (mục 3).
@@ -45,7 +48,7 @@ thảm, lịch, đăng ký, cân, sơ đồ, kết quả, dashboard (xem mục 8
 | Phân trang          | Chỉ danh sách lớn (VĐV, giải đấu): `?page=1&limit=20` (limit tối đa 100) → `{ items, total, page, limit }`. Danh sách nhỏ (CLB, loại hình, hạng mục) trả **mảng**, không phân trang                                     |
 | Sửa                 | `PATCH` chỉ gửi trường cần đổi (khác `PUT` của mock). Body rỗng → 400 `EMPTY_UPDATE`. Trường lạ → 400                                                                                                                   |
 | Xóa                 | **Xóa mềm** (ẩn khỏi mọi danh sách, tên và mã dùng lại được). Thành công trả `204`, không body                                                                                                                          |
-| Tạo                 | Trả `201` kèm đối tượng vừa tạo (không còn chỉ trả id như mock)                                                                                                                                                         |
+| Tạo                 | Route tạo đối tượng trả `201` kèm đối tượng vừa tạo (không còn chỉ trả id như mock). Route thao tác (bốc thăm, duyệt, khóa, công bố...) trả `200` hoặc `204`, ghi ở từng route                                          |
 | Trường chữ tùy chọn | Không gửi thì BE lưu chuỗi rỗng `""`, không phải `null`. Chỉ vài trường được `null` (ghi rõ ở từng route)                                                                                                               |
 
 ### Lỗi
@@ -67,41 +70,88 @@ Mọi lỗi có dạng `{ "message": ..., "error": "...", "statusCode": ... }`.
 
 Mỗi route admin cần một **mã quyền**; SUPER_ADMIN qua hết. Quyền nằm trong danh mục chung
 `libs/contracts/src/lib/permissions.ts`, identity ghi vào bảng `permissions` mỗi lần khởi động nên màn phân quyền của CMS
-(`GET /api/identity/admin/permissions`, mục `app_service = "competition"`) tự thấy đủ 25 quyền dưới đây. Gán cho role:
+(`GET /api/identity/admin/permissions`, mục `app_service = "competition"`) tự thấy đủ 67 quyền dưới đây. Gán cho role:
 `PUT /api/identity/admin/roles/:id/permissions` với `{ "permission_ids": [..] }`. Chọn quyền nào thì phải chọn kèm các
 quyền ở cột "Cần kèm": thiếu thì identity trả `400 PERMISSION_DEPENDENCY_MISSING` (kèm danh sách quyền thiếu trong trường
 `missing`) và role giữ nguyên.
 
-| Code                 | Method | Path (sau `/api/competition`)            | Cần kèm                                                                   |
-| -------------------- | ------ | ---------------------------------------- | ------------------------------------------------------------------------- |
-| `CLUBS_LIST`         | GET    | `/admin/clubs`                           | —                                                                         |
-| `CLUBS_CREATE`       | POST   | `/admin/clubs`                           | `CLUBS_LIST`                                                              |
-| `CLUBS_UPDATE`       | PATCH  | `/admin/clubs/:id`                       | `CLUBS_LIST`                                                              |
-| `CLUBS_DELETE`       | DELETE | `/admin/clubs/:id`                       | `CLUBS_LIST`                                                              |
-| `ATHLETES_LIST`      | GET    | `/admin/athletes`                        | —                                                                         |
-| `ATHLETES_DETAIL`    | GET    | `/admin/athletes/:id`                    | `ATHLETES_LIST`                                                           |
-| `ATHLETES_CREATE`    | POST   | `/admin/athletes`                        | `ATHLETES_LIST`, `CLUBS_LIST`                                             |
-| `ATHLETES_UPDATE`    | PATCH  | `/admin/athletes/:id`                    | `ATHLETES_LIST`, `ATHLETES_DETAIL`                                        |
-| `ATHLETES_DELETE`    | DELETE | `/admin/athletes/:id`                    | `ATHLETES_LIST`                                                           |
-| `DISCIPLINES_LIST`   | GET    | `/admin/disciplines`                     | —                                                                         |
-| `DISCIPLINES_CREATE` | POST   | `/admin/disciplines`                     | `DISCIPLINES_LIST`                                                        |
-| `DISCIPLINES_UPDATE` | PATCH  | `/admin/disciplines/:id`                 | `DISCIPLINES_LIST`                                                        |
-| `DISCIPLINES_DELETE` | DELETE | `/admin/disciplines/:id`                 | `DISCIPLINES_LIST`                                                        |
-| `EVENTS_LIST`        | GET    | `/admin/events`                          | —                                                                         |
-| `EVENTS_DETAIL`      | GET    | `/admin/events/:id`                      | `EVENTS_LIST`                                                             |
-| `EVENTS_CREATE`      | POST   | `/admin/events`                          | `EVENTS_LIST`                                                             |
-| `EVENTS_UPDATE`      | PATCH  | `/admin/events/:id`                      | `EVENTS_LIST`, `EVENTS_DETAIL`                                            |
-| `EVENTS_DELETE`      | DELETE | `/admin/events/:id`                      | `EVENTS_LIST`                                                             |
-| `CATEGORIES_LIST`    | GET    | `/admin/events/:eventId/categories`      | `EVENTS_LIST`                                                             |
-| `CATEGORIES_CREATE`  | POST   | `/admin/events/:eventId/categories/bulk` | `CATEGORIES_LIST`, `EVENTS_LIST`, `DISCIPLINES_LIST`                      |
-| `CATEGORIES_DETAIL`  | GET    | `/admin/categories/:id`                  | `CATEGORIES_LIST`, `EVENTS_LIST`                                          |
-| `CATEGORIES_UPDATE`  | PATCH  | `/admin/categories/:id`                  | `CATEGORIES_LIST`, `EVENTS_LIST`, `CATEGORIES_DETAIL`, `DISCIPLINES_LIST` |
-| `CATEGORIES_DELETE`  | DELETE | `/admin/categories/:id`                  | `CATEGORIES_LIST`, `EVENTS_LIST`                                          |
-| `CATEGORIES_LOCK`    | POST   | `/admin/categories/:id/lock`             | `CATEGORIES_LIST`, `EVENTS_LIST`                                          |
-| `CATEGORIES_UNLOCK`  | POST   | `/admin/categories/:id/unlock`           | `CATEGORIES_LIST`, `EVENTS_LIST`                                          |
+| Code                            | Method | Path (sau `/api/competition`)                          | Cần kèm                                                                                                                                      |
+| ------------------------------- | ------ | ------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------- |
+| `CLUBS_LIST`                    | GET    | `/admin/clubs`                                         | —                                                                                                                                            |
+| `CLUBS_CREATE`                  | POST   | `/admin/clubs`                                         | `CLUBS_LIST`                                                                                                                                 |
+| `CLUBS_UPDATE`                  | PATCH  | `/admin/clubs/:id`                                     | `CLUBS_LIST`                                                                                                                                 |
+| `CLUBS_DELETE`                  | DELETE | `/admin/clubs/:id`                                     | `CLUBS_LIST`                                                                                                                                 |
+| `ATHLETES_LIST`                 | GET    | `/admin/athletes`                                      | —                                                                                                                                            |
+| `ATHLETES_DETAIL`               | GET    | `/admin/athletes/:id`                                  | `ATHLETES_LIST`                                                                                                                              |
+| `ATHLETES_CREATE`               | POST   | `/admin/athletes`                                      | `ATHLETES_LIST`, `CLUBS_LIST`                                                                                                                |
+| `ATHLETES_UPDATE`               | PATCH  | `/admin/athletes/:id`                                  | `ATHLETES_LIST`, `ATHLETES_DETAIL`                                                                                                           |
+| `ATHLETES_DELETE`               | DELETE | `/admin/athletes/:id`                                  | `ATHLETES_LIST`                                                                                                                              |
+| `DISCIPLINES_LIST`              | GET    | `/admin/disciplines`                                   | —                                                                                                                                            |
+| `DISCIPLINES_CREATE`            | POST   | `/admin/disciplines`                                   | `DISCIPLINES_LIST`                                                                                                                           |
+| `DISCIPLINES_UPDATE`            | PATCH  | `/admin/disciplines/:id`                               | `DISCIPLINES_LIST`                                                                                                                           |
+| `DISCIPLINES_DELETE`            | DELETE | `/admin/disciplines/:id`                               | `DISCIPLINES_LIST`                                                                                                                           |
+| `EVENTS_LIST`                   | GET    | `/admin/events`                                        | —                                                                                                                                            |
+| `EVENTS_DETAIL`                 | GET    | `/admin/events/:id`                                    | `EVENTS_LIST`                                                                                                                                |
+| `EVENTS_CREATE`                 | POST   | `/admin/events`                                        | `EVENTS_LIST`                                                                                                                                |
+| `EVENTS_UPDATE`                 | PATCH  | `/admin/events/:id`                                    | `EVENTS_LIST`, `EVENTS_DETAIL`                                                                                                               |
+| `EVENTS_DELETE`                 | DELETE | `/admin/events/:id`                                    | `EVENTS_LIST`                                                                                                                                |
+| `CATEGORIES_LIST`               | GET    | `/admin/events/:eventId/categories`                    | `EVENTS_LIST`                                                                                                                                |
+| `CATEGORIES_CREATE`             | POST   | `/admin/events/:eventId/categories/bulk`               | `CATEGORIES_LIST`, `EVENTS_LIST`, `DISCIPLINES_LIST`                                                                                         |
+| `CATEGORIES_DETAIL`             | GET    | `/admin/categories/:id`                                | `CATEGORIES_LIST`, `EVENTS_LIST`                                                                                                             |
+| `CATEGORIES_UPDATE`             | PATCH  | `/admin/categories/:id`                                | `CATEGORIES_LIST`, `EVENTS_LIST`, `CATEGORIES_DETAIL`, `DISCIPLINES_LIST`                                                                    |
+| `CATEGORIES_DELETE`             | DELETE | `/admin/categories/:id`                                | `CATEGORIES_LIST`, `EVENTS_LIST`                                                                                                             |
+| `CATEGORIES_LOCK`               | POST   | `/admin/categories/:id/lock`                           | `CATEGORIES_LIST`, `EVENTS_LIST`                                                                                                             |
+| `CATEGORIES_UNLOCK`             | POST   | `/admin/categories/:id/unlock`                         | `CATEGORIES_LIST`, `EVENTS_LIST`                                                                                                             |
+| `REGISTRATIONS_LIST`            | GET    | `/admin/events/:eventId/registrations`                 | `EVENTS_LIST`, `ATHLETES_LIST`, `ATHLETES_DETAIL`                                                                                            |
+| `REGISTRATIONS_CLUB_LIST`       | GET    | `/admin/events/:eventId/clubs/:clubId/registrations`   | `EVENTS_LIST`, `CLUBS_LIST`, `ATHLETES_LIST`, `ATHLETES_DETAIL`                                                                              |
+| `REGISTRATIONS_CLUB_ATHLETES`   | GET    | `/admin/events/:eventId/clubs/:clubId/athlete-entries` | `EVENTS_LIST`, `CLUBS_LIST`                                                                                                                  |
+| `REGISTRATIONS_CREATE`          | POST   | `/admin/events/:eventId/registrations/individual`      | `REGISTRATIONS_CLUB_LIST`, `REGISTRATIONS_CLUB_ATHLETES`, `EVENTS_LIST`, `CLUBS_LIST`, `ATHLETES_LIST`, `ATHLETES_DETAIL`, `CATEGORIES_LIST` |
+| `REGISTRATIONS_CREATE_TEAM`     | POST   | `/admin/events/:eventId/registrations/team`            | `REGISTRATIONS_CLUB_LIST`, `REGISTRATIONS_CLUB_ATHLETES`, `EVENTS_LIST`, `CLUBS_LIST`, `ATHLETES_LIST`, `ATHLETES_DETAIL`, `CATEGORIES_LIST` |
+| `REGISTRATIONS_CANCEL`          | DELETE | `/admin/registrations/:id/cancel`                      | `REGISTRATIONS_CLUB_LIST`, `EVENTS_LIST`, `CLUBS_LIST`, `ATHLETES_LIST`, `ATHLETES_DETAIL`                                                   |
+| `REGISTRATIONS_APPROVE`         | POST   | `/admin/registrations/:id/approve`                     | `REGISTRATIONS_LIST`, `EVENTS_LIST`, `ATHLETES_LIST`, `ATHLETES_DETAIL`                                                                      |
+| `REGISTRATIONS_APPROVE_ALL`     | POST   | `/admin/events/:eventId/registrations/approve-all`     | `REGISTRATIONS_LIST`, `EVENTS_LIST`, `ATHLETES_LIST`, `ATHLETES_DETAIL`                                                                      |
+| `REGISTRATIONS_REJECT`          | POST   | `/admin/registrations/:id/reject`                      | `REGISTRATIONS_LIST`, `EVENTS_LIST`, `ATHLETES_LIST`, `ATHLETES_DETAIL`                                                                      |
+| `REGISTRATIONS_DISQUALIFY`      | POST   | `/admin/registrations/:id/disqualify`                  | `REGISTRATIONS_LIST`, `EVENTS_LIST`, `ATHLETES_LIST`, `ATHLETES_DETAIL`                                                                      |
+| `REGISTRATIONS_DELETE`          | DELETE | `/admin/registrations/:id`                             | `REGISTRATIONS_LIST`, `EVENTS_LIST`, `ATHLETES_LIST`, `ATHLETES_DETAIL`                                                                      |
+| `REGISTRATIONS_UPDATE_SNAPSHOT` | PATCH  | `/admin/registrations/:id/snapshot`                    | `REGISTRATIONS_LIST`, `EVENTS_LIST`, `ATHLETES_LIST`, `ATHLETES_DETAIL`, `ATHLETES_UPDATE`                                                   |
+| `BRACKETS_DETAIL`               | GET    | `/admin/categories/:id/bracket`                        | `CATEGORIES_LIST`, `EVENTS_LIST`                                                                                                             |
+| `BRACKETS_SETUP`                | GET    | `/admin/categories/:id/bracket/setup`                  | `CATEGORIES_LIST`, `EVENTS_LIST`                                                                                                             |
+| `BRACKETS_CREATE`               | POST   | `/admin/categories/:id/bracket`                        | `BRACKETS_DETAIL`, `BRACKETS_SETUP`, `CATEGORIES_LIST`, `EVENTS_LIST`                                                                        |
+| `BRACKETS_REDRAW`               | POST   | `/admin/categories/:id/bracket/redraw`                 | `BRACKETS_DETAIL`, `BRACKETS_PUBLISH`, `CATEGORIES_LIST`, `EVENTS_LIST`                                                                      |
+| `BRACKETS_PUBLISH`              | POST   | `/admin/categories/:id/bracket/publish`                | `BRACKETS_DETAIL`, `CATEGORIES_LIST`, `EVENTS_LIST`                                                                                          |
+| `BRACKETS_UPDATE_SLOTS`         | PUT    | `/admin/categories/:id/bracket/slots`                  | `BRACKETS_DETAIL`, `BRACKETS_SETUP`, `CATEGORIES_LIST`, `EVENTS_LIST`                                                                        |
+| `BRACKETS_SWAP_CORNERS`         | PUT    | `/admin/categories/:id/bracket/corners`                | `BRACKETS_DETAIL`, `CATEGORIES_LIST`, `EVENTS_LIST`                                                                                          |
+| `MATCHES_LIST`                  | GET    | `/admin/events/:eventId/matches`                       | `EVENTS_LIST`                                                                                                                                |
+| `MATCHES_DETAIL`                | GET    | `/admin/matches/:id`                                   | `MATCHES_LIST`, `EVENTS_LIST`                                                                                                                |
+| `MATCHES_RECORD_RESULT`         | PUT    | `/admin/matches/:id/result`                            | `MATCHES_LIST`, `MATCHES_DETAIL`, `EVENTS_LIST`                                                                                              |
+| `SCHEDULES_DETAIL`              | GET    | `/admin/events/:eventId/schedule`                      | `EVENTS_LIST`, `MATCHES_LIST`                                                                                                                |
+| `SCHEDULES_UPDATE`              | PUT    | `/admin/events/:eventId/schedule`                      | `SCHEDULES_DETAIL`, `EVENTS_LIST`, `MATCHES_LIST`                                                                                            |
+| `SCHEDULES_PUBLISH`             | POST   | `/admin/events/:eventId/schedule/publish`              | `SCHEDULES_DETAIL`, `SCHEDULES_UPDATE`, `EVENTS_LIST`, `MATCHES_LIST`                                                                        |
+| `SCHEDULES_DAYS`                | GET    | `/admin/events/:eventId/days`                          | `EVENTS_LIST`                                                                                                                                |
+| `REFEREES_LIST`                 | GET    | `/admin/referees`                                      | —                                                                                                                                            |
+| `REFEREES_DETAIL`               | GET    | `/admin/referees/:id`                                  | `REFEREES_LIST`                                                                                                                              |
+| `REFEREES_CREATE`               | POST   | `/admin/referees`                                      | `REFEREES_LIST`, `CLUBS_LIST`                                                                                                                |
+| `REFEREES_UPDATE`               | PATCH  | `/admin/referees/:id`                                  | `REFEREES_LIST`, `REFEREES_DETAIL`, `CLUBS_LIST`                                                                                             |
+| `REFEREES_DELETE`               | DELETE | `/admin/referees/:id`                                  | `REFEREES_LIST`                                                                                                                              |
+| `EVENT_REFEREES_LIST`           | GET    | `/admin/events/:eventId/referees`                      | `EVENTS_LIST`                                                                                                                                |
+| `EVENT_REFEREES_CANDIDATES`     | GET    | `/admin/events/:eventId/referee-candidates`            | `EVENT_REFEREES_LIST`, `REFEREES_LIST`, `EVENTS_LIST`                                                                                        |
+| `EVENT_REFEREES_ADD`            | POST   | `/admin/events/:eventId/referees`                      | `EVENT_REFEREES_LIST`, `EVENT_REFEREES_CANDIDATES`, `REFEREES_LIST`, `EVENTS_LIST`                                                           |
+| `EVENT_REFEREES_UPDATE`         | PATCH  | `/admin/event-referees/:id`                            | `EVENT_REFEREES_LIST`, `EVENTS_LIST`, `CLUBS_LIST`                                                                                           |
+| `EVENT_REFEREES_ACCEPT_UNIT`    | POST   | `/admin/event-referees/:id/accept-unit`                | `EVENT_REFEREES_LIST`, `EVENTS_LIST`                                                                                                         |
+| `EVENT_REFEREES_REMOVE`         | DELETE | `/admin/event-referees/:id`                            | `EVENT_REFEREES_LIST`, `EVENTS_LIST`                                                                                                         |
+| `VIDEOS_LIST`                   | GET    | `/admin/videos`                                        | —                                                                                                                                            |
+| `VIDEOS_METADATA`               | GET    | `/admin/videos/metadata`                               | `VIDEOS_LIST`                                                                                                                                |
+| `VIDEOS_CREATE`                 | POST   | `/admin/videos`                                        | `VIDEOS_LIST`                                                                                                                                |
+| `VIDEOS_UPDATE`                 | PATCH  | `/admin/videos/:id`                                    | `VIDEOS_LIST`                                                                                                                                |
+| `VIDEOS_DELETE`                 | DELETE | `/admin/videos/:id`                                    | `VIDEOS_LIST`                                                                                                                                |
+
+Các quyền `REFEREES_*`, `EVENT_REFEREES_*`, `VIDEOS_*` thuộc phần trọng tài và video, file này chưa mô tả route của chúng.
 
 FE chỉ ẩn/hiện nút theo quyền là việc của FE; BE luôn kiểm lại ở mỗi request. Quyền của admin nằm trong access token
 (`perms`), nên đổi quyền xong admin phải đăng nhập lại hoặc chờ làm mới token mới thấy.
+
+**Việc của FE:** BE không sửa code FE. Khi làm màn phân quyền hoặc ẩn/hiện nút theo quyền, copy các mã mới (`REGISTRATIONS_*`,
+`BRACKETS_*`, `MATCHES_*`, `SCHEDULES_*` và các mã khác ở bảng trên mà FE chưa có) vào `BaseWeb-Jujitsu/src/lib/permissions.ts`.
 
 ## 4. Endpoint admin
 
@@ -204,8 +254,8 @@ Mock `listAthletes()` trả **toàn bộ** một lần. Màn VĐV hiện chưa p
 **`PATCH /admin/athletes/:id`** — các trường như trên **trừ `club_id`** (gửi `club_id` → 400); `null` hợp lệ với `dob` và
 3 trường ảnh (xóa giá trị). Trả VĐV sau khi sửa.
 
-**`DELETE /admin/athletes/:id`** → 204. `404 ATHLETE_NOT_FOUND`. (Sau này khi có đăng ký giải: `409 ATHLETE_IN_USE`, FE
-đã có sẵn câu "chuyển sang Ngừng hoạt động".)
+**`DELETE /admin/athletes/:id`** → 204. `404 ATHLETE_NOT_FOUND`; `409 ATHLETE_IN_USE` khi VĐV còn hồ sơ đăng ký giải chưa
+xóa (cá nhân hoặc thành viên đội; hồ sơ BTC đã gỡ hoặc hủy không tính). FE đã có sẵn câu "chuyển sang Ngừng hoạt động".
 
 ### 4.3 Loại hình thi đấu (`/admin/disciplines`)
 
@@ -216,24 +266,28 @@ Là "loại hình" (Ne-Waza, Fighting, Duo System) ở FE, dùng chung mọi gi�
 ```json
 [
   {
-    "id": 5,
-    "code": "TAM_64910",
-    "name": "Tạm lại 64910",
+    "id": 11,
+    "code": "SMOKE1796792048991",
+    "name": "Thử Nghiệm Đợt 1 1796792048991 Loại hình",
     "short_code": "",
     "description": "",
     "display_order": 0,
     "is_active": true,
-    "used_by": 0,
-    "created_at": "2026-11-24T07:58:33.017Z",
-    "updated_at": "2026-11-24T07:58:33.017Z"
+    "round_count": 2,
+    "round_seconds": 180,
+    "used_by": 2,
+    "created_at": "2026-12-09T04:54:10.046Z",
+    "updated_at": "2026-12-09T04:54:10.046Z"
   }
 ]
 ```
 
-`used_by` = số hạng mục chưa xóa đang dùng loại hình (ở mọi giải).
+`used_by` = số hạng mục chưa xóa đang dùng loại hình (ở mọi giải). `round_count` (số hiệp) và `round_seconds` (số giây mỗi
+hiệp) là cấu hình hiệp của loại hình, để màn chấm điểm chạy đồng hồ.
 
 **`POST /admin/disciplines`** (201): `code` (1–50, **bắt buộc**, BE lưu chữ hoa), `name` (1–100, **bắt buộc**), `short_code`
-(≤ 10, chữ hoa), `description`, `display_order` (0–9999, mặc định 0, nhỏ đứng trước), `is_active` (mặc định `true`).
+(≤ 10, chữ hoa), `description`, `display_order` (0–9999, mặc định 0, nhỏ đứng trước), `round_count` (số nguyên 1–5, mặc
+định 2), `round_seconds` (số nguyên 30–900, mặc định 180), `is_active` (mặc định `true`).
 
 **`PATCH /admin/disciplines/:id`** — cùng trường, tùy chọn; bật/tắt bằng `{ "is_active": false }` (thay cho
 `setDisciplineActive`). Loại hình đang tắt không chọn được khi tạo hạng mục mới, hạng mục cũ vẫn giữ.
@@ -267,6 +321,7 @@ Lỗi khác: `404 DISCIPLINE_NOT_FOUND`, `409 DISCIPLINE_CODE_EXISTS`.
       "registration_open_at": "2027-01-10T01:00:00.000Z",
       "registration_close_at": "2027-03-10T16:59:00.000Z",
       "category_count": 3,
+      "schedule_published_at": null,
       "is_public": true,
       "created_at": "2026-11-24T07:58:23.889Z",
       "updated_at": "2026-11-24T07:58:26.324Z"
@@ -279,6 +334,10 @@ Lỗi khác: `404 DISCIPLINE_NOT_FOUND`, `409 DISCIPLINE_CODE_EXISTS`.
 ```
 
 Mock không có "chi tiết một giải" (FE tìm trong danh sách); BE có `GET /admin/events/:id` cùng dạng một phần tử.
+
+`schedule_published_at`: lúc BTC công bố lịch thi đấu gần nhất (ISO), `null` = chưa công bố lần nào. BE tự ghi khi gọi
+`POST /admin/events/:eventId/schedule/publish` (mục 4.9), không sửa được bằng `PATCH`. Bản công khai (mục 5) cũng có trường
+này.
 
 **`POST /admin/events`** (201):
 
@@ -317,13 +376,13 @@ giới hạn tuổi cuối), hạng cân **theo số** (45 trước 100). Không
 ```json
 [
   {
-    "id": 2,
-    "event_id": 1,
-    "name": "Ne-Waza Nam 45kg O18 64910",
-    "code": "NWM45",
-    "discipline_id": 1,
-    "discipline_name": "Ne-Waza 64910",
-    "weight_class": "45",
+    "id": 44,
+    "event_id": 11,
+    "name": "Thử Nghiệm Đợt 1 1796792048991 KO Nam -70kg",
+    "code": "",
+    "discipline_id": 11,
+    "discipline_name": "Thử Nghiệm Đợt 1 1796792048991 Loại hình",
+    "weight_class": "70",
     "gender": "M",
     "age_min": 18,
     "age_max": null,
@@ -331,9 +390,14 @@ giới hạn tuổi cuối), hạng cân **theo số** (45 trước 100). Không
     "type": "INDIVIDUAL",
     "bracket_type": "SINGLE_ELIMINATION",
     "max_participants": null,
-    "is_locked": false,
-    "created_at": "2026-11-24T07:58:27.016Z",
-    "updated_at": "2026-11-24T07:58:27.016Z"
+    "is_locked": true,
+    "bracket": "published",
+    "created_at": "2026-12-09T04:54:10.248Z",
+    "updated_at": "2026-12-09T04:54:13.890Z",
+    "total": 6,
+    "approved": 6,
+    "pending": 0,
+    "progress": "live"
   }
 ]
 ```
@@ -341,8 +405,15 @@ giới hạn tuổi cuối), hạng cân **theo số** (45 trước 100). Không
 - `weight_class`: chuỗi `"60"`, `"+94"`, `"62.5"`; `null` = không chia cân (vd. Duo). Số `kg` của mock = `parseFloat(weight_class)`.
 - `gender`: `"M"`, `"F"`, `null` (hỗn hợp). `type`: `INDIVIDUAL` | `TEAM`. `bracket_type`: `SINGLE_ELIMINATION` | `ROUND_ROBIN`.
 - `age_group`: `U14` (≤ 13), `U16` (14–15), `U18` (16–17), `O18` (≥ 18), `Mọi lứa` (không giới hạn), còn lại `12–15 tuổi`.
+- `bracket`: trạng thái sơ đồ, chữ thường: `none` (chưa bốc thăm), `draft` (đã bốc, chỉ BTC thấy), `published` (đã công
+  bố). Có trong mọi response trả hạng mục (danh sách, chi tiết, PATCH, lock/unlock, cả route công khai).
+- `total`, `approved`, `pending` (**chỉ ở danh sách admin này**): số hồ sơ đăng ký của hạng mục, đếm hồ sơ cá nhân và
+  hồ sơ trưởng đội chưa xóa (không đếm riêng thành viên đội, không đếm hồ sơ đã gỡ hoặc hủy). `approved` = `CONFIRMED`,
+  `pending` = `PENDING`; hồ sơ `DISQUALIFIED` chỉ nằm trong `total`.
+- `progress` (danh sách admin và chi tiết admin): `none` | `live` | `finished`, tính từ các trận không phải BYE.
+  `none` khi sơ đồ chưa công bố hoặc chưa trận nào bắt đầu; `finished` khi mọi trận đã xong; còn lại `live`.
 
-**`GET /admin/categories/:id`** → một hạng mục (cùng dạng). `404 CATEGORY_NOT_FOUND`.
+**`GET /admin/categories/:id`** → một hạng mục (cùng dạng, thêm `progress`, không có `total`, `approved`, `pending`). `404 CATEGORY_NOT_FOUND`.
 
 **`POST /admin/events/:eventId/categories/bulk`** (201) — thay `createCategories`:
 
@@ -390,22 +461,642 @@ Lỗi cả lô: `404 EVENT_NOT_FOUND`, `404 DISCIPLINE_NOT_FOUND`, `400 DISCIPLI
 **`PATCH /admin/categories/:id`** — thay `updateCategory`: `name`, `code`, `discipline_id`, `weight_class` (`null` = không
 chia cân), `gender` (`null` = hỗn hợp), `age_min`, `age_max`, `type`, `bracket_type`, `max_participants` (đều tùy chọn).
 **Không còn `isLocked`** trong body: dùng hai route khóa bên dưới. Lỗi: `409 CATEGORY_NAME_EXISTS`,
-`409 CATEGORY_LOCKED` (đổi `discipline_id` khi đã khóa), `400 AGE_RANGE_INVALID`, `400 DISCIPLINE_INACTIVE`.
+`409 CATEGORY_LOCKED` (đổi `discipline_id` khi đã khóa), `400 AGE_RANGE_INVALID`, `400 DISCIPLINE_INACTIVE`, và hai lỗi
+chặn sửa luật của hạng mục:
+
+- `409 CATEGORY_HAS_BRACKET`: đổi `type`, `bracket_type` hoặc `discipline_id` khi hạng mục đã có sơ đồ (nháp hoặc đã công bố).
+- `409 CATEGORY_IN_USE`: đổi `type`, `discipline_id`, `gender`, `age_min` hoặc `age_max` khi còn hồ sơ đăng ký chưa xóa.
+
+Chỉ tính là "đổi" khi giá trị gửi lên khác giá trị đang lưu (gửi lại đúng giá trị cũ không bị chặn). `name`, `code`,
+`weight_class`, `max_participants` luôn sửa được. BE kiểm theo thứ tự: `EMPTY_UPDATE`, `CATEGORY_NOT_FOUND`,
+`CATEGORY_HAS_BRACKET`, `CATEGORY_LOCKED`, loại hình (`DISCIPLINE_NOT_FOUND`, `DISCIPLINE_INACTIVE`), `CATEGORY_IN_USE`,
+tuổi, tên trùng.
 
 **`POST /admin/categories/:id/lock`** và **`/unlock`** (200, trả hạng mục) — thay `setCategoryLocked`. Gọi lại với cùng
-trạng thái không đổi gì. Khóa = ngừng nhận đăng ký (và cần trước khi bốc thăm, khi các tính năng đó có).
+trạng thái không đổi gì. Khóa = ngừng nhận đăng ký (đăng ký mới, duyệt, từ chối ở hạng mục đã khóa đều `409 CATEGORY_LOCKED`;
+loại hồ sơ vẫn làm được) và là điều kiện để bốc thăm (chưa khóa thì `409 CATEGORY_NOT_LOCKED`). **Mở khóa khi hạng mục đã
+có sơ đồ** (nháp hoặc đã công bố) → `409 CATEGORY_HAS_BRACKET`, vì sơ đồ dựng từ danh sách đã khóa.
 
-**`DELETE /admin/categories/:id`** → 204 (xóa mềm).
+**`DELETE /admin/categories/:id`** → 204 (xóa mềm). `404 CATEGORY_NOT_FOUND`; `409 CATEGORY_IN_USE` khi còn hồ sơ đăng ký
+chưa xóa.
+
+### 4.6 Đăng ký (`/admin/events/:eventId/registrations`, `/admin/registrations/:id`)
+
+Hồ sơ đăng ký = một VĐV (hoặc một đội) trong một hạng mục của giải, **do BTC nhập thay CLB**. Trạng thái: `PENDING` (chờ
+duyệt) → `CONFIRMED` (đã duyệt) hoặc `DISQUALIFIED` (bị từ chối hoặc bị loại). Cá nhân là một hồ sơ; đội là hồ sơ trưởng
+đội kèm hồ sơ của từng thành viên. Duyệt, từ chối, loại, gỡ, hủy gọi theo **id hồ sơ trưởng đội** và áp cho cả đội; sửa bản
+chụp (`PATCH .../snapshot`) chỉ đổi hồ sơ trưởng đội. Gọi theo id thành viên → `400 REGISTRATION_IS_TEAM_MEMBER`.
+
+Ví dụ GET dưới đây lấy từ giải 11 (CCCD và ảnh để trống cho gọn). Ví dụ của route ghi dựng theo code.
+
+| Route                                                              | Quyền                           | Trả                                                                                    |
+| ------------------------------------------------------------------ | ------------------------------- | -------------------------------------------------------------------------------------- |
+| `GET /admin/events/:eventId/registrations`                         | `REGISTRATIONS_LIST`            | Mảng hồ sơ chưa xóa của giải, mới nhất trước, mỗi dòng là cá nhân hoặc trưởng đội      |
+| `GET /admin/events/:eventId/clubs/:clubId/registrations`           | `REGISTRATIONS_CLUB_LIST`       | Như trên nhưng chỉ VĐV của CLB, thêm hồ sơ BTC đã **gỡ** (`removed`, `removed_reason`) |
+| `GET /admin/events/:eventId/clubs/:clubId/athlete-entries`         | `REGISTRATIONS_CLUB_ATHLETES`   | Mảng từng dòng hồ sơ của VĐV thuộc CLB (cả thành viên đội, cả hồ sơ đã gỡ)             |
+| `POST /admin/events/:eventId/registrations/individual` (201)       | `REGISTRATIONS_CREATE`          | Hồ sơ `PENDING` vừa tạo                                                                |
+| `POST /admin/events/:eventId/registrations/team` (201)             | `REGISTRATIONS_CREATE_TEAM`     | Hồ sơ trưởng đội (kèm `members`)                                                       |
+| `POST /admin/events/:eventId/registrations/approve-all` (200)      | `REGISTRATIONS_APPROVE_ALL`     | `{ "approved": <số đã duyệt>, "total": <số hồ sơ chờ duyệt> }`                         |
+| `POST /admin/registrations/:id/approve` (204)                      | `REGISTRATIONS_APPROVE`         | Không body                                                                             |
+| `POST /admin/registrations/:id/reject` (204)                       | `REGISTRATIONS_REJECT`          | Không body                                                                             |
+| `POST /admin/registrations/:id/disqualify` (204)                   | `REGISTRATIONS_DISQUALIFY`      | Không body                                                                             |
+| `DELETE /admin/registrations/:id` (204), body `{ "reason"?: ... }` | `REGISTRATIONS_DELETE`          | Không body (gỡ hồ sơ khỏi giải)                                                        |
+| `DELETE /admin/registrations/:id/cancel` (204)                     | `REGISTRATIONS_CANCEL`          | Không body (hủy hồ sơ nhập nhầm)                                                       |
+| `PATCH /admin/registrations/:id/snapshot` (204)                    | `REGISTRATIONS_UPDATE_SNAPSHOT` | Không body (sửa bản chụp hồ sơ VĐV của giải)                                           |
+
+Mọi route trong mục này: `404 EVENT_NOT_FOUND` (route có `:eventId`) hoặc `404 REGISTRATION_NOT_FOUND` (route có `:id`).
+
+**Response một hồ sơ** (danh sách, tạo cá nhân, tạo đội):
+
+```json
+{
+  "id": 208,
+  "event_id": 11,
+  "event_start": "2026-12-28T01:00:00.000Z",
+  "status": "CONFIRMED",
+  "registered_at": "2026-12-09T04:54:12.580Z",
+  "athlete": {
+    "full_name": "Thử Nghiệm Đợt 1 1796792048991 VĐV B4",
+    "gender": "M",
+    "dob": "2000-01-01",
+    "cccd": "",
+    "cccd_front_url": null,
+    "cccd_back_url": null,
+    "avatar_url": null
+  },
+  "members": [],
+  "is_team": false,
+  "club": {
+    "id": 25,
+    "name": "Thử Nghiệm Đợt 1 1796792048991 CLB 1",
+    "short_name": "SMA8991",
+    "color": "#3A3A40"
+  },
+  "category": {
+    "id": 45,
+    "name": "Thử Nghiệm Đợt 1 1796792048991 RR Mở -80kg",
+    "weight_class": "80",
+    "age_min": null,
+    "age_max": null,
+    "age_group": "Mọi lứa",
+    "discipline_id": 11,
+    "discipline_name": "Thử Nghiệm Đợt 1 1796792048991 Loại hình",
+    "is_team": false,
+    "is_locked": true
+  },
+  "other_entries": []
+}
+```
+
+- `athlete`, mỗi phần tử của `members`: **bản chụp** hồ sơ VĐV của riêng giải này (7 trường như trên) nếu hồ sơ đã được
+  duyệt, chưa duyệt thì là hồ sơ gốc của VĐV. `members` chỉ có ở hồ sơ trưởng đội (`is_team = true`), cá nhân là `[]`.
+- `other_entries`: các hồ sơ khác (chưa xóa) của cùng VĐV trong cùng giải, `{ category_name, status }`.
+- `GET .../clubs/:clubId/registrations` thêm `removed` (boolean, `true` = BTC đã gỡ) và `removed_reason` (`""` hoặc `null`
+  khi không có lý do). Hồ sơ đã **hủy** (`cancel`) không hiện ở đây. Response **không có `removed_by`**.
+
+`GET .../clubs/:clubId/athlete-entries` (để biết VĐV đã ở hạng mục nào, trước khi cho chọn):
+
+```json
+[
+  {
+    "registration_id": 199,
+    "athlete_id": 142,
+    "category_id": 44,
+    "category_name": "Thử Nghiệm Đợt 1 1796792048991 KO Nam -70kg",
+    "status": "CONFIRMED",
+    "removed": false,
+    "is_lead": null,
+    "is_team_category": false
+  }
+]
+```
+
+`is_lead`: `null` = hồ sơ cá nhân, `true` = trưởng đội, `false` = thành viên đội.
+
+**`POST .../registrations/individual`** (201) — body `{ "category_id": 44, "athlete_id": 142 }` (hai số nguyên dương, bắt buộc).
+
+**`POST .../registrations/team`** (201):
+
+| Trường               | Kiểu    | Ghi chú                                                                                   |
+| -------------------- | ------- | ----------------------------------------------------------------------------------------- |
+| `category_id`        | số      | Bắt buộc, hạng mục đồng đội (`type = TEAM`)                                               |
+| `lead_athlete_id`    | số      | Bắt buộc, trưởng đội                                                                      |
+| `member_athlete_ids` | mảng số | Bắt buộc, 1–20 người, không gồm trưởng đội, không trùng nhau, **cùng CLB** với trưởng đội |
+
+Điều kiện đăng ký (BE kiểm theo thứ tự này): giải chưa `ENDED` (`409 EVENT_ENDED`); hạng mục có trong giải
+(`404 CATEGORY_NOT_FOUND`) và đúng loại cá nhân/đồng đội (`400 CATEGORY_TYPE_MISMATCH`); hạng mục chưa khóa
+(`409 CATEGORY_LOCKED`); VĐV có thật (`404 ATHLETE_NOT_FOUND`), đang hoạt động (`400 ATHLETE_INACTIVE`); giới tính khớp
+hạng mục có `gender` (`400 GENDER_MISMATCH`); hạng mục giới hạn tuổi thì VĐV phải có ngày sinh (`400 ATHLETE_DOB_REQUIRED`)
+và tuổi = **năm bắt đầu giải (giờ Việt Nam) − năm sinh** nằm trong `age_min`–`age_max` (`400 AGE_OUT_OF_RANGE`); chưa có
+hồ sơ nào của VĐV ở hạng mục này (`409 ALREADY_REGISTERED`). Với đội thêm `400 TEAM_MEMBERS_INVALID` (thành viên trùng nhau
+hoặc trùng trưởng đội) và `400 TEAM_CLUB_MISMATCH`. BE không kiểm `registration_open_at`, `registration_close_at` khi BTC nhập.
+
+**Đổi trạng thái** (cả đội nếu là trưởng đội):
+
+| Route                | Từ trạng thái             | Sang           | Điều kiện khác                                                                                                        |
+| -------------------- | ------------------------- | -------------- | --------------------------------------------------------------------------------------------------------------------- |
+| `approve`            | `PENDING`, `DISQUALIFIED` | `CONFIRMED`    | Giải chưa `ENDED`, hạng mục chưa khóa. Lần duyệt đầu chụp hồ sơ VĐV vào bản chụp của giải                             |
+| `reject`             | `PENDING`                 | `DISQUALIFIED` | Hạng mục chưa khóa                                                                                                    |
+| `disqualify`         | `PENDING`, `CONFIRMED`    | `DISQUALIFIED` | Làm được cả khi hạng mục đã khóa. Không sửa sơ đồ: nếu VĐV đã trong sơ đồ, BTC ghi thắng cho đối thủ ở trận (mục 4.8) |
+| `approve-all` (giải) | `PENDING`                 | `CONFIRMED`    | Chỉ hạng mục chưa khóa; `total` đếm cả hồ sơ `PENDING` ở hạng mục đã khóa nên `approved < total` là còn sót           |
+
+Sai trạng thái → `409 REGISTRATION_STATUS_INVALID`. Hồ sơ đã bị `DISQUALIFIED` vẫn giữ trong danh sách và duyệt lại được.
+
+**Gỡ và hủy** (cả đội nếu là trưởng đội, đều xóa mềm):
+
+- `DELETE /admin/registrations/:id` (**gỡ**): làm ở mọi trạng thái, body tùy chọn `{ "reason": "Sai hạng cân" }` (≤ 255 ký tự).
+  CLB vẫn thấy hồ sơ trong danh sách của CLB (`removed: true`). Hồ sơ đang là góc của một trận → `409 REGISTRATION_IN_BRACKET`:
+  bốc lại vẫn lấy mọi hồ sơ `CONFIRMED`, nên phải **loại** hồ sơ (`disqualify`) rồi bốc lại sơ đồ (mục 4.7) trước khi gỡ.
+- `DELETE /admin/registrations/:id/cancel` (**hủy**): chỉ hồ sơ `PENDING` BTC nhập nhầm; không hiện lại ở bất cứ đâu. Hồ sơ đã
+  duyệt hoặc đã loại → `409 REGISTRATION_STATUS_INVALID`.
+
+**`PATCH /admin/registrations/:id/snapshot`** (204) — sửa bản chụp hồ sơ VĐV **của giải này** (hồ sơ gốc ở `/admin/athletes`
+không đổi). Chỉ hồ sơ `CONFIRMED` (khác → `409 REGISTRATION_STATUS_INVALID`). Cần thêm quyền `ATHLETES_UPDATE`.
+
+| Trường                                          | Kiểu                       | Ghi chú                         |
+| ----------------------------------------------- | -------------------------- | ------------------------------- |
+| `full_name`                                     | string 1–255               | **Bắt buộc**                    |
+| `gender`                                        | `"M"` hoặc `"F"`           | Tùy chọn                        |
+| `dob`                                           | `"YYYY-MM-DD"` hoặc `null` | Tùy chọn; `null` xóa ngày sinh  |
+| `cccd`                                          | string ≤ 20                | Tùy chọn; `""` xóa số           |
+| `cccd_front_url`, `cccd_back_url`, `avatar_url` | string ≤ 500 hoặc `null`   | Tùy chọn; chỉ lưu đường dẫn ảnh |
+
+Trường không gửi giữ giá trị đang có trong bản chụp. Sau khi sửa BE kiểm lại giới tính và tuổi với hạng mục:
+`400 GENDER_MISMATCH`, `400 ATHLETE_DOB_REQUIRED`, `400 AGE_OUT_OF_RANGE`.
+
+### 4.7 Sơ đồ thi đấu (`/admin/categories/:id/bracket`)
+
+Mỗi hạng mục có tối đa một sơ đồ, trạng thái nằm ở `bracket` của hạng mục: `none` → `draft` (vừa bốc, BTC xem và sửa, chưa
+có kết quả) → `published` (đã công bố: trận được xếp sàn và ghi kết quả). Điều kiện bốc thăm: hạng mục đã **khóa danh
+sách** (mục 4.5), chỉ hồ sơ `CONFIRMED` (cá nhân và trưởng đội) tham gia, từ **2 đến 256** người. Kiểu sơ đồ là loại trực
+tiếp (`SINGLE_ELIMINATION`, trong response là `KO`) hoặc vòng tròn (`ROUND_ROBIN`, `RR`). Mọi route ghi trả **sơ đồ sau
+khi ghi** (cùng dạng `GET`).
+
+| Route                                              | Quyền                   | Ghi chú                                                       |
+| -------------------------------------------------- | ----------------------- | ------------------------------------------------------------- |
+| `GET /admin/categories/:id/bracket`                | `BRACKETS_DETAIL`       | Sơ đồ; **chưa bốc thì 200 với thân rỗng** (không phải `null`) |
+| `GET /admin/categories/:id/bracket/setup`          | `BRACKETS_SETUP`        | Người đủ điều kiện bốc và các luật bị vi phạm (chỉ cảnh báo)  |
+| `POST /admin/categories/:id/bracket` (200)         | `BRACKETS_CREATE`       | Bốc thăm sơ đồ nháp                                           |
+| `POST /admin/categories/:id/bracket/redraw` (200)  | `BRACKETS_REDRAW`       | Bốc lại, quay về nháp                                         |
+| `POST /admin/categories/:id/bracket/publish` (200) | `BRACKETS_PUBLISH`      | Công bố sơ đồ nháp                                            |
+| `PUT /admin/categories/:id/bracket/slots`          | `BRACKETS_UPDATE_SLOTS` | Xếp tay sơ đồ loại trực tiếp nháp                             |
+| `PUT /admin/categories/:id/bracket/corners`        | `BRACKETS_SWAP_CORNERS` | Đổi góc đỏ ↔ xanh các trận vòng tròn chưa đấu                 |
+
+Mọi route: `404 CATEGORY_NOT_FOUND`.
+
+**`GET /admin/categories/:id/bracket`** (giải 11, hạng mục 44, rút gọn: mỗi mảng chỉ 1 phần tử; trận xem mục 4.8):
+
+```json
+{
+  "category_id": 44,
+  "type": "KO",
+  "state": "published",
+  "rounds": [
+    { "label": "Tứ kết", "matches": ["(trận, dạng mục 4.8)"] },
+    { "label": "Bán kết", "matches": ["(trận, dạng mục 4.8)"] },
+    { "label": "Chung kết", "matches": ["(trận, dạng mục 4.8)"] }
+  ],
+  "participants": [
+    {
+      "registration_id": 199,
+      "name": "Thử Nghiệm Đợt 1 1796792048991 VĐV A1",
+      "year": "2000",
+      "club": "Thử Nghiệm Đợt 1 1796792048991 CLB 1",
+      "club_short": "SMA8991",
+      "club_id": 25,
+      "color": "#3A3A40"
+    }
+  ],
+  "champion": null,
+  "final_fighting": false,
+  "same_club_pairs": []
+}
+```
+
+- `state`: `draft` hoặc `published` (chưa có sơ đồ thì không có thân, không có `none`).
+- `rounds`: mỗi vòng có `label` ("Vòng 1/8", "Tứ kết", "Bán kết", "Chung kết" cho KO, các vòng sớm hơn "Vòng r"; "Vòng r" cho
+  RR) và `matches` theo vị trí. **KO có cả trận BYE** (`status = "BYE"`); RR chỉ có trận thật.
+- `participants`: người được bốc (tên và năm sinh theo bản chụp của giải); `registration_id` là id hồ sơ đăng ký.
+- `champion` (`{ name, club }`): chỉ KO và chỉ khi trận chung kết đã xong; còn lại `null`. `final_fighting`: chung kết đang đấu.
+- `same_club_pairs`: chỉ KO, các cặp vòng 1 cùng CLB, dạng `"<tên viết tắt CLB, không có thì tên CLB>: <tên đỏ> – <tên xanh>"`, để soát bản nháp.
+- BE chưa có bảng huy chương, bảng điểm vòng tròn: FE đặt `standings`, `table` là `null`.
+
+**`GET /admin/categories/:id/bracket/setup`** (hạng mục 39 của giải 10, chỉ có 1 VĐV):
+
+```json
+{
+  "participants": [
+    {
+      "registration_id": 23,
+      "name": "Phan Đức Nam",
+      "year": "2002",
+      "club": "Đoàn An Giang",
+      "club_short": "AGI",
+      "club_id": 15,
+      "color": "#3A3A40"
+    }
+  ],
+  "club_count": 1,
+  "violations": ["Số đơn vị tối thiểu: 3 — hiện có 1 đơn vị."]
+}
+```
+
+`violations` là câu tiếng Việt, **chỉ cảnh báo, không chặn bốc thăm**: dưới 3 CLB, hoặc CLB có hơn 3 VĐV trong hạng mục.
+
+**`POST /admin/categories/:id/bracket`** — bốc thăm:
+
+| Trường            | Kiểu                                  | Ghi chú                                                                          |
+| ----------------- | ------------------------------------- | -------------------------------------------------------------------------------- |
+| `type`            | `SINGLE_ELIMINATION` \| `ROUND_ROBIN` | Bắt buộc; BE ghi luôn vào `bracket_type` của hạng mục                            |
+| `avoid_same_club` | boolean                               | Bắt buộc; `true` = VĐV cùng CLB gặp nhau muộn nhất có thể (chỉ có tác dụng ở KO) |
+
+Bốc lại đè lên sơ đồ nháp cũ. Lỗi: `409 EVENT_ENDED`; `409 CATEGORY_NOT_LOCKED` (chưa khóa danh sách);
+`409 BRACKET_PUBLISHED` (đã công bố: dùng `redraw`); `400 NOT_ENOUGH_ENTRIES` (dưới 2 hồ sơ đã duyệt);
+`400 TOO_MANY_ENTRIES` (quá 256); `409 BRACKET_SCHEDULED` (có trận của hạng mục đang nằm trong lịch nháp).
+Với KO, các ô BYE được chia đều hai nửa sơ đồ (mỗi cặp vòng 1 tối đa một BYE).
+
+**`POST /admin/categories/:id/bracket/redraw`** — không body. Bốc lại cùng kiểu sơ đồ, **luôn tách CLB**, sơ đồ đã công bố
+quay về `draft`. Lỗi: `404 BRACKET_NOT_FOUND` (chưa có sơ đồ); `409 EVENT_ENDED`; `409 BRACKET_HAS_RESULTS` (đã có trận
+đang đấu hoặc đã xong); `409 BRACKET_SCHEDULED` (có trận nằm trong lịch nháp hoặc lịch đã công bố: gỡ khỏi lịch trước, mục
+4.9); `400 NOT_ENOUGH_ENTRIES`, `400 TOO_MANY_ENTRIES`.
+
+**`POST /admin/categories/:id/bracket/publish`** — không body. `draft` → `published`: từ lúc này trận được xếp sàn (mục 4.9)
+và ghi kết quả (mục 4.8). Sơ đồ không ở trạng thái nháp → `409 BRACKET_NOT_DRAFT`.
+
+**`PUT /admin/categories/:id/bracket/slots`** — xếp tay KO nháp. Body (mảng 2–256 phần tử):
+
+```json
+{ "slots": [12, 15, 18, null] }
+```
+
+`slots` là các ô vòng 1 theo thứ tự, **cặp thứ i là ô 2i và 2i+1**; mỗi ô là id hồ sơ đã duyệt (`registration_id` trong
+`participants`) hoặc `null` (BYE). Độ dài phải đúng cỡ nhánh (lũy thừa của 2 vừa đủ số người), mỗi người đúng một ô, không
+cặp nào cả hai ô BYE; sai → `400 INVALID_SLOTS`. Lỗi khác: `400 NOT_KNOCKOUT` (hạng mục không phải KO);
+`409 BRACKET_NOT_DRAFT`; `409 EVENT_ENDED`; `409 BRACKET_HAS_RESULTS`; `409 BRACKET_SCHEDULED`; `400 NOT_ENOUGH_ENTRIES`;
+`400 TOO_MANY_ENTRIES`.
+
+**`PUT /admin/categories/:id/bracket/corners`** — body `{ "match_ids": [101, 102] }` (mảng số, ít nhất 1 phần tử): đổi góc
+đỏ ↔ xanh của các trận vòng tròn đó. Lỗi: `400 NOT_ROUND_ROBIN` (hạng mục không phải vòng tròn);
+`400 MATCH_NOT_SWAPPABLE` (có trận không thuộc hạng mục, hoặc không còn ở trạng thái `SCHEDULED`).
+
+### 4.8 Trận và kết quả (`/admin/events/:eventId/matches`, `/admin/matches/:id`)
+
+Trận sinh ra khi bốc thăm, thuộc sơ đồ của một hạng mục.
+
+| Route                                 | Quyền                   | Trả                                                                                                                         |
+| ------------------------------------- | ----------------------- | --------------------------------------------------------------------------------------------------------------------------- |
+| `GET /admin/events/:eventId/matches`  | `MATCHES_LIST`          | Mảng trận của giải, **bỏ trận BYE**, sắp theo thứ tự hạng mục (như mục 4.5), vòng, vị trí trong vòng. `404 EVENT_NOT_FOUND` |
+| `GET /admin/matches/:id`              | `MATCHES_DETAIL`        | Một trận (kể cả BYE). `404 MATCH_NOT_FOUND`                                                                                 |
+| `PUT /admin/matches/:id/result` (200) | `MATCHES_RECORD_RESULT` | `{ "notices": [...] }`                                                                                                      |
+
+`GET .../matches?published=1` chỉ lấy trận của hạng mục **đã công bố sơ đồ** (những trận BTC vận hành); không gửi thì lấy
+mọi hạng mục đã bốc, cả nháp. Giá trị khác `1` → 400.
+
+**Một trận** (giải 11, bán kết; đủ mọi trường):
+
+```json
+{
+  "id": 49,
+  "event_id": 11,
+  "category_id": 44,
+  "category_name": "Thử Nghiệm Đợt 1 1796792048991 KO Nam -70kg",
+  "category_gender": "M",
+  "category_age_group": "O18",
+  "category_published": true,
+  "category_bracket": "published",
+  "bracket_rounds": 3,
+  "round_number": 2,
+  "round_label": "Bán kết",
+  "status": "SCHEDULED",
+  "bye": false,
+  "round_robin": false,
+  "bout": 6,
+  "day": 1,
+  "date": "2026-12-28",
+  "slot_id": 8,
+  "slot_name": "Sàn 2",
+  "queue_position": 2,
+  "time": "08:20",
+  "red": {
+    "club_short": "",
+    "club_id": null,
+    "year": "",
+    "known": false,
+    "state": "tbd",
+    "name": "Thắng trận #2",
+    "club": "Chờ kết quả"
+  },
+  "blue": {
+    "name": "Thử Nghiệm Đợt 1 1796792048991 VĐV A1",
+    "club": "Thử Nghiệm Đợt 1 1796792048991 CLB 1",
+    "club_short": "SMA8991",
+    "club_id": 25,
+    "year": "2000",
+    "known": true,
+    "state": ""
+  },
+  "red_registration_id": null,
+  "blue_registration_id": 199,
+  "red_athlete_id": null,
+  "blue_athlete_id": 142,
+  "score_red": 0,
+  "score_blue": 0,
+  "win_corner": null,
+  "result_type": null,
+  "result_text": "—",
+  "win_text": "",
+  "finish_round": null,
+  "finish_time": null,
+  "description": null
+}
+```
+
+| Trường                                                                            | Ghi chú                                                                                                                                                                                                                                                                                               |
+| --------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `category_gender`, `category_age_group`, `category_published`, `category_bracket` | Của hạng mục: `M`/`F`/`null`, nhãn tuổi, `true` khi sơ đồ đã công bố, `none`/`draft`/`published`                                                                                                                                                                                                      |
+| `bracket_rounds`, `round_number`, `round_label`                                   | Số vòng của sơ đồ; vòng của trận (từ 1); nhãn vòng ("Chung kết", "Bán kết", "Tứ kết", "Vòng 1/8", còn lại "Vòng r")                                                                                                                                                                                   |
+| `status`                                                                          | `SCHEDULED` (chờ đấu), `FIGHTING` (đang đấu), `FINISHED` (đã xong), `BYE` (miễn đấu, chỉ KO). `bye` = `status === "BYE"`                                                                                                                                                                              |
+| `round_robin`                                                                     | `true` nếu trận thuộc sơ đồ vòng tròn                                                                                                                                                                                                                                                                 |
+| `bout`                                                                            | Số trận do BE đánh khi công bố lịch; `null` khi trận chưa nằm trong lịch đã công bố                                                                                                                                                                                                                   |
+| `day`, `date`, `slot_id`, `slot_name`, `queue_position`, `time`                   | Lấy từ lịch **đã công bố** (không phải nháp): ngày thứ mấy, ngày `YYYY-MM-DD`, sàn, vị trí trong hàng chờ sàn (từ 0), giờ dự kiến `HH:MM`. Chưa xếp sàn thì cả nhóm `null`                                                                                                                            |
+| `red`, `blue`                                                                     | Một góc, xem bên dưới                                                                                                                                                                                                                                                                                 |
+| `red_registration_id`, `blue_registration_id`                                     | Id hồ sơ đăng ký của hai góc (`null` khi góc chưa có người)                                                                                                                                                                                                                                           |
+| `red_athlete_id`, `blue_athlete_id`                                               | Id VĐV (hồ sơ gốc) của hai góc (một VĐV có thể ở nhiều hạng mục)                                                                                                                                                                                                                                      |
+| `score_red`, `score_blue`                                                         | Luôn `0` (chưa có chấm điểm)                                                                                                                                                                                                                                                                          |
+| `win_corner`, `result_type`, `finish_round`, `finish_time`, `description`         | Kết quả chính thức BTC ghi (mục dưới); `null` khi chưa có. Trận BYE có `win_corner = "RED"` sẵn                                                                                                                                                                                                       |
+| `result_text`, `win_text`                                                         | Chữ sẵn để hiện. `result_text`: `"KO"`, `"TKO"`, `"Khuất phục (Submission)"`, `"Thắng điểm (Decision)"`, `"Bỏ cuộc / xử thắng (W.O)"`, `"Chưa xác định phương thức"` (đã xong, chưa ghi cách thắng), `"Đang diễn ra"`, `"—"` (chưa đấu). `win_text`: `"Đỏ thắng"`, `"Xanh thắng"`, `""` khi chưa xong |
+
+**Một góc (`red`, `blue`)**: `name`, `club`, `club_short`, `club_id`, `year` (năm sinh, `"—"` khi chưa có ngày sinh), `known`,
+`state`. Góc có người: `known = true`, `state` = `"win"` / `"lose"` (trận đã xong) hoặc `""`. Góc chưa có người là **chữ giữ
+chỗ** với `known = false`, `state = "tbd"`, `club_id = null`:
+
+| `name`                    | `club`                  | Khi nào                                   |
+| ------------------------- | ----------------------- | ----------------------------------------- |
+| `Thắng trận #n`           | `Chờ kết quả`           | Chờ người thắng trận nguồn số `n` (KO)    |
+| `Thắng trận (chưa có số)` | `Chờ kết quả`           | Trận nguồn chưa có số (chưa công bố lịch) |
+| `Đặc cách`                | `Chờ kết quả`           | Trận nguồn là trận BYE                    |
+| `Miễn đấu (BYE)`          | `Đặc cách vào vòng sau` | Góc xanh của trận BYE                     |
+| `Chưa xác định`           | `""`                    | Không có người cũng không có trận nguồn   |
+
+**`PUT /admin/matches/:id/result`** — ghi hoặc **sửa** kết quả chính thức; người thắng được đưa vào góc của trận kế (KO).
+Trận chuyển sang `FINISHED`. Giải đã `ENDED` vẫn ghi được (BTC sửa sau giải). **Không có hòa, không có "không kết quả"**:
+luôn phải chọn góc thắng.
+
+| Trường         | Kiểu                                                          | Ghi chú                                     |
+| -------------- | ------------------------------------------------------------- | ------------------------------------------- |
+| `win_corner`   | `"RED"` hoặc `"BLUE"`                                         | **Bắt buộc**                                |
+| `result_type`  | `KO`, `TKO`, `SUBMISSION`, `DECISION`, `WALKOVER` hoặc `null` | Cách thắng; `null` = chưa ghi               |
+| `finish_round` | số nguyên 1–20 hoặc `null`                                    | Hiệp kết thúc (tính cả hiệp phụ)            |
+| `finish_time`  | `"M:SS"` hoặc `"MM:SS"` hoặc `null`                           | Thời điểm kết thúc trong hiệp, vd. `"1:45"` |
+| `description`  | string ≤ 1000 hoặc `null`                                     | Mô tả cách thắng                            |
+
+Trường không gửi coi như `null`: gửi lại kết quả để sửa thì phải gửi đủ các trường muốn giữ. Response (mẫu dựng theo code;
+`tone` là `info`, `warn` hoặc `err`):
+
+```json
+{
+  "notices": [
+    {
+      "text": "Nhánh đấu đã cập nhật: Thử Nghiệm VĐV A1 vào bán kết (trận #5).",
+      "tone": "info"
+    },
+    {
+      "text": "Màn chấm điểm của trọng tài đang mở không tự cập nhật — báo trọng tài tải lại. Màn khán giả tự làm mới theo chu kỳ.",
+      "tone": "warn"
+    }
+  ]
+}
+```
+
+Dòng `info` đầu có khi trận có trận kế; với trận chung kết KO là `"Đây là trận chung kết: kết quả chung cuộc đã được ghi."`;
+vòng tròn không có dòng này. Dòng `warn` luôn có. Lỗi: `404 MATCH_NOT_FOUND`; `409 MATCH_IS_BYE` (trận miễn đấu);
+`409 MATCH_NOT_READY` (còn thiếu một góc, đang chờ người thắng trận nguồn); `409 BRACKET_NOT_PUBLISHED`;
+`409 NEXT_MATCH_STARTED` (sửa kết quả sẽ đổi người ở trận kế đã đang đấu hoặc đã xong).
+
+### 4.9 Lịch theo sàn (`/admin/events/:eventId/schedule`, `/admin/events/:eventId/days`)
+
+**Sàn** (mat) là một sàn trong **một ngày** thi đấu, có hàng chờ các trận. Lịch có hai lớp:
+
+- **Bảng nháp**: `PUT schedule` lưu sàn vào DB và hàng chờ nháp (`queue`). Thông tin sàn (tên, giờ bắt đầu, phút mỗi trận,
+  nghỉ, trễ, ngày lịch) **áp ngay**, nên `slot_name`, `time`, `date` của trận đã công bố trên sàn đó đổi theo; `slot_id`,
+  `queue_position`, `bout` của trận chỉ đổi khi chốt. Đổi số ngày (`day`) của sàn đã có trận công bố → `409 SLOT_IN_USE`.
+- **Đã công bố**: `POST schedule/publish` chép hàng chờ nháp sang lịch chính thức và đánh lại số trận (`bout`).
+
+Chỉ trận của hạng mục **đã công bố sơ đồ** và không phải BYE xếp được vào sàn.
+
+| Route                                                | Quyền               | Trả                                     |
+| ---------------------------------------------------- | ------------------- | --------------------------------------- |
+| `GET /admin/events/:eventId/schedule`                | `SCHEDULES_DETAIL`  | Bảng xếp sàn (nháp)                     |
+| `PUT /admin/events/:eventId/schedule`                | `SCHEDULES_UPDATE`  | Bảng đã lưu kèm `warnings`              |
+| `POST /admin/events/:eventId/schedule/publish` (200) | `SCHEDULES_PUBLISH` | `{ ok, written, renumbered, warnings }` |
+| `GET /admin/events/:eventId/days`                    | `SCHEDULES_DAYS`    | Mảng `[{ day, date }]`                  |
+
+Mọi route: `404 EVENT_NOT_FOUND`; route ghi thêm `409 EVENT_ENDED` khi giải đã kết thúc.
+
+**`GET /admin/events/:eventId/schedule`** (giải 11, rút gọn còn 1 sàn):
+
+```json
+{
+  "days": [{ "day": 1, "date": "2026-12-28" }],
+  "slots": [
+    {
+      "id": 7,
+      "name": "Sàn 1",
+      "day": 1,
+      "start_time": "08:00",
+      "match_minutes": 8,
+      "rest_minutes": 2,
+      "delay_minutes": 0,
+      "max_matches": null,
+      "display_order": 0,
+      "queue": [51, 58, 48, 56, 47, 55]
+    }
+  ],
+  "published_at": "2026-12-09T04:54:14.372Z"
+}
+```
+
+`slots` sắp theo ngày, `display_order`, id. `queue` là id trận trong hàng chờ **nháp** theo thứ tự (vị trí trong mảng =
+vị trí trong hàng chờ). `published_at` là lúc công bố gần nhất (`null` nếu chưa công bố). `days` suy ra từ các sàn: ngày
+không có sàn nào thì không có. `GET .../days` trả riêng mảng `days` (`[{ "day": 1, "date": "2026-12-28" }]`).
+
+**`PUT /admin/events/:eventId/schedule`** — **thay cả bảng nháp**: sàn đang có trong DB mà không có trong body bị xóa, hàng
+chờ nháp của cả giải được ghi lại đúng theo `queue`. Body:
+
+```json
+{
+  "days": [{ "day": 1, "date": "2026-12-28" }],
+  "slots": [
+    {
+      "id": 7,
+      "name": "Sàn 1",
+      "day": 1,
+      "start_time": "08:00",
+      "match_minutes": 8,
+      "rest_minutes": 2,
+      "delay_minutes": 0,
+      "max_matches": null,
+      "display_order": 0,
+      "queue": [51, 58, 48]
+    },
+    {
+      "id": null,
+      "name": "Sàn 3",
+      "day": 1,
+      "start_time": "08:00",
+      "match_minutes": 8,
+      "rest_minutes": 2,
+      "delay_minutes": 0,
+      "max_matches": 30,
+      "display_order": 2,
+      "queue": []
+    }
+  ]
+}
+```
+
+| Trường                  | Kiểu                     | Ghi chú                                                            |
+| ----------------------- | ------------------------ | ------------------------------------------------------------------ |
+| `days[].day`            | số 1–30                  | Ngày thứ mấy của giải; tối đa 30 ngày, không trùng                 |
+| `days[].date`           | `"YYYY-MM-DD"`           | Ngày lịch có thật, không trùng ngày khác                           |
+| `slots[].id`            | số, `null` hoặc bỏ trống | **`null` hoặc không gửi = sàn mới**; số = sàn đã có (lấy từ `GET`) |
+| `slots[].name`          | string 1–50              |                                                                    |
+| `slots[].day`           | số 1–30                  | Phải có trong `days`                                               |
+| `slots[].start_time`    | `"HH:MM"`                | Giờ bắt đầu (00:00–23:59)                                          |
+| `slots[].match_minutes` | số 1–120                 | Phút dự kiến mỗi trận                                              |
+| `slots[].rest_minutes`  | số 0–120                 | Phút nghỉ giữa hai trận liên tiếp                                  |
+| `slots[].delay_minutes` | số 0–600                 | Phút trễ cộng vào giờ bắt đầu                                      |
+| `slots[].max_matches`   | số 1–500 hoặc `null`     | `null` = không giới hạn                                            |
+| `slots[].display_order` | số 0–100                 | Thứ tự hiển thị trong ngày, nhỏ đứng trước                         |
+| `slots[].queue`         | mảng id trận (≤ 500)     | Thứ tự trận trong hàng chờ nháp                                    |
+
+Tối đa 300 sàn cho cả giải. Giờ dự kiến của trận ở vị trí `p` = `start_time` + `delay_minutes` + `p` × (`match_minutes` +
+`rest_minutes`).
+
+Response: cùng dạng `GET schedule` thêm `warnings` (mảng câu tiếng Việt, **chỉ cảnh báo, không chặn**), vd. (ví dụ):
+
+```json
+{
+  "days": [{ "day": 1, "date": "2026-12-28" }],
+  "slots": ["(như GET schedule)"],
+  "published_at": "2026-12-09T04:54:14.372Z",
+  "warnings": ["Thử Nghiệm KO Nam -70kg: còn 2 trận chưa xếp sàn"]
+}
+```
+
+Các cảnh báo: trận kế bắt đầu trước khi trận nguồn kết thúc, trận nguồn xếp ngày sau hoặc chưa xếp sàn; cùng một VĐV có hai
+trận chồng giờ ở hai sàn cùng ngày; sàn có hàng chờ dài hơn `max_matches` hoặc dự kiến kết thúc sau 24:00; hạng mục còn
+trận chưa xếp sàn.
+
+Lỗi: `400 DAYS_INVALID` (trùng số ngày, trùng ngày lịch, hoặc ngày lịch không có thật); `400 SLOT_DAY_INVALID` (sàn có `day`
+không nằm trong `days`); `404 SLOT_NOT_FOUND` (`id` không thuộc giải hoặc gửi hai lần); `400 MATCH_DUPLICATED_IN_BOARD`
+(một trận nằm trong hàng chờ nhiều lần); `400 MATCH_NOT_SCHEDULABLE` (trận không thuộc giải, là trận BYE, hoặc hạng mục
+chưa công bố sơ đồ); `409 SLOT_IN_USE` (xóa sàn hoặc đổi `day` của sàn còn trận đã công bố: công bố lịch gỡ các trận đó
+trước); `409 SLOT_STARTED`.
+
+**Sàn đã bắt đầu** = sàn có trận đã công bố đang `FIGHTING` hoặc `FINISHED`. Sàn này **chỉ được đổi `name`**: phải còn trong
+body và gửi nguyên giá trị cũ của `day` (kèm ngày lịch), `start_time`, `match_minutes`, `rest_minutes`, `delay_minutes`,
+`max_matches`, `display_order`, và `queue` đúng bằng hàng chờ đã công bố; khác một điểm là `409 SLOT_STARTED`. FE vì vậy phải
+gửi lại đúng `display_order` BE trả về.
+
+**`POST /admin/events/:eventId/schedule/publish`** — lưu bảng (như `PUT`, cùng lỗi) rồi công bố, trong một lần ghi:
+
+```json
+{
+  "board": {
+    "days": [{ "day": 1, "date": "2026-12-28" }],
+    "slots": ["(như body PUT)"]
+  },
+  "scope": "day",
+  "day": 1
+}
+```
+
+| Trường  | Kiểu               | Ghi chú                                                                                                                           |
+| ------- | ------------------ | --------------------------------------------------------------------------------------------------------------------------------- |
+| `board` | object             | Bắt buộc, như body `PUT schedule`                                                                                                 |
+| `scope` | `"day"` \| `"all"` | Bắt buộc: công bố một ngày hoặc cả giải                                                                                           |
+| `day`   | số 1–30            | Bắt buộc gửi; dùng khi `scope = "day"` (phải có trong `board.days`, không thì `400 DAY_NOT_FOUND`), `scope = "all"` thì bị bỏ qua |
+
+Công bố làm gì:
+
+- `scope = "all"`: mọi trận có vị trí nháp khác vị trí đã công bố được chép sang (trận nháp trống bị gỡ khỏi lịch).
+- `scope = "day"`: trận có sàn nháp ở ngày `day` được chép sang; trận đã công bố ở ngày `day` mà nháp trống thì bị gỡ; trận đã
+  công bố ở ngày `day` nhưng nháp ở ngày khác thì **giữ nguyên** và có một dòng trong `warnings`.
+- Sau khi chép mà hai trận cùng sàn cùng vị trí → `409 QUEUE_POSITION_CONFLICT`.
+- **Đánh lại số trận (`bout`) cho cả giải**: theo ngày tăng dần; trong ngày lần lượt vị trí hàng chờ 0, 1, 2…, ở mỗi vị trí
+  lần lượt các sàn theo `display_order` rồi id (xen kẽ giữa các sàn). Trận trên **sàn đã bắt đầu giữ số cũ**; trận khác
+  nhận số nhỏ nhất (từ 1) chưa bị sàn đã bắt đầu giữ. Trận không có sàn thì `bout = null`.
+- Ghi `schedule_published_at` của giải (mục 4.4).
+
+Response (ví dụ):
+
+```json
+{ "ok": true, "written": 11, "renumbered": 11, "warnings": [] }
+```
+
+`written` = số trận có số `bout` sau khi đánh số, `renumbered` = số trận đổi số so với trước. `warnings` gồm các dòng giữ
+nguyên ở trên rồi các cảnh báo của bảng nháp như ở `PUT`.
+
+### 4.10 Thông báo của giải + thông báo đẩy (`/admin/events/:eventId/announcements`, `/admin/announcements/:id`)
+
+| Route                                       | Quyền                  | Ghi chú                                                     |
+| ------------------------------------------- | ---------------------- | ----------------------------------------------------------- |
+| `GET /admin/events/:eventId/announcements`  | `ANNOUNCEMENTS_LIST`   | Mảng theo thứ tự hiển thị, cả tin đang ẩn                   |
+| `POST /admin/events/:eventId/announcements` | `ANNOUNCEMENTS_CREATE` | Body có `send_push` để gửi thông báo đẩy ngay sau khi lưu   |
+| `PATCH /admin/announcements/:id`            | `ANNOUNCEMENTS_UPDATE` | Sửa trường bất kỳ, gồm `is_visible`, `position` (tính từ 1) |
+| `DELETE /admin/announcements/:id`           | `ANNOUNCEMENTS_DELETE` | 204, xóa mềm, đánh lại thứ tự                               |
+| `POST /admin/announcements/:id/push`        | `ANNOUNCEMENTS_PUSH`   | Gửi đẩy cho tin chưa gửi được (`NONE` hoặc `FAILED`)        |
+
+Thông báo lưu ở Mongo `competition_content_db` (collection `announcements`), nên **`id` là chuỗi ObjectId 24 ký tự hex**,
+không phải số; `/:id` sai dạng → `400 INVALID_ID`.
+
+Body tạo: `{ type?: "SCHEDULE"|"RESULT"|"GENERAL"|"RULE", title, body?, image_url?, is_visible?, position?, send_push? }`.
+Response (admin):
+
+```json
+{
+  "id": "6b102561011e72bdd560b60e",
+  "event_id": 6,
+  "type": "SCHEDULE",
+  "title": "Lịch cân ngày 1",
+  "body": "Cân từ 7h00\nMang CCCD",
+  "image_url": null,
+  "created_at": "2026-12-02T13:48:26.000Z",
+  "display_order": 0,
+  "is_visible": true,
+  "push_status": "SENT",
+  "pushed_at": "2026-12-02T13:48:26.000Z",
+  "updated_at": "2026-12-02T13:48:26.000Z"
+}
+```
+
+Luật:
+
+- Cần nội dung chữ hoặc ảnh → `400 ANNOUNCEMENT_EMPTY`.
+- Gửi đẩy chỉ khi tin đang hiện **và** giải `is_public` → `409 PUSH_REQUIRES_PUBLIC` (kiểm trước khi lưu).
+- Gửi một lần: đã `SENT` thì `409 ANNOUNCEMENT_ALREADY_PUSHED`; sửa tin không tự gửi lại.
+- Firebase lỗi thì tin vẫn được lưu, `push_status = FAILED`; BTC bấm gửi lại.
+
+**Cho người làm app mobile** (Firebase Cloud Messaging, không cần đăng nhập):
+
+1. App đăng ký topic `event_<id>` khi fan theo dõi một giải (`FirebaseMessaging.instance.subscribeToTopic("event_6")`),
+   bỏ theo dõi thì `unsubscribeFromTopic`.
+2. Thông báo đến có `notification.title/body` (hệ điều hành tự hiện) và `data`:
+   `{ "type": "ANNOUNCEMENT", "event_id": "6", "announcement_id": "6b102561011e72bdd560b60e", "announcement_type": "SCHEDULE" }`.
+3. Fan bấm vào thông báo → đọc `data.event_id` → gọi `GET /api/competition/public/events/:eventId/announcements`
+   và mở tin có `id = data.announcement_id`.
 
 ## 5. Endpoint công khai (không cần token)
 
 Chỉ thấy giải có `is_public = true`. Giải ẩn hoặc không có đều trả `404 EVENT_NOT_FOUND` (không lộ giải ẩn có tồn tại).
 
-| Route                                    | Trả                                                             |
-| ---------------------------------------- | --------------------------------------------------------------- |
-| `GET /public/events`                     | Mảng giải đang hiện, bắt đầu muộn nhất trước (không phân trang) |
-| `GET /public/events/:id`                 | Một giải                                                        |
-| `GET /public/events/:eventId/categories` | Mảng hạng mục của giải, đã sắp (cùng dạng mục 4.5)              |
+| Route                                       | Trả                                                                                 |
+| ------------------------------------------- | ----------------------------------------------------------------------------------- |
+| `GET /public/events`                        | Mảng giải đang hiện, bắt đầu muộn nhất trước (không phân trang)                     |
+| `GET /public/events/:id`                    | Một giải                                                                            |
+| `GET /public/events/:eventId/categories`    | Mảng hạng mục của giải, đã sắp (cùng dạng mục 4.5)                                  |
+| `GET /public/events/:eventId/announcements` | Tin đang hiện của giải, theo thứ tự hiển thị (không có `push_status`, `is_visible`) |
 
 ```json
 {
@@ -418,45 +1109,94 @@ Chỉ thấy giải có `is_public = true`. Giải ẩn hoặc không có đều
   "status": "UPCOMING",
   "registration_open_at": "2027-01-10T01:00:00.000Z",
   "registration_close_at": "2027-03-10T16:59:00.000Z",
-  "category_count": 3
+  "category_count": 3,
+  "schedule_published_at": null
 }
 ```
 
-Bản công khai không có `is_public`, `created_at`, `updated_at`.
+Bản công khai không có `is_public`, `created_at`, `updated_at`. Hạng mục công khai có `bracket` nhưng không có `total`,
+`approved`, `pending`, `progress`. BE **chưa có** route công khai cho lịch, trận, kết quả, sơ đồ.
 
 ## 6. Mã lỗi
 
 FE đổi `message` (chữ hoa) sang câu tiếng Việt. Gợi ý nội dung:
 
-| Mã                            | HTTP | Khi nào                                                       | Gợi ý câu hiện                                               |
-| ----------------------------- | ---- | ------------------------------------------------------------- | ------------------------------------------------------------ |
-| `INVALID_ID`                  | 400  | Id trên đường dẫn không phải số nguyên dương                  | Mã không hợp lệ.                                             |
-| `EMPTY_UPDATE`                | 400  | PATCH không có trường nào                                     | Chưa có thay đổi nào để lưu.                                 |
-| `REGISTRATION_WINDOW_INVALID` | 400  | Mốc đóng đăng ký không sau mốc mở                             | Thời điểm đóng đăng ký phải sau thời điểm mở.                |
-| `AGE_RANGE_INVALID`           | 400  | `age_min` lớn hơn `age_max`                                   | Tuổi tối thiểu không được lớn hơn tuổi tối đa.               |
-| `DISCIPLINE_INACTIVE`         | 400  | Chọn loại hình đang tắt                                       | Loại hình này đang tắt, chọn loại hình khác.                 |
-| `UNAUTHORIZED`                | 401  | Thiếu hoặc sai token                                          | (FE đã xử lý: refresh rồi gửi lại)                           |
-| `FORBIDDEN`                   | 403  | Tài khoản fan vào route admin                                 | Bạn không có quyền vào khu này.                              |
-| `PERMISSION_DENIED`           | 403  | Admin chưa được gán quyền của route                           | Tài khoản chưa được cấp quyền thao tác này.                  |
-| `CLUB_NOT_FOUND`              | 404  | CLB không có hoặc đã xóa                                      | Không tìm thấy CLB.                                          |
-| `ATHLETE_NOT_FOUND`           | 404  |                                                               | Không tìm thấy VĐV.                                          |
-| `DISCIPLINE_NOT_FOUND`        | 404  |                                                               | Không tìm thấy loại hình.                                    |
-| `EVENT_NOT_FOUND`             | 404  | Cũng khi giải ẩn ở route công khai                            | Không tìm thấy giải.                                         |
-| `CATEGORY_NOT_FOUND`          | 404  |                                                               | Không tìm thấy nội dung.                                     |
-| `CLUB_SHORT_NAME_EXISTS`      | 409  | Tên viết tắt trùng CLB khác                                   | Tên viết tắt đã có CLB khác dùng.                            |
-| `CLUB_IN_USE`                 | 409  | Xóa CLB còn VĐV                                               | CLB còn hồ sơ VĐV nên không xóa được.                        |
-| `DISCIPLINE_CODE_EXISTS`      | 409  | Mã loại hình trùng                                            | Mã loại hình đã tồn tại.                                     |
-| `DISCIPLINE_IN_USE`           | 409  | Xóa loại hình còn hạng mục dùng                               | Loại hình còn nội dung đang dùng, hãy tắt thay vì xóa.       |
-| `EVENT_NAME_EXISTS`           | 409  | Tên giải trùng giải chưa xóa                                  | Đã có giải trùng tên.                                        |
-| `EVENT_HAS_CATEGORIES`        | 409  | Xóa giải còn hạng mục                                         | Giải còn nội dung thi đấu, xóa các nội dung trước.           |
-| `CATEGORY_NAME_EXISTS`        | 409  | Tên hạng mục trùng trong giải (cũng là `reason` của `failed`) | Trùng tên nội dung đã có trong giải.                         |
-| `CATEGORY_LOCKED`             | 409  | Đổi loại hình khi đã khóa danh sách                           | Nội dung đã khóa danh sách, mở khóa trước khi đổi loại hình. |
+| Mã                            | HTTP | Khi nào                                                                                            | Gợi ý câu hiện                                                           |
+| ----------------------------- | ---- | -------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------ |
+| `INVALID_ID`                  | 400  | Id trên đường dẫn không phải số nguyên dương                                                       | Mã không hợp lệ.                                                         |
+| `EMPTY_UPDATE`                | 400  | PATCH không có trường nào                                                                          | Chưa có thay đổi nào để lưu.                                             |
+| `REGISTRATION_WINDOW_INVALID` | 400  | Mốc đóng đăng ký không sau mốc mở                                                                  | Thời điểm đóng đăng ký phải sau thời điểm mở.                            |
+| `AGE_RANGE_INVALID`           | 400  | `age_min` lớn hơn `age_max`                                                                        | Tuổi tối thiểu không được lớn hơn tuổi tối đa.                           |
+| `DISCIPLINE_INACTIVE`         | 400  | Chọn loại hình đang tắt                                                                            | Loại hình này đang tắt, chọn loại hình khác.                             |
+| `ATHLETE_INACTIVE`            | 400  | Đăng ký VĐV đang ngừng hoạt động                                                                   | VĐV đang ngừng hoạt động, không đăng ký được.                            |
+| `ATHLETE_DOB_REQUIRED`        | 400  | Hạng mục giới hạn tuổi mà VĐV chưa có ngày sinh                                                    | VĐV chưa có ngày sinh nên không xét được độ tuổi.                        |
+| `GENDER_MISMATCH`             | 400  | Giới tính VĐV không khớp hạng mục (đăng ký, sửa bản chụp)                                          | Giới tính của VĐV không phù hợp với nội dung này.                        |
+| `AGE_OUT_OF_RANGE`            | 400  | Tuổi (năm bắt đầu giải − năm sinh) ngoài khoảng của hạng mục                                       | VĐV không thuộc độ tuổi của nội dung này.                                |
+| `CATEGORY_TYPE_MISMATCH`      | 400  | Đăng ký cá nhân vào hạng mục đồng đội hoặc ngược lại                                               | Nội dung này không nhận hình thức đăng ký đã chọn.                       |
+| `TEAM_MEMBERS_INVALID`        | 400  | Thành viên đội trùng nhau hoặc trùng trưởng đội                                                    | Danh sách thành viên của đội bị trùng.                                   |
+| `TEAM_CLUB_MISMATCH`          | 400  | Thành viên khác CLB với trưởng đội                                                                 | Thành viên phải cùng CLB với trưởng đội.                                 |
+| `REGISTRATION_IS_TEAM_MEMBER` | 400  | Thao tác theo id hồ sơ của thành viên đội                                                          | Hãy thao tác trên hồ sơ của trưởng đội.                                  |
+| `NOT_ENOUGH_ENTRIES`          | 400  | Bốc thăm, bốc lại, xếp tay khi có dưới 2 hồ sơ đã duyệt                                            | Cần ít nhất 2 VĐV đã duyệt để lập sơ đồ.                                 |
+| `TOO_MANY_ENTRIES`            | 400  | Có quá 256 hồ sơ đã duyệt                                                                          | Có quá nhiều VĐV (tối đa 256) để lập sơ đồ.                              |
+| `INVALID_SLOTS`               | 400  | Xếp tay: `slots` sai cỡ nhánh, lệch hồ sơ đã duyệt hoặc có cặp cả hai ô BYE                        | Thứ tự xếp tay không hợp lệ.                                             |
+| `NOT_KNOCKOUT`                | 400  | Xếp tay cho hạng mục không phải loại trực tiếp                                                     | Chỉ xếp tay được sơ đồ loại trực tiếp.                                   |
+| `NOT_ROUND_ROBIN`             | 400  | Đổi góc ở hạng mục không phải vòng tròn                                                            | Chỉ đổi góc được ở sơ đồ vòng tròn.                                      |
+| `MATCH_NOT_SWAPPABLE`         | 400  | Trận không thuộc hạng mục hoặc không còn chờ đấu                                                   | Có trận không đổi góc được (đã đấu hoặc không thuộc nội dung).           |
+| `DAYS_INVALID`                | 400  | `days` trùng số ngày, trùng ngày lịch, hoặc ngày lịch không có thật                                | Danh sách ngày thi đấu không hợp lệ.                                     |
+| `DAY_NOT_FOUND`               | 400  | Công bố `scope: "day"` với `day` không có trong `board.days`                                       | Ngày cần công bố không có trong bảng xếp sàn.                            |
+| `SLOT_DAY_INVALID`            | 400  | Sàn có `day` không nằm trong `days`                                                                | Ngày của sàn chưa được khai báo.                                         |
+| `MATCH_DUPLICATED_IN_BOARD`   | 400  | Một trận nằm trong hàng chờ nhiều lần                                                              | Một trận bị xếp trùng trong bảng xếp sàn.                                |
+| `MATCH_NOT_SCHEDULABLE`       | 400  | Trận trong hàng chờ không thuộc giải, là trận BYE hoặc hạng mục chưa công bố sơ đồ                 | Có trận chưa xếp sàn được (BYE hoặc sơ đồ chưa công bố).                 |
+| `ANNOUNCEMENT_EMPTY`          | 400  | Thông báo không có chữ lẫn ảnh                                                                     | Cần ít nhất nội dung chữ hoặc một ảnh.                                   |
+| `UNAUTHORIZED`                | 401  | Thiếu hoặc sai token                                                                               | (FE đã xử lý: refresh rồi gửi lại)                                       |
+| `FORBIDDEN`                   | 403  | Tài khoản fan vào route admin                                                                      | Bạn không có quyền vào khu này.                                          |
+| `PERMISSION_DENIED`           | 403  | Admin chưa được gán quyền của route                                                                | Tài khoản chưa được cấp quyền thao tác này.                              |
+| `CLUB_NOT_FOUND`              | 404  | CLB không có hoặc đã xóa                                                                           | Không tìm thấy CLB.                                                      |
+| `ATHLETE_NOT_FOUND`           | 404  |                                                                                                    | Không tìm thấy VĐV.                                                      |
+| `DISCIPLINE_NOT_FOUND`        | 404  |                                                                                                    | Không tìm thấy loại hình.                                                |
+| `EVENT_NOT_FOUND`             | 404  | Cũng khi giải ẩn ở route công khai                                                                 | Không tìm thấy giải.                                                     |
+| `CATEGORY_NOT_FOUND`          | 404  |                                                                                                    | Không tìm thấy nội dung.                                                 |
+| `REGISTRATION_NOT_FOUND`      | 404  |                                                                                                    | Không tìm thấy hồ sơ đăng ký.                                            |
+| `BRACKET_NOT_FOUND`           | 404  | Bốc lại khi hạng mục chưa có sơ đồ                                                                 | Nội dung này chưa có sơ đồ.                                              |
+| `MATCH_NOT_FOUND`             | 404  |                                                                                                    | Không tìm thấy trận đấu.                                                 |
+| `SLOT_NOT_FOUND`              | 404  | `id` sàn không thuộc giải, hoặc gửi hai lần                                                        | Không tìm thấy sàn.                                                      |
+| `ANNOUNCEMENT_NOT_FOUND`      | 404  |                                                                                                    | Không tìm thấy thông báo.                                                |
+| `CLUB_SHORT_NAME_EXISTS`      | 409  | Tên viết tắt trùng CLB khác                                                                        | Tên viết tắt đã có CLB khác dùng.                                        |
+| `CLUB_IN_USE`                 | 409  | Xóa CLB còn VĐV                                                                                    | CLB còn hồ sơ VĐV nên không xóa được.                                    |
+| `DISCIPLINE_CODE_EXISTS`      | 409  | Mã loại hình trùng                                                                                 | Mã loại hình đã tồn tại.                                                 |
+| `DISCIPLINE_IN_USE`           | 409  | Xóa loại hình còn hạng mục dùng                                                                    | Loại hình còn nội dung đang dùng, hãy tắt thay vì xóa.                   |
+| `EVENT_NAME_EXISTS`           | 409  | Tên giải trùng giải chưa xóa                                                                       | Đã có giải trùng tên.                                                    |
+| `EVENT_HAS_CATEGORIES`        | 409  | Xóa giải còn hạng mục                                                                              | Giải còn nội dung thi đấu, xóa các nội dung trước.                       |
+| `CATEGORY_NAME_EXISTS`        | 409  | Tên hạng mục trùng trong giải (cũng là `reason` của `failed`)                                      | Trùng tên nội dung đã có trong giải.                                     |
+| `CATEGORY_LOCKED`             | 409  | Đổi loại hình khi đã khóa danh sách; đăng ký, duyệt, từ chối hồ sơ ở hạng mục đã khóa              | Nội dung đã khóa danh sách, mở khóa trước khi thực hiện.                 |
+| `ATHLETE_IN_USE`              | 409  | Xóa VĐV còn hồ sơ đăng ký giải chưa xóa                                                            | VĐV đã đăng ký giải nên không xóa được, hãy chuyển sang Ngừng hoạt động. |
+| `CATEGORY_IN_USE`             | 409  | Xóa hạng mục, hoặc đổi `type`/loại hình/giới tính/tuổi khi còn hồ sơ đăng ký chưa xóa              | Nội dung đã có VĐV đăng ký, gỡ hết hồ sơ trước.                          |
+| `CATEGORY_HAS_BRACKET`        | 409  | Mở khóa, hoặc đổi `type`/`bracket_type`/loại hình, khi hạng mục đã có sơ đồ                        | Nội dung đã có sơ đồ nên không thực hiện được.                           |
+| `CATEGORY_NOT_LOCKED`         | 409  | Bốc thăm khi hạng mục chưa khóa danh sách                                                          | Hãy khóa danh sách nội dung trước khi bốc thăm.                          |
+| `ALREADY_REGISTERED`          | 409  | VĐV đã có hồ sơ (chưa xóa) ở hạng mục này                                                          | VĐV đã đăng ký nội dung này.                                             |
+| `EVENT_ENDED`                 | 409  | Đăng ký, duyệt, bốc thăm, bốc lại, xếp tay, lưu hoặc công bố lịch khi giải đã `ENDED`              | Giải đã kết thúc.                                                        |
+| `REGISTRATION_STATUS_INVALID` | 409  | Trạng thái hiện tại của hồ sơ không cho thao tác (vd. hủy hồ sơ đã duyệt)                          | Trạng thái hồ sơ không cho phép thao tác này.                            |
+| `REGISTRATION_IN_BRACKET`     | 409  | Gỡ hồ sơ đang là góc của một trận                                                                  | Hồ sơ đã nằm trong sơ đồ nên không gỡ được.                              |
+| `BRACKET_PUBLISHED`           | 409  | Bốc thăm khi sơ đồ đã công bố (dùng bốc lại)                                                       | Sơ đồ đã công bố, hãy dùng "Bốc lại".                                    |
+| `BRACKET_NOT_DRAFT`           | 409  | Công bố hoặc xếp tay khi sơ đồ không ở trạng thái nháp                                             | Sơ đồ không ở trạng thái nháp.                                           |
+| `BRACKET_HAS_RESULTS`         | 409  | Bốc lại hoặc xếp tay khi đã có trận đang đấu hoặc đã xong                                          | Sơ đồ đã có trận thi đấu nên không bốc lại được.                         |
+| `BRACKET_SCHEDULED`           | 409  | Bốc thăm (có trận trong lịch nháp), bốc lại hoặc xếp tay (có trận trong lịch nháp hoặc đã công bố) | Có trận của nội dung này đang nằm trong lịch, hãy gỡ khỏi lịch trước.    |
+| `BRACKET_NOT_PUBLISHED`       | 409  | Ghi kết quả khi sơ đồ chưa công bố                                                                 | Sơ đồ chưa công bố nên chưa ghi kết quả được.                            |
+| `MATCH_IS_BYE`                | 409  | Ghi kết quả cho trận miễn đấu                                                                      | Trận miễn đấu không có kết quả.                                          |
+| `MATCH_NOT_READY`             | 409  | Ghi kết quả khi trận còn thiếu một góc                                                             | Trận chưa đủ hai VĐV (đang chờ kết quả trận trước).                      |
+| `NEXT_MATCH_STARTED`          | 409  | Sửa kết quả mà làm đổi người ở trận kế đã đấu hoặc đang đấu                                        | Trận kế tiếp đã bắt đầu nên không đổi được kết quả này.                  |
+| `SLOT_STARTED`                | 409  | Sửa sàn đã có trận đang đấu hoặc đã đấu ngoài việc đổi tên                                         | Sàn đã bắt đầu thi đấu, chỉ đổi được tên sàn.                            |
+| `SLOT_IN_USE`                 | 409  | Xóa sàn hoặc đổi ngày của sàn còn trận đã công bố                                                  | Sàn còn trận trong lịch đã công bố, không xóa hay đổi ngày được.         |
+| `QUEUE_POSITION_CONFLICT`     | 409  | Công bố làm hai trận trùng sàn và vị trí hàng chờ                                                  | Hai trận bị trùng vị trí trên cùng một sàn.                              |
+| `PUSH_REQUIRES_PUBLIC`        | 409  | Gửi đẩy khi tin đang ẩn hoặc giải đang ẩn                                                          | Chỉ gửi đẩy khi thông báo đang hiển thị và giải công khai.               |
+| `ANNOUNCEMENT_ALREADY_PUSHED` | 409  | Gửi đẩy tin đã gửi thành công                                                                      | Thông báo này đã được gửi đẩy rồi.                                       |
 
 Mã lỗi của các lệnh TCP, tin RabbitMQ mà scoring gọi (S1, gói ngày, E1) ở mục 12.
 
 ## 7. Đổi từ mock FE sang BE
 
-Các file cần sửa nằm ở `src/api/competition/` (và route mock tương ứng khi còn dùng). BE không sửa gì của FE.
+Các file cần sửa nằm ở `src/api/competition/` (và route mock tương ứng khi còn dùng). BE không sửa gì của FE. Các hàm
+đăng ký, sơ đồ, trận, lịch (bảng thứ hai bên dưới) FE đã nối BE thật.
 
 | Hàm FE (mock)                                                          | Đổi thành                                                                                                 |
 | ---------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------- |
@@ -486,38 +1226,106 @@ Các file cần sửa nằm ở `src/api/competition/` (và route mock tương �
 | `deleteCategory(id)`                                                   | `DELETE /admin/categories/:id`                                                                            |
 | `listPublicEvents()`, `getPublicEvent(id)`, `listPublicCategories(id)` | `GET /public/events`, `/public/events/:id`, `/public/events/:id/categories` (đổi tên trường như bên dưới) |
 
+### Đăng ký, sơ đồ, trận, lịch (đã nối BE thật)
+
+Các hàm trong `registrations.ts`, `entries.ts`, `brackets.ts`, `matches.ts`, `schedule.ts` của `src/api/competition/`:
+
+| Hàm FE                                                 | Route BE                                                                        |
+| ------------------------------------------------------ | ------------------------------------------------------------------------------- |
+| `listRegistrations(eventId)`                           | `GET /admin/events/:eventId/registrations`                                      |
+| `approveRegistration(id)`                              | `POST /admin/registrations/:id/approve`                                         |
+| `rejectRegistration(id)`                               | `POST /admin/registrations/:id/reject`                                          |
+| `disqualifyRegistration(id)`                           | `POST /admin/registrations/:id/disqualify`                                      |
+| `removeRegistration(id, reason)`                       | `DELETE /admin/registrations/:id` với body `{ reason }`                         |
+| `approveAllPending(eventId)`                           | `POST /admin/events/:eventId/registrations/approve-all` → `{ approved, total }` |
+| `updateSnapshot(id, snapshot)`                         | `PATCH /admin/registrations/:id/snapshot`                                       |
+| `listClubEntries(eventId, unitId)`                     | `GET /admin/events/:eventId/clubs/:clubId/registrations`                        |
+| `listAthleteEntries(eventId, unitId)`                  | `GET /admin/events/:eventId/clubs/:clubId/athlete-entries`                      |
+| `registerIndividual(eventId, categoryId, athleteId)`   | `POST /admin/events/:eventId/registrations/individual`                          |
+| `registerTeam(eventId, categoryId, leadId, memberIds)` | `POST /admin/events/:eventId/registrations/team`                                |
+| `cancelEntry(id)`                                      | `DELETE /admin/registrations/:id/cancel`                                        |
+| `getBracket(categoryId)`                               | `GET /admin/categories/:id/bracket` (chưa bốc: thân rỗng, FE nhận `null`)       |
+| `getBracketSetup(categoryId)`                          | `GET /admin/categories/:id/bracket/setup`                                       |
+| `createBracket(categoryId, { type, avoidSameClub })`   | `POST /admin/categories/:id/bracket` với `{ type, avoid_same_club }`            |
+| `redrawBracket(categoryId)`                            | `POST /admin/categories/:id/bracket/redraw`                                     |
+| `publishBracket(categoryId)`                           | `POST /admin/categories/:id/bracket/publish`                                    |
+| `saveKnockoutSlots(categoryId, slots)`                 | `PUT /admin/categories/:id/bracket/slots` với `{ slots }`                       |
+| `swapRoundRobinCorners(categoryId, matchIds)`          | `PUT /admin/categories/:id/bracket/corners` với `{ match_ids }` (đổi sang số)   |
+| `saveMedalAdjustments(categoryId, rows)`               | **Chưa có ở BE** (vẫn `PUT /categories/:id/medals` của mock)                    |
+| `listMatches(eventId, { publishedOnly })`              | `GET /admin/events/:eventId/matches` (`?published=1` khi `publishedOnly`)       |
+| `getMatch(id)`                                         | `GET /admin/matches/:id`                                                        |
+| `recordResult(id, input)`                              | `PUT /admin/matches/:id/result` → `{ notices }`                                 |
+| `listDays(eventId)`                                    | `GET /admin/events/:eventId/days`                                               |
+| `getSchedule(eventId)`                                 | `GET /admin/events/:eventId/schedule`                                           |
+| `saveSchedule(eventId, board)`                         | `PUT /admin/events/:eventId/schedule` → bảng đã lưu và `warnings`               |
+| `publishSchedule(eventId, board, scope, day)`          | `POST /admin/events/:eventId/schedule/publish` với `{ board, scope, day }`      |
+
 ### Đổi tên trường
 
-| FE (camelCase)                                                               | BE (snake_case)                                                                    | Ghi chú                                              |
-| ---------------------------------------------------------------------------- | ---------------------------------------------------------------------------------- | ---------------------------------------------------- |
-| `shortName`, `contactName`, `contactPhone`, `activeAthletes`                 | `short_name`, `contact_name`, `contact_phone`, `active_athletes`                   | CLB                                                  |
-| `unitId`, `unitName`                                                         | `club_id`, `club_name`                                                             | VĐV                                                  |
-| `fullName`, `cccdFront`, `cccdBack`, `avatar`, `isActive`                    | `full_name`, `cccd_front_url`, `cccd_back_url`, `avatar_url`, `is_active`          | VĐV                                                  |
-| `startTime`, `locationName`, `locationAddress`, `posterUrl`                  | `start_time`, `location_name`, `location_address`, `poster_url`                    | Giải                                                 |
-| `registrationOpenAt`, `registrationCloseAt`, `categoryCount`                 | `registration_open_at`, `registration_close_at`, `category_count`                  | Giải                                                 |
-| `hiddenFromPublic`                                                           | `is_public` (**đảo**: `hiddenFromPublic = !is_public`)                             | Giải                                                 |
-| `eventId`, `disciplineId`, `disciplineName`, `weightClass`                   | `event_id`, `discipline_id`, `discipline_name`, `weight_class`                     | Hạng mục                                             |
-| `ageMin`, `ageMax`, `ageGroup`, `bracketType`, `maxParticipants`, `isLocked` | `age_min`, `age_max`, `age_group`, `bracket_type`, `max_participants`, `is_locked` | Hạng mục                                             |
-| `shortCode`, `displayOrder`, `usedBy`                                        | `short_code`, `display_order`, `used_by`                                           | Loại hình                                            |
-| `id` của giải, hạng mục kiểu `string`                                        | `number`                                                                           | Đổi kiểu `id`, `eventId`, `categoryId` sang `number` |
+| FE (camelCase)                                                                                            | BE (snake_case)                                                                                                      | Ghi chú                                                                     |
+| --------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------- |
+| `shortName`, `contactName`, `contactPhone`, `activeAthletes`                                              | `short_name`, `contact_name`, `contact_phone`, `active_athletes`                                                     | CLB                                                                         |
+| `unitId`, `unitName`                                                                                      | `club_id`, `club_name`                                                                                               | VĐV                                                                         |
+| `fullName`, `cccdFront`, `cccdBack`, `avatar`, `isActive`                                                 | `full_name`, `cccd_front_url`, `cccd_back_url`, `avatar_url`, `is_active`                                            | VĐV                                                                         |
+| `startTime`, `locationName`, `locationAddress`, `posterUrl`                                               | `start_time`, `location_name`, `location_address`, `poster_url`                                                      | Giải                                                                        |
+| `registrationOpenAt`, `registrationCloseAt`, `categoryCount`                                              | `registration_open_at`, `registration_close_at`, `category_count`                                                    | Giải                                                                        |
+| `hiddenFromPublic`                                                                                        | `is_public` (**đảo**: `hiddenFromPublic = !is_public`)                                                               | Giải                                                                        |
+| `eventId`, `disciplineId`, `disciplineName`, `weightClass`                                                | `event_id`, `discipline_id`, `discipline_name`, `weight_class`                                                       | Hạng mục                                                                    |
+| `ageMin`, `ageMax`, `ageGroup`, `bracketType`, `maxParticipants`, `isLocked`                              | `age_min`, `age_max`, `age_group`, `bracket_type`, `max_participants`, `is_locked`                                   | Hạng mục                                                                    |
+| `shortCode`, `displayOrder`, `usedBy`                                                                     | `short_code`, `display_order`, `used_by`                                                                             | Loại hình                                                                   |
+| `schedulePublishedAt`                                                                                     | `schedule_published_at`                                                                                              | Giải                                                                        |
+| `eventStart`, `registeredAt`, `isTeam`, `unit`, `otherEntries`                                            | `event_start`, `registered_at`, `is_team`, `club`, `other_entries`                                                   | Hồ sơ đăng ký                                                               |
+| `fullName`, `cccdFront`, `cccdBack`, `avatar` (trong `athlete`, `members`)                                | `full_name`, `cccd_front_url`, `cccd_back_url`, `avatar_url`                                                         | Hồ sơ đăng ký (bản chụp VĐV)                                                |
+| `category.kg`                                                                                             | `category.weight_class` (`parseFloat`)                                                                               | Hồ sơ đăng ký                                                               |
+| `removedReason`; `removedBy`                                                                              | `removed_reason`; **không có** (FE tự ghi "Ban tổ chức")                                                             | Hồ sơ của CLB                                                               |
+| `registrationId`, `athleteId`, `categoryId`, `isLead`, `isTeamCategory`                                   | `registration_id`, `athlete_id`, `category_id`, `is_lead`, `is_team_category`                                        | `athlete-entries`                                                           |
+| `entryId`, `unit`, `unitShort`, `unitId`                                                                  | `registration_id`, `club`, `club_short`, `club_id`                                                                   | Sơ đồ (`participants`); góc của trận chỉ có `club`, `club_short`, `club_id` |
+| `finalFighting`, `sameClubPairs`, `clubCount`, `avoidSameClub`                                            | `final_fighting`, `same_club_pairs`, `club_count`, `avoid_same_club`                                                 | Sơ đồ                                                                       |
+| `champion.unit`                                                                                           | `champion.club`                                                                                                      | Sơ đồ                                                                       |
+| `categoryName`, `categoryGender`, `categoryAgeGroup`, `categoryPublished`, `categoryBracket`              | `category_name`, `category_gender`, `category_age_group`, `category_published`, `category_bracket`                   | Trận                                                                        |
+| `bracketRounds`, `roundNumber`, `roundLabel`, `roundRobin`, `queuePosition`                               | `bracket_rounds`, `round_number`, `round_label`, `round_robin`, `queue_position`                                     | Trận                                                                        |
+| `slotId` (chuỗi), `slotName`                                                                              | `slot_id` (số), `slot_name`                                                                                          | Trận                                                                        |
+| `redEntryId`, `blueEntryId`, `redAthleteId`, `blueAthleteId`                                              | `red_registration_id`, `blue_registration_id`, `red_athlete_id`, `blue_athlete_id`                                   | Trận                                                                        |
+| `scoreRed`, `scoreBlue`, `resultType`, `resultText`, `winText`                                            | `score_red`, `score_blue`, `result_type`, `result_text`, `win_text`                                                  | Trận                                                                        |
+| `winMethod`                                                                                               | `description` (**đổi tên**)                                                                                          | Trận                                                                        |
+| `winCorner`, `finishRound`, `finishTime`                                                                  | `win_corner`, `finish_round`, `finish_time`                                                                          | Trận, body `PUT result`                                                     |
+| `categoryOrder`, `referee`                                                                                | **không có** (FE tự tính theo thứ tự danh sách; `referee` luôn `null`)                                               | Trận                                                                        |
+| `slotId`, `matchMin`, `restMin`, `delayMinutes`, `maxMatches`, `startTime`, `displayOrder`, `publishedAt` | `id`, `match_minutes`, `rest_minutes`, `delay_minutes`, `max_matches`, `start_time`, `display_order`, `published_at` | Sàn (`schedule`)                                                            |
+| `id` của giải, hạng mục kiểu `string`                                                                     | `number`                                                                                                             | Đổi kiểu `id`, `eventId`, `categoryId` sang `number`                        |
 
 Cách đơn giản nhất: viết hàm đổi (`toClub`, `toAthleteDTO`, `toEventSummary`...) trong `src/api/competition/*.ts` để các
 màn hiện tại vẫn nhận kiểu camelCase cũ, chỉ đổi lớp gọi API.
 
 ## 8. FE đang có mà BE chưa có
 
-| Phần                                                                                                                | Trạng thái                                     | Cách xử lý tạm ở FE                                                                             |
-| ------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------- | ----------------------------------------------------------------------------------------------- |
-| `EventSummary.posterWord`                                                                                           | BE không lưu (chữ dọc trên poster)             | Hằng số hoặc suy từ tên giải                                                                    |
-| `EventSummary.schedulePublishedAt`, `bracketCount`                                                                  | Chưa có (chờ lịch, sơ đồ)                      | `null` và `0`                                                                                   |
-| `CategorySummary.kg`                                                                                                | Không có                                       | `weight_class ? parseFloat(weight_class) : null`                                                |
-| `CategorySummary.bracket`, `progress`                                                                               | Chưa có (chờ sơ đồ)                            | `"none"`                                                                                        |
-| `CategorySummary.total`, `approved`, `pending`                                                                      | Chưa có (chờ đăng ký)                          | `0`                                                                                             |
-| Ảnh (CCCD, avatar, poster)                                                                                          | BE chỉ lưu chuỗi đường dẫn, **chưa có upload** | Ảnh chọn từ máy hiện chỉ là `blob:` URL tạm của trình duyệt, F5 là mất; đừng gửi `blob:` lên BE |
-| `getDashboardSummary`, `listApproved`, `listBracketCategories`, `exportBrackets`                                    | Chưa có                                        | Giữ mock                                                                                        |
-| Lịch, ngày thi đấu, thảm (`/events/:id/schedule`, `/days`), đăng ký, cân, sơ đồ, kết quả, route công khai tương ứng | Chưa có                                        | Giữ mock                                                                                        |
-| Cảnh báo trùng họ tên + năm sinh khi thêm VĐV                                                                       | FE tự làm                                      | BE không kiểm                                                                                   |
-| Chặn xóa VĐV đã đăng ký giải (`409`)                                                                                | Chờ feature đăng ký                            |                                                                                                 |
+| Phần                                                                                                                             | Trạng thái                                         | Cách xử lý tạm ở FE                                                                             |
+| -------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------- | ----------------------------------------------------------------------------------------------- |
+| `EventSummary.posterWord`                                                                                                        | BE không lưu (chữ dọc trên poster)                 | Hằng số hoặc suy từ tên giải                                                                    |
+| `EventSummary.bracketCount`                                                                                                      | Chưa có (BE không trả `bracket_count`)             | `0`                                                                                             |
+| `CategorySummary.kg`                                                                                                             | Không có                                           | `weight_class ? parseFloat(weight_class) : null`                                                |
+| Ảnh (CCCD, avatar, poster)                                                                                                       | BE chỉ lưu chuỗi đường dẫn, **chưa có upload**     | Ảnh chọn từ máy hiện chỉ là `blob:` URL tạm của trình duyệt, F5 là mất; đừng gửi `blob:` lên BE |
+| `getDashboardSummary`, `listApproved`, `listBracketCategories`, `exportBrackets`, `getResults` (`/events/:id/results`)           | Chưa có                                            | Giữ mock                                                                                        |
+| Cân (`weigh-in`)                                                                                                                 | Chưa có                                            | Giữ mock                                                                                        |
+| Huy chương, bảng xếp hạng (`BracketDTO.standings`, `table`, `saveMedalAdjustments`)                                              | Chưa có                                            | `standings`, `table` là `null`; `saveMedalAdjustments` giữ mock                                 |
+| Trọng tài của trận (`MatchDTO.referee`), điểm số (`scoreRed`, `scoreBlue`)                                                       | Chưa có (BE trả `score_*` = 0, không có trọng tài) | `null` và `0`                                                                                   |
+| Kết quả, lịch, sơ đồ công khai cho fan (`/public/events/:id/schedule`, `/matches`, `/results`, `/public/categories/:id/bracket`) | Chưa có                                            | Giữ mock                                                                                        |
+| Cảnh báo trùng họ tên + năm sinh khi thêm VĐV                                                                                    | FE tự làm                                          | BE không kiểm                                                                                   |
+
+Đã có ở BE (không còn là mock): đăng ký, sơ đồ, trận và kết quả, lịch theo sàn, `schedulePublishedAt`, `CategorySummary`
+`bracket`, `progress`, `total`, `approved`, `pending`, và chặn xóa VĐV đã đăng ký giải (`409 ATHLETE_IN_USE`).
+
+### Khác với mock cũ
+
+- **BYE chia đều**: sơ đồ KO của BE chia các ô BYE đều hai nửa sơ đồ (mỗi cặp vòng 1 tối đa một BYE); mock dồn BYE vào các
+  cặp đầu.
+- **Số trận đánh lại cho cả giải khi công bố lịch**: theo ngày, xen kẽ giữa các sàn theo vị trí hàng chờ; sàn đã bắt đầu giữ
+  số cũ (mục 4.9). `bout` là `null` cho tới khi trận nằm trong lịch đã công bố.
+- **Kết quả KO không có hòa, không có "không kết quả"**: `win_corner` chỉ `RED` hoặc `BLUE`; `result_type` chỉ `KO`, `TKO`,
+  `SUBMISSION`, `DECISION`, `WALKOVER`. Mock có hòa/NC.
+- **Bảng nháp và lịch đã công bố tách nhau ở hàng chờ**: `PUT schedule` chỉ ghi hàng chờ nháp; `slot_id`, `queue_position`,
+  `bout` của trận chỉ đổi khi `POST schedule/publish`. Thông tin sàn (tên, giờ, ngày lịch) thì áp ngay khi lưu nháp.
+- **Hồ sơ đăng ký không có `removed_by`**: danh sách của CLB chỉ có `removed` và `removed_reason`; BE không trả admin đã gỡ.
+- **Sơ đồ chưa bốc trả thân rỗng** (không phải `null` hay lỗi 404).
 
 ## 9. Thử nhanh bằng curl
 
@@ -553,6 +1361,13 @@ VĐV cùng đoàn, không tranh hạng 3; 3 nội dung Duo chưa có hồ sơ n�
 bán kết, ngày 3 chung kết, 2 sàn mỗi buổi, 15 phút mỗi trận; nội dung có chung VĐV xếp cùng sàn để không chồng giờ. Nạp
 bằng `node scripts/competition-demo-schedule.mjs` (chạy sau script trên, cũng chỉ gọi API admin, chạy lại không ghi
 đè).
+
+Hai giải thử cho đợt đăng ký, sơ đồ, lịch (cũng để lại trên DB chung): giải 10 "Thử nghiệm đợt 1 – sơ đồ" (đang ẩn,
+`is_public = false`) là giải test bảng xếp sàn, có sàn nháp, sàn chưa đấu, các sàn đã có trận xong (đã bắt đầu thi đấu, như
+"Sàn 3 (đã đấu)") và lịch đã công bố; giải 11 "Thử Nghiệm Đợt 1 … Giải" là giải của lần chạy smoke (hạng mục KO và vòng
+tròn, lịch đã công bố trên 2 sàn, một trận đã ghi kết quả). Script smoke
+`plans/261201-1808-competition-dot-1-dang-ky-so-do-lich/tools/smoke-dot-1.mjs` (nằm ngoài repo này) tạo một giải mới như giải
+11 mỗi lần chạy: `SMOKE_BASE_URL=https://api.anhpddev.com node <đường dẫn script>`.
 
 ## 11. Câu hỏi hay gặp
 

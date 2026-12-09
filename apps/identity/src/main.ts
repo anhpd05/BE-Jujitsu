@@ -3,6 +3,8 @@ import { ConfigService } from '@nestjs/config';
 import { NestFactory } from '@nestjs/core';
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import { setupSwagger } from '@org/configuration/swagger';
+import { ServiceExceptionFilter } from '@org/interceptors/service-exception.filter';
+import { TimeoutInterceptor } from '@org/interceptors/timeout.interceptor';
 import { API_PREFIX } from '@org/guards/auth.model';
 import cookieParser from 'cookie-parser';
 import { AppModule } from './app/app.module';
@@ -25,6 +27,9 @@ async function bootstrap() {
 
   app.use(cookieParser()); // refresh token của admin CMS nằm trong cookie HttpOnly
   // Không có ValidationPipe thì client gửi được cả status, password_hash... (R2).
+  // Mọi lỗi về một dạng IErrorBody (có code, requestId, service) và request quá 15 giây thì trả 408.
+  app.useGlobalFilters(new ServiceExceptionFilter('identity'));
+  app.useGlobalInterceptors(new TimeoutInterceptor());
   app.useGlobalPipes(
     new ValidationPipe({
       whitelist: true, // chỉ giữ trường có trong DTO

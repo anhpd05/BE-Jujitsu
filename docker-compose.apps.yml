@@ -110,6 +110,14 @@ services:
       JWKS_URL: http://identity:3001/api/.well-known/jwks.json
       # Ghi body request vào log (trường nhạy cảm bị che); tắt bằng LOG_REQUEST_BODY=false trong Coolify
       LOG_REQUEST_BODY: ${LOG_REQUEST_BODY:-true}
+      # Thông báo đẩy qua Firebase: false (mặc định) = chỉ ghi log. Bật bằng COMPETITION_PUSH_ENABLED=true trong Coolify
+      # sau khi đã đặt file service account vào /opt/vijj/keys/competition/firebase-sa.json.
+      PUSH_ENABLED: ${COMPETITION_PUSH_ENABLED:-false}
+      # Đường dẫn trong container, không bí mật; chỉ đọc khi PUSH_ENABLED=true.
+      FIREBASE_SERVICE_ACCOUNT_PATH: /run/keys/firebase-sa.json
+    # Service account Firebase sinh riêng cho VPS (không nằm trong git/image); user node (uid 1000) phải đọc được.
+    volumes:
+      - /opt/vijj/keys/competition:/run/keys:ro
     networks: [default, vijj-nw]
 
   commerce:

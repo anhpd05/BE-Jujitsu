@@ -61,3 +61,21 @@ describe('validateEnv', () => {
     expect(() => validateEnv(withoutMongo)).toThrow(/MONGO_URL/);
   });
 });
+
+describe('validateEnv · thông báo đẩy', () => {
+  it('không đặt PUSH_ENABLED → false, không cần FIREBASE_SERVICE_ACCOUNT_PATH', () => {
+    expect(validateEnv(VALID).PUSH_ENABLED).toBe(false);
+  });
+
+  it('PUSH_ENABLED=true mà thiếu đường dẫn khóa → lỗi', () => {
+    expect(() => validateEnv({ ...VALID, PUSH_ENABLED: 'true' })).toThrow(
+      /FIREBASE_SERVICE_ACCOUNT_PATH/,
+    );
+  });
+
+  it('PUSH_ENABLED sai chữ (yes) → lỗi, không âm thầm thành false', () => {
+    expect(() => validateEnv({ ...VALID, PUSH_ENABLED: 'yes' })).toThrow(
+      /PUSH_ENABLED/,
+    );
+  });
+});
