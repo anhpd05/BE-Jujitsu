@@ -27,6 +27,9 @@
       "path": "../../libs/guards/tsconfig.lib.json"
     },
     {
+      "path": "../../libs/interceptors/tsconfig.lib.json"
+    },
+    {
       "path": "../../libs/contracts/tsconfig.lib.json"
     },
     {

@@ -23,6 +23,9 @@
   },
   "dependencies": {
     "@nestjs/common": "^11.0.0",
+    "@org/contracts": "*",
+    "express": "^5.2.1",
+    "rxjs": "^7.8.0",
     "tslib": "^2.3.0"
   },
   "devDependencies": {

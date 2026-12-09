@@ -98,6 +98,7 @@
     "@org/configuration": "*",
     "@org/contracts": "*",
     "@org/guards": "*",
+    "@org/interceptors": "*",
     "class-transformer": "^0.5.1",
     "class-validator": "^0.15.1",
     "mongoose": "^9.12.2",

@@ -3,6 +3,8 @@ import { ConfigService } from '@nestjs/config';
 import { NestFactory } from '@nestjs/core';
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import { setupSwagger } from '@org/configuration/swagger';
+import { ServiceExceptionFilter } from '@org/interceptors/service-exception.filter';
+import { TimeoutInterceptor } from '@org/interceptors/timeout.interceptor';
 import { AppModule } from './app/app.module';
 import { API_GLOBAL_PREFIX, SERVICE_NAME } from './common/constants';
 
@@ -18,6 +20,9 @@ async function bootstrap() {
   app.enableShutdownHooks();
 
   // Không có ValidationPipe thì client gửi được cả trường không có trong DTO.
+  // Mọi lỗi về một dạng IErrorBody (có code, requestId, service) và request quá 15 giây thì trả 408.
+  app.useGlobalFilters(new ServiceExceptionFilter(SERVICE_NAME));
+  app.useGlobalInterceptors(new TimeoutInterceptor());
   app.useGlobalPipes(
     new ValidationPipe({
       whitelist: true, // chỉ giữ trường có trong DTO
