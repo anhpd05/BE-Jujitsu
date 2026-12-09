@@ -1,8 +1,11 @@
 // @Type của class-transformer cần Reflect.getMetadata; app có sẵn qua Nest, test chạy riêng file này thì không.
 import 'reflect-metadata';
-import { validateEnvClass } from '@org/configuration/env-validation';
-import { Type } from 'class-transformer';
-import { IsInt, IsUrl, Matches, Max, Min } from 'class-validator';
+import {
+  parseEnvNumber,
+  validateEnvClass,
+} from '@org/configuration/env-validation';
+import { Transform, Type } from 'class-transformer';
+import { IsInt, IsIP, IsUrl, Matches, Max, Min } from 'class-validator';
 
 // URL nội bộ như http://identity:3001 không có đuôi tên miền (.com) nên tắt require_tld.
 const SERVICE_URL_OPTIONS = {
@@ -32,6 +35,23 @@ class CompetitionEnv {
 
   // Địa chỉ JWKS của identity, ví dụ http://identity:3001/api/.well-known/jwks.json
   @IsUrl(SERVICE_URL_OPTIONS) JWKS_URL!: string;
+
+  // Host của cổng TCP (S1, gói ngày): máy dev 127.0.0.1; container 0.0.0.0 để container khác gọi được. Cổng này không
+  // có xác thực: không publish ra host.
+  @IsIP() TCP_HOST = '127.0.0.1';
+
+  @Transform(parseEnvNumber)
+  @IsInt()
+  @Min(1)
+  @Max(65535)
+  TCP_PORT = 4002;
+
+  // RabbitMQ (E1). Máy dev: amqp://<user>:<pass>@<IP Tailscale>:5672 (để ở BE-Jujitsu/.env gốc, Nx tự nạp);
+  // container: amqp://<user>:<pass>@rabbitmq:5672
+  @Matches(/^amqps?:\/\/./, {
+    message: 'RABBITMQ_URL phải bắt đầu bằng amqp://',
+  })
+  RABBITMQ_URL!: string;
 }
 
 // Kiểm env của competition; trả env đã ép kiểu (PORT là số), sai thì ném lỗi liệt kê mọi biến sai.

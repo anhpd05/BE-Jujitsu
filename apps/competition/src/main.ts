@@ -1,12 +1,24 @@
 import { Logger, ValidationPipe } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { NestFactory } from '@nestjs/core';
+import { type MicroserviceOptions, Transport } from '@nestjs/microservices';
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import { setupSwagger } from '@org/configuration/swagger';
+import {
+  QuorumRmqServer,
+  quorumQueueOptions,
+} from '@org/messaging/rabbitmq-tcp.transport';
+import { MATCH_FINISHED_QUEUE } from '@org/messaging/scoring-competition.contract';
 import { AppModule } from './app/app.module';
-import { API_GLOBAL_PREFIX, SERVICE_NAME } from './common/constants';
+import {
+  API_GLOBAL_PREFIX,
+  RMQ_MAX_CONNECTION_ATTEMPTS,
+  RMQ_PREFETCH_COUNT,
+  SERVICE_NAME,
+} from './common/constants';
 
-// Khởi động server: dựng app, bật validation, đặt prefix api/competition, mở Swagger rồi nghe cổng PORT; lỗi nào cũng ném ra cho .catch xử lý.
+// Khởi động server: dựng app, bật validation, đặt prefix api/competition, mở Swagger, nghe cổng PORT rồi bật TCP (S1) và
+// RabbitMQ (E1); lỗi nào cũng ném ra cho .catch xử lý.
 async function bootstrap() {
   // abortOnError: false — mặc định Nest tự log rồi thoát khi dựng module lỗi, nên .catch bên dưới
   // không chạy. Tắt đi để env sai, DB không lên, cổng bị chiếm đều về cùng một chỗ.
@@ -31,8 +43,31 @@ async function bootstrap() {
 
   app.setGlobalPrefix(API_GLOBAL_PREFIX);
   setupSwagger(app, SERVICE_NAME);
-  const port = app.get(ConfigService).getOrThrow<number>('PORT');
+  const config = app.get(ConfigService);
+  // S1 + gói ngày qua TCP. Không bật inheritAppConfig: guard đăng nhập, ValidationPipe của HTTP không áp cho lời gọi
+  // giữa service; validation và đổi lỗi khai ở từng controller TCP.
+  app.connectMicroservice<MicroserviceOptions>({
+    transport: Transport.TCP,
+    options: {
+      host: config.getOrThrow<string>('TCP_HOST'),
+      port: config.getOrThrow<number>('TCP_PORT'),
+    },
+  });
+  // E1 qua RabbitMQ: quorum queue, consumer tự ack/nack (noAck mặc định của Nest là true nên phải ghi false).
+  app.connectMicroservice<MicroserviceOptions>({
+    strategy: new QuorumRmqServer({
+      urls: [config.getOrThrow<string>('RABBITMQ_URL')],
+      queue: MATCH_FINISHED_QUEUE,
+      noAck: false,
+      prefetchCount: RMQ_PREFETCH_COUNT,
+      queueOptions: quorumQueueOptions(MATCH_FINISHED_QUEUE),
+      maxConnectionAttempts: RMQ_MAX_CONNECTION_ATTEMPTS,
+    }),
+  });
+  const port = config.getOrThrow<number>('PORT');
   await app.listen(port);
+  // Sau listen để lifecycle hook chạy xong trước khi nhận lệnh, tin nhắn. RabbitMQ không tới được → lỗi → .catch thoát.
+  await app.startAllMicroservices();
 
   // Báo cho Nx biết server đã sẵn sàng khi chạy `nx serve` (code do generator của Nx sinh).
   if (process.env.NX_READY_SIGNAL_SOCKET) {

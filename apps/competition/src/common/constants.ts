@@ -119,3 +119,8 @@ export const YOUTUBE_URL_PATTERN =
 // Gọi YouTube oEmbed lấy tên video: quá thời gian này thì báo lỗi, không treo request.
 export const YOUTUBE_OEMBED_TIMEOUT_MS = 5000;
 export const YOUTUBE_OEMBED_URL = 'https://www.youtube.com/oembed';
+
+// RabbitMQ (E1): xử lý từng tin một theo thứ tự gửi (trận vòng sau không chạy trước trận vòng trước).
+export const RMQ_PREFETCH_COUNT = 1;
+// Nest chỉ nghe lần nối lỗi đầu tiên: số lớn hơn 1 làm app treo khi broker chết. 1 = nối hỏng thì app dừng kèm lỗi.
+export const RMQ_MAX_CONNECTION_ATTEMPTS = 1;
