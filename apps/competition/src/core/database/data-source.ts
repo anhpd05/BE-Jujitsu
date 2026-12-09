@@ -27,6 +27,7 @@ import { ProLeague } from '../../features/pro/entities/pro-league.entity';
 import { ProRankRow } from '../../features/pro/entities/pro-rank-row.entity';
 import { ProRankTable } from '../../features/pro/entities/pro-rank-table.entity';
 import { AddRefereesAndEventReferees1796752558975 } from './1796752558975-AddRefereesAndEventReferees';
+import { AddProLeaguesAndFighters1796789124308 } from './1796789124308-AddProLeaguesAndFighters';
 
 export const COMPETITION_ENTITIES = [
   Club,
@@ -57,6 +58,7 @@ export const COMPETITION_MIGRATIONS = [
   DropMatsAndCompetitionDays1796732050441,
   RemoveDrawAndNoContest1796745838094,
   AddRefereesAndEventReferees1796752558975,
+  AddProLeaguesAndFighters1796789124308,
 ];
 
 // Tạo DataSource (kết nối TypeORM) tới `databaseUrl`, chỉ nạp entity và migration của competition.
