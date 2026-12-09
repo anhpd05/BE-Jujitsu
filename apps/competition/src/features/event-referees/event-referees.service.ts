@@ -184,9 +184,6 @@ export class EventRefereesService {
     if (await this.isInEvent(eventId, profile.id)) {
       return 'REFEREE_ALREADY_IN_EVENT';
     }
-    if (await this.isBusyInOtherEvent(eventId, profile.id)) {
-      return 'REFEREE_BUSY_ELSEWHERE';
-    }
     try {
       const saved = await this.eventReferees.save(
         this.eventReferees.create({
@@ -213,20 +210,6 @@ export class EventRefereesService {
   // Hồ sơ đã nằm trong giải này chưa.
   private isInEvent(eventId: number, refereeId: number): Promise<boolean> {
     return this.eventReferees.existsBy({ eventId, refereeId });
-  }
-
-  // Hồ sơ đang nằm trong một giải khác chưa kết thúc không: một trọng tài không làm hai giải cùng lúc.
-  private isBusyInOtherEvent(
-    eventId: number,
-    refereeId: number,
-  ): Promise<boolean> {
-    return this.eventReferees
-      .createQueryBuilder('er')
-      .innerJoin('er.event', 'event')
-      .where('er.referee_id = :refereeId', { refereeId })
-      .andWhere('er.event_id <> :eventId', { eventId })
-      .andWhere("event.status <> 'ENDED'")
-      .getExists();
   }
 
   // Kiểm giải tồn tại và chưa xóa; không có thì 404 EVENT_NOT_FOUND.

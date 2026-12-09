@@ -23,6 +23,6 @@ Trọng tài của từng giải: chụp lại hồ sơ gốc (`referees`) lúc 
 
 ## Luật nghiệp vụ chính
 
-- Thêm vào giải theo từng hồ sơ (`picks`), hồ sơ lỗi không chặn hồ sơ khác; response `{ added, failed }`, mỗi dòng `failed` có `error`: `REFEREE_NOT_FOUND`, `REFEREE_NO_CLUB` (hồ sơ chưa có đơn vị), `REFEREE_ALREADY_IN_EVENT`, `REFEREE_BUSY_ELSEWHERE` (đang ở giải khác chưa `ENDED`: một trọng tài không làm hai giải cùng lúc).
+- Thêm vào giải theo từng hồ sơ (`picks`), hồ sơ lỗi không chặn hồ sơ khác; response `{ added, failed }`, mỗi dòng `failed` có `error`: `REFEREE_NOT_FOUND`, `REFEREE_NO_CLUB` (hồ sơ chưa có đơn vị), `REFEREE_ALREADY_IN_EVENT`. Một hồ sơ được thêm vào nhiều giải cùng lúc (không chặn theo giải khác).
 - `drift` ≠ null khi hồ sơ gốc đã đổi đơn vị khác bản chụp; `accept-unit` lấy đơn vị hiện tại vào bản chụp (hồ sơ chưa có đơn vị → 409 `REFEREE_NO_CLUB`).
 - Gỡ trọng tài là xóa mềm. Khi BE có phân công trận (ghế, vai cố định), gỡ trọng tài còn ghế phải trả 409 trước khi xóa; hiện chưa có module phân công nên chưa chặn.

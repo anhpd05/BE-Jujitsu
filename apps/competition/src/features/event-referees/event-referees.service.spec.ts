@@ -23,12 +23,11 @@ function buildReferee(
 }
 
 // Dựng EventRefereesService với Repository giả: `eventExists` (giải có tồn tại), `profiles` (hồ sơ theo id), `inEvent`
-// (id hồ sơ đã nằm trong giải này), `busyElsewhere` (id hồ sơ đang ở giải khác chưa kết thúc).
+// (id hồ sơ đã nằm trong giải này).
 function createServiceWithMocks(options: {
   eventExists?: boolean;
   profiles: Record<number, Partial<Referee>>;
   inEvent?: number[];
-  busyElsewhere?: number[];
 }) {
   const savedRows: Partial<EventReferee>[] = [];
   let nextId = 100;
@@ -43,21 +42,6 @@ function createServiceWithMocks(options: {
       const row = { ...fields, id: nextId++ };
       savedRows.push(row);
       return row;
-    }),
-    createQueryBuilder: jest.fn(() => {
-      let refereeId = 0;
-      const query: Record<string, jest.Mock> = {
-        innerJoin: jest.fn().mockReturnThis(),
-        where: jest.fn((_sql: string, params: { refereeId: number }) => {
-          refereeId = params.refereeId;
-          return query;
-        }),
-        andWhere: jest.fn().mockReturnThis(),
-        getExists: jest.fn(async () =>
-          (options.busyElsewhere ?? []).includes(refereeId),
-        ),
-      };
-      return query;
     }),
   };
   const referees = {
@@ -121,23 +105,19 @@ describe('EventRefereesService.addReferees', () => {
         1: buildReferee(1, CLUB),
         2: buildReferee(2, null),
         3: buildReferee(3, CLUB),
-        4: buildReferee(4, CLUB),
       },
       inEvent: [3],
-      busyElsewhere: [4],
     });
     const result = await service.addReferees(9, [
       { refereeId: 1, isNeutral: false, note: '' },
       { refereeId: 2, isNeutral: false, note: '' },
       { refereeId: 3, isNeutral: false, note: '' },
-      { refereeId: 4, isNeutral: false, note: '' },
       { refereeId: 99, isNeutral: false, note: '' },
     ]);
     expect(result.added.map((row) => row.name)).toEqual(['Trọng tài 1']);
     expect(result.failed).toEqual([
       { refereeId: 2, name: 'Trọng tài 2', error: 'REFEREE_NO_CLUB' },
       { refereeId: 3, name: 'Trọng tài 3', error: 'REFEREE_ALREADY_IN_EVENT' },
-      { refereeId: 4, name: 'Trọng tài 4', error: 'REFEREE_BUSY_ELSEWHERE' },
       { refereeId: 99, name: '', error: 'REFEREE_NOT_FOUND' },
     ]);
   });

@@ -19,8 +19,7 @@ export interface IEventRefereePick {
 export type EventRefereeAddError =
   | 'REFEREE_NOT_FOUND'
   | 'REFEREE_NO_CLUB'
-  | 'REFEREE_ALREADY_IN_EVENT'
-  | 'REFEREE_BUSY_ELSEWHERE';
+  | 'REFEREE_ALREADY_IN_EVENT';
 
 // Kết quả thêm hàng loạt: hồ sơ nào thêm được, hồ sơ nào không và vì sao.
 export interface IAddRefereesResult {
