@@ -17,15 +17,15 @@ competition ở [api-competition.md](api-competition.md) mục 12; vị trí sco
 Cần Tailscale (Mongo, RabbitMQ trên VPS). Biến môi trường của scoring (`apps/scoring/.env`, mẫu ở
 `apps/scoring/.env.example`); thiếu hoặc sai biến nào thì service không khởi động:
 
-| Biến                  | Giá trị                                                                                                                  |
-| --------------------- | ------------------------------------------------------------------------------------------------------------------------ |
-| `PORT`                | `3005` (mặc định)                                                                                                        |
-| `MONGO_URL`           | Bắt buộc, bắt đầu bằng `mongodb://`. Máy dev: `mongodb://scoring_user:<mật khẩu>@<IP Tailscale>:27019/scoring_db?authSource=scoring_db&directConnection=true` |
-| `JWKS_URL`            | Bắt buộc, JWKS của identity (kiểm token của API tra phiếu), ví dụ `http://localhost:3001/api/.well-known/jwks.json`     |
-| `RABBITMQ_URL`        | Bắt buộc, bắt đầu bằng `amqp://`. Máy dev đặt ở `BE-Jujitsu/.env` gốc (Nx tự nạp), **không** đặt trong `apps/scoring/.env` |
-| `COMPETITION_TCP_HOST` | Máy chạy cổng TCP của competition (S1); mặc định `127.0.0.1`, trong container là `competition`                          |
-| `COMPETITION_TCP_PORT` | `4002` (mặc định)                                                                                                       |
-| `VENUE_API_KEY`       | Bắt buộc, **ít nhất 32 ký tự**: khóa laptop sân gửi trong header `x-venue-key`                                           |
+| Biến                   | Giá trị                                                                                                                                                       |
+| ---------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `PORT`                 | `3005` (mặc định)                                                                                                                                             |
+| `MONGO_URL`            | Bắt buộc, bắt đầu bằng `mongodb://`. Máy dev: `mongodb://scoring_user:<mật khẩu>@<IP Tailscale>:27019/scoring_db?authSource=scoring_db&directConnection=true` |
+| `JWKS_URL`             | Bắt buộc, JWKS của identity (kiểm token của API tra phiếu), ví dụ `http://localhost:3001/api/.well-known/jwks.json`                                           |
+| `RABBITMQ_URL`         | Bắt buộc, bắt đầu bằng `amqp://`. Máy dev đặt ở `BE-Jujitsu/.env` gốc (Nx tự nạp), **không** đặt trong `apps/scoring/.env`                                    |
+| `COMPETITION_TCP_HOST` | Máy chạy cổng TCP của competition (S1); mặc định `127.0.0.1`, trong container là `competition`                                                                |
+| `COMPETITION_TCP_PORT` | `4002` (mặc định)                                                                                                                                             |
+| `VENUE_API_KEY`        | Bắt buộc, **ít nhất 32 ký tự**: khóa laptop sân gửi trong header `x-venue-key`                                                                                |
 
 Sinh khóa mới: `node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"`. Không ghi khóa vào git.
 
@@ -59,13 +59,13 @@ Thiếu hoặc sai khóa → **401** `VENUE_KEY_INVALID`. Body JSON, `Content-Ty
 hoặc sai khuôn → **400** `VALIDATION_ERROR` (kèm `details` liệt kê từng dòng lỗi). Id trận (`:id`) là `matches.id` của
 competition (lấy từ gói ngày).
 
-| Lệnh | Method và path                        | Body                                                                                          | Trả về (200)                                   |
-| ---- | ------------------------------------- | --------------------------------------------------------------------------------------------- | ---------------------------------------------- |
-| 1    | `GET day-package?eventId=&day=`       | (không có)                                                                                    | Nguyên gói ngày của competition (mục 2.1)      |
-| 2    | `POST matches/:id/open`               | `{ openId, match }`                                                                           | `{ matchId, status, openId }`                  |
-| 3    | `POST matches/:id/abort`              | `{ openId }`                                                                                  | `{ matchId, status, openId }`                  |
-| 4    | `PUT matches/:id/rounds/:round`       | `{ openId, judges[] }`                                                                        | `{ matchId, round, judges }` (`judges` là số phiếu đã nhận) |
-| 5    | `POST matches/:id/finish`             | `{ openId, winCorner, resultType, finishRound, finishTime, description, match }`              | `{ matchId, openId }`                          |
+| Lệnh | Method và path                  | Body                                                                             | Trả về (200)                                                |
+| ---- | ------------------------------- | -------------------------------------------------------------------------------- | ----------------------------------------------------------- |
+| 1    | `GET day-package?eventId=&day=` | (không có)                                                                       | Nguyên gói ngày của competition (mục 2.1)                   |
+| 2    | `POST matches/:id/open`         | `{ openId, match }`                                                              | `{ matchId, status, openId }`                               |
+| 3    | `POST matches/:id/abort`        | `{ openId }`                                                                     | `{ matchId, status, openId }`                               |
+| 4    | `PUT matches/:id/rounds/:round` | `{ openId, judges[] }`                                                           | `{ matchId, round, judges }` (`judges` là số phiếu đã nhận) |
+| 5    | `POST matches/:id/finish`       | `{ openId, winCorner, resultType, finishRound, finishTime, description, match }` | `{ matchId, openId }`                                       |
 
 Ràng buộc chung: `eventId`, `id` là số nguyên 1..2147483647; `day` 1..366; `round` 1..20; `openId` chuỗi 1–64 ký tự.
 
@@ -129,11 +129,31 @@ TTT duyệt hiệp nào thì laptop gửi phiếu hiệp đó. Chỉ ghi Mongo, 
   "openId": "open-20261209-0001",
   "judges": [
     {
-      "seat": "J1", "name": "Giám định 1", "skipped": false,
-      "red":  { "out_of_bound": 0, "minus_point": 0, "plus_2point": 1, "takedown": 1, "striking": 1,
-                "finishes": 0, "warning": 0, "technical": 4, "winning": 10 },
-      "blue": { "out_of_bound": 0, "minus_point": 0, "plus_2point": 0, "takedown": 1, "striking": 1,
-                "finishes": 0, "warning": 0, "technical": 2, "winning": 9 }
+      "seat": "J1",
+      "name": "Giám định 1",
+      "skipped": false,
+      "red": {
+        "out_of_bound": 0,
+        "minus_point": 0,
+        "plus_2point": 1,
+        "takedown": 1,
+        "striking": 1,
+        "finishes": 0,
+        "warning": 0,
+        "technical": 4,
+        "winning": 10
+      },
+      "blue": {
+        "out_of_bound": 0,
+        "minus_point": 0,
+        "plus_2point": 0,
+        "takedown": 1,
+        "striking": 1,
+        "finishes": 0,
+        "warning": 0,
+        "technical": 2,
+        "winning": 9
+      }
     }
   ]
 }
@@ -181,27 +201,27 @@ TTT duyệt hiệp nào thì laptop gửi phiếu hiệp đó. Chỉ ghi Mongo, 
 Lỗi trả dạng `{ statusCode, code, message, requestId, service }`; sân đọc `code` để rẽ nhánh, báo `requestId` khi cần tra
 log. Quy ước gửi lại:
 
-| Nhóm        | Mã                                  | Sân làm gì                                                                           |
-| ----------- | ----------------------------------- | ------------------------------------------------------------------------------------ |
-| **4xx**     | lỗi nghiệp vụ hoặc dữ liệu sai      | **Không gửi lại**, báo cho TTT                                                       |
-| **502**     | `COMPETITION_CONTRACT_MISMATCH`     | **Không gửi lại**: hai bên lệch hợp đồng, là bug cần sửa code                        |
-| **5xx khác** | 503, 504, 500                      | **Gửi lại đúng lệnh đó** (an toàn, xem dưới)                                         |
+| Nhóm         | Mã                              | Sân làm gì                                                    |
+| ------------ | ------------------------------- | ------------------------------------------------------------- |
+| **4xx**      | lỗi nghiệp vụ hoặc dữ liệu sai  | **Không gửi lại**, báo cho TTT                                |
+| **502**      | `COMPETITION_CONTRACT_MISMATCH` | **Không gửi lại**: hai bên lệch hợp đồng, là bug cần sửa code |
+| **5xx khác** | 503, 504, 500                   | **Gửi lại đúng lệnh đó** (an toàn, xem dưới)                  |
 
 Gửi lại luôn an toàn: S1 idempotent theo `openId`; lưu phiếu ghi đè được; lưu kết quả gửi lại y hệt được.
 
-| Mã                               | HTTP | Khi nào                                                                                                    |
-| -------------------------------- | ---- | ---------------------------------------------------------------------------------------------------------- |
-| `VENUE_KEY_INVALID`              | 401  | Thiếu hoặc sai header `x-venue-key`                                                                        |
-| `VALIDATION_ERROR`               | 400  | Body hoặc tham số sai khuôn (có `details`)                                                                 |
-| `MATCH_NOT_OPENED`               | 404  | `rounds` cho trận chưa có hồ sơ ở scoring (chưa `open`)                                                    |
-| `MATCH_ALREADY_FINISHED`         | 409  | `open`/`abort` trận đã `FINISHED`, hoặc hồ sơ ở scoring đã có kết quả                                      |
-| `STALE_OPEN_ID`                  | 409  | `openId` không phải mã hiện hành (đã bị mở lại bằng mã mới, hoặc đã hủy)                                   |
-| `RESULT_ALREADY_RECORDED`        | 409  | `finish` mang kết quả khác kết quả đã chốt của lần mở này                                                  |
-| `COMPETITION_CONTRACT_MISMATCH`  | 502  | Competition trả lỗi sai khuôn (`VALIDATION_FAILED` hoặc lỗi dạng chuỗi): hai bên lệch hợp đồng            |
-| `COMPETITION_UNAVAILABLE`        | 503  | Không nối được cổng TCP competition, hoặc competition lỗi hạ tầng (5xx)                                    |
-| `BROKER_UNAVAILABLE`             | 503  | RabbitMQ chưa xác nhận tin E1 trong 5 giây (`finish`)                                                      |
-| `COMPETITION_TIMEOUT`            | 504  | Competition không trả lời S1 trong 3 giây                                                                  |
-| `INTERNAL_ERROR`                 | 500  | Lỗi lạ, ví dụ Mongo lỗi (đã ghi log)                                                                       |
+| Mã                              | HTTP | Khi nào                                                                                        |
+| ------------------------------- | ---- | ---------------------------------------------------------------------------------------------- |
+| `VENUE_KEY_INVALID`             | 401  | Thiếu hoặc sai header `x-venue-key`                                                            |
+| `VALIDATION_ERROR`              | 400  | Body hoặc tham số sai khuôn (có `details`)                                                     |
+| `MATCH_NOT_OPENED`              | 404  | `rounds` cho trận chưa có hồ sơ ở scoring (chưa `open`)                                        |
+| `MATCH_ALREADY_FINISHED`        | 409  | `open`/`abort` trận đã `FINISHED`, hoặc hồ sơ ở scoring đã có kết quả                          |
+| `STALE_OPEN_ID`                 | 409  | `openId` không phải mã hiện hành (đã bị mở lại bằng mã mới, hoặc đã hủy)                       |
+| `RESULT_ALREADY_RECORDED`       | 409  | `finish` mang kết quả khác kết quả đã chốt của lần mở này                                      |
+| `COMPETITION_CONTRACT_MISMATCH` | 502  | Competition trả lỗi sai khuôn (`VALIDATION_FAILED` hoặc lỗi dạng chuỗi): hai bên lệch hợp đồng |
+| `COMPETITION_UNAVAILABLE`       | 503  | Không nối được cổng TCP competition, hoặc competition lỗi hạ tầng (5xx)                        |
+| `BROKER_UNAVAILABLE`            | 503  | RabbitMQ chưa xác nhận tin E1 trong 5 giây (`finish`)                                          |
+| `COMPETITION_TIMEOUT`           | 504  | Competition không trả lời S1 trong 3 giây                                                      |
+| `INTERNAL_ERROR`                | 500  | Lỗi lạ, ví dụ Mongo lỗi (đã ghi log)                                                           |
 
 Lỗi nghiệp vụ của competition qua S1 được **giữ nguyên mã và HTTP status** (mọi mã có `status` dưới 500), xem
 [api-competition.md](api-competition.md) mục 12.2: `MATCH_NOT_FOUND` 404, `MATCH_IS_BYE` 409, `MATCH_NOT_PUBLISHED` 409,
@@ -261,14 +281,29 @@ Khuôn trả về (`ScoreLookup`, FE đọc đúng khuôn này):
 
 ```ts
 type ScoreLine = { tech: number; win: number; pen: number; fin: number };
-type JudgeScore = { judge: string; approved: boolean; red: ScoreLine; blue: ScoreLine };
+type JudgeScore = {
+  judge: string;
+  approved: boolean;
+  red: ScoreLine;
+  blue: ScoreLine;
+};
 type ScoreRound = { round: number; judges: JudgeScore[] };
-type ScoreMatch = { category: string; round: string; red: string; blue: string };
+type ScoreMatch = {
+  category: string;
+  round: string;
+  red: string;
+  blue: string;
+};
 
 type ScoreLookup =
-  | { state: "notfound" }
-  | { state: "nopoints"; match: ScoreMatch }
-  | { state: "ok"; source: "live" | "archive"; match: ScoreMatch; rounds: ScoreRound[] };
+  | { state: 'notfound' }
+  | { state: 'nopoints'; match: ScoreMatch }
+  | {
+      state: 'ok';
+      source: 'live' | 'archive';
+      match: ScoreMatch;
+      rounds: ScoreRound[];
+    };
 ```
 
 Ví dụ (dựng theo code):
@@ -277,44 +312,55 @@ Ví dụ (dựng theo code):
 {
   "state": "ok",
   "source": "archive",
-  "match": { "category": "Nam 62kg", "round": "Tứ kết", "red": "Nguyễn Văn A", "blue": "Trần Văn B" },
+  "match": {
+    "category": "Nam 62kg",
+    "round": "Tứ kết",
+    "red": "Nguyễn Văn A",
+    "blue": "Trần Văn B"
+  },
   "rounds": [
-    { "round": 1, "judges": [
-      { "judge": "J1", "approved": true,
-        "red":  { "tech": 4, "win": 10, "pen": 0, "fin": 0 },
-        "blue": { "tech": 2, "win": 9,  "pen": 0, "fin": 0 } }
-    ] }
+    {
+      "round": 1,
+      "judges": [
+        {
+          "judge": "J1",
+          "approved": true,
+          "red": { "tech": 4, "win": 10, "pen": 0, "fin": 0 },
+          "blue": { "tech": 2, "win": 9, "pen": 0, "fin": 0 }
+        }
+      ]
+    }
   ]
 }
 ```
 
 Cách map từ hồ sơ Mongo:
 
-| FE                                       | Nguồn trong `match_scores`                                                              |
-| ---------------------------------------- | --------------------------------------------------------------------------------------- |
-| `state: "notfound"`                      | Không có hồ sơ `(eventId, bout)`, hoặc hồ sơ không có `match`                           |
-| `state: "nopoints"`                      | Có hồ sơ nhưng chưa có phiếu nào `skipped: false` (vừa mở, hoặc đã hủy)                 |
-| `state: "ok"`                            | Có ít nhất một phiếu đã nộp                                                             |
-| `source`                                 | `result` khác `null` → `archive` (trận đã có kết quả); ngược lại `live`                 |
-| `match.category`, `match.round`          | `match.category`, `match.round`                                                         |
-| `match.red`, `match.blue`                | `match.red.name`, `match.blue.name`                                                     |
-| `rounds[].round`, `rounds[].judges[]`    | Khóa của `rounds` (đổi số, sắp tăng dần) và phiếu của hiệp đó                           |
-| `judge`, `approved`                      | `seat`, `!skipped`                                                                      |
-| `tech`, `win`, `pen`, `fin`              | `technical`, `winning`, `minus_point`, `finishes`                                       |
+| FE                                    | Nguồn trong `match_scores`                                              |
+| ------------------------------------- | ----------------------------------------------------------------------- |
+| `state: "notfound"`                   | Không có hồ sơ `(eventId, bout)`, hoặc hồ sơ không có `match`           |
+| `state: "nopoints"`                   | Có hồ sơ nhưng chưa có phiếu nào `skipped: false` (vừa mở, hoặc đã hủy) |
+| `state: "ok"`                         | Có ít nhất một phiếu đã nộp                                             |
+| `source`                              | `result` khác `null` → `archive` (trận đã có kết quả); ngược lại `live` |
+| `match.category`, `match.round`       | `match.category`, `match.round`                                         |
+| `match.red`, `match.blue`             | `match.red.name`, `match.blue.name`                                     |
+| `rounds[].round`, `rounds[].judges[]` | Khóa của `rounds` (đổi số, sắp tăng dần) và phiếu của hiệp đó           |
+| `judge`, `approved`                   | `seat`, `!skipped`                                                      |
+| `tech`, `win`, `pen`, `fin`           | `technical`, `winning`, `minus_point`, `finishes`                       |
 
 ## 6. Dữ liệu: Mongo `match_scores`
 
 Collection `match_scores` trong `scoring_db`, **mỗi trận một document**:
 
-| Trường     | Ý nghĩa                                                                                                           |
-| ---------- | ----------------------------------------------------------------------------------------------------------------- |
-| `_id`      | `matchId` của competition (Postgres): một trận một document, không cần khóa ngoại                                 |
-| `openId`   | Mã lần mở trận hiện hành; `null` sau khi hủy mở                                                                   |
-| `eventId`, `bout` | Id giải, số trận (lấy từ `match`)                                                                          |
-| `match`    | Thông tin trận lấy từ gói ngày: `{ eventId, bout, category, round, red{name,club}, blue{name,club} }`            |
-| `rounds`   | Object theo số hiệp: `{ "1": [phiếu J1..], "2": [...] }`. Lưu một hiệp là một `$set` vào `rounds.<số hiệp>`, nên gửi lại thì ghi đè, không nhân đôi |
-| `result`   | Kết quả trận `{ winCorner, resultType, finishRound, finishTime, description }`; `null` = trận chưa chốt           |
-| `createdAt`, `updatedAt` | Thời điểm tạo, cập nhật                                                                             |
+| Trường                   | Ý nghĩa                                                                                                                                             |
+| ------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `_id`                    | `matchId` của competition (Postgres): một trận một document, không cần khóa ngoại                                                                   |
+| `openId`                 | Mã lần mở trận hiện hành; `null` sau khi hủy mở                                                                                                     |
+| `eventId`, `bout`        | Id giải, số trận (lấy từ `match`)                                                                                                                   |
+| `match`                  | Thông tin trận lấy từ gói ngày: `{ eventId, bout, category, round, red{name,club}, blue{name,club} }`                                               |
+| `rounds`                 | Object theo số hiệp: `{ "1": [phiếu J1..], "2": [...] }`. Lưu một hiệp là một `$set` vào `rounds.<số hiệp>`, nên gửi lại thì ghi đè, không nhân đôi |
+| `result`                 | Kết quả trận `{ winCorner, resultType, finishRound, finishTime, description }`; `null` = trận chưa chốt                                             |
+| `createdAt`, `updatedAt` | Thời điểm tạo, cập nhật                                                                                                                             |
 
 Phiếu một giám định: `{ seat, name, skipped, red, blue }`; mỗi góc có 9 trường điểm thô (mục 2.5).
 

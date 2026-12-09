@@ -14,14 +14,14 @@ Laptop sân không bao giờ gọi thẳng competition.
 
 ## API
 
-| Method | Path                                         | Ai gọi          | Quyền / xác thực                       |
-| ------ | -------------------------------------------- | --------------- | -------------------------------------- |
-| GET    | `/api/scoring/venue/day-package?eventId&day` | laptop sân (V)  | header `x-venue-key`                   |
-| POST   | `/api/scoring/venue/matches/:id/open`        | laptop sân (V)  | header `x-venue-key`                   |
-| POST   | `/api/scoring/venue/matches/:id/abort`       | laptop sân (V)  | header `x-venue-key`                   |
-| PUT    | `/api/scoring/venue/matches/:id/rounds/:round` | laptop sân (V) | header `x-venue-key`                  |
-| POST   | `/api/scoring/venue/matches/:id/finish`      | laptop sân (V)  | header `x-venue-key`                   |
-| GET    | `/api/scoring/admin/events/:eventId/scores?bout=` | CMS        | JWT + quyền `MATCH_SCORES_VIEW`        |
+| Method | Path                                              | Ai gọi         | Quyền / xác thực                |
+| ------ | ------------------------------------------------- | -------------- | ------------------------------- |
+| GET    | `/api/scoring/venue/day-package?eventId&day`      | laptop sân (V) | header `x-venue-key`            |
+| POST   | `/api/scoring/venue/matches/:id/open`             | laptop sân (V) | header `x-venue-key`            |
+| POST   | `/api/scoring/venue/matches/:id/abort`            | laptop sân (V) | header `x-venue-key`            |
+| PUT    | `/api/scoring/venue/matches/:id/rounds/:round`    | laptop sân (V) | header `x-venue-key`            |
+| POST   | `/api/scoring/venue/matches/:id/finish`           | laptop sân (V) | header `x-venue-key`            |
+| GET    | `/api/scoring/admin/events/:eventId/scores?bout=` | CMS            | JWT + quyền `MATCH_SCORES_VIEW` |
 
 - `VenueMatchesController` (`@Public()` + `VenueApiKeyGuard`): kênh V. Sai hoặc thiếu khóa → 401 `VENUE_KEY_INVALID`.
 - `AdminMatchScoresController` (`@AdminRoute('MATCH_SCORES_VIEW')`): tra phiếu theo hiệp, trả `ScoreLookup`.
