@@ -27,15 +27,16 @@ Khóa đặt theo mẫu của hệ MMA (`Docs/core-cham-diem.md` mục 4.2), pre
 | Khóa                                       | Kiểu         | Nội dung                                                                                                                                                                                                                                                                                       |
 | ------------------------------------------ | ------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `venue:slot:match`                         | STRING       | Id trận sàn đang chấm (một trận mỗi laptop)                                                                                                                                                                                                                                                    |
-| `venue:match:<id>:detail`                  | HASH         | `status` LIVE/ENDED, `current_round`, `timer_round`, `max_round`, `has_ot`, `ot_round`, `judges` (JSON `[{judgeId, position, pin, name}]`)                                                                                                                                                     |
+| `venue:match:<id>:detail`                  | HASH         | `status` LIVE/ENDED, `current_round` (hiệp chấm điểm, tăng khi duyệt), `timer_round` (hiệp đồng hồ, tăng khi hết giờ), `max_round`, `has_ot`, `ot_round`, `judges` (JSON `[{judgeId, position, pin, name}]`); venue thêm `open_id`, `result` (JSON kết quả)                                    |
 | `venue:match:<id>:R:<r>:timer`             | STRING JSON  | Đồng hồ hiệp r: `status`, `round`, `mainTimer`, `takedown`, `breakTimer`                                                                                                                                                                                                                       |
 | `venue:match:<id>:medical`                 | STRING JSON  | `medicalRed`, `medicalBlue` (quỹ y tế 180 giây mỗi góc, cả trận)                                                                                                                                                                                                                               |
 | `venue:match:<id>:audit`                   | LIST         | Nhật ký `{at, actor, pos, message}`, mới nhất ở đầu, giữ 40 dòng                                                                                                                                                                                                                               |
 | `venue:match:<id>:R:<r>:J:<judgeId>:score` | HASH         | Phiếu một ghế một hiệp (`SCORE_DEFAULTS` của MMA): mỗi góc `red_`/`blue_` + `out_of_bound`, `minus_point`, `warning`, `plus_2point`, `takedown`, `striking`, `finishes`, `finish_type`, `technical_score`, `winning_score`; `submitted(_at)`, `approved(_at)` (cờ là chuỗi `"true"`/`"false"`) |
+| `venue:match:<id>:score:live`              | HASH         | Điểm đã duyệt (`MATCH_SCORE_LIVE` của MMA): field = số hiệp, value JSON `{round, isPublic, confirmed, judges, skipped}`; mỗi ghế `{position, name, red_*/blue_* chép từ phiếu}`, ghế được duyệt thêm `approved_at`                                                                             |
 | `venue:pin:<pin>`                          | HASH, 5 phút | `judgeId`; PIN dùng một lần (đọc xong là xoá)                                                                                                                                                                                                                                                  |
 | `venue:pin-pending:<token>`                | HASH, 5 phút | `judgeId`, `pincode`, `position`, `socketId`, `requestedAt` (venue thêm)                                                                                                                                                                                                                       |
 | `venue:judge-session:<judgeId>`            | HASH, 24 giờ | `judgeId`, `matchId`, `position`; token socket của giám định chính là judgeId                                                                                                                                                                                                                  |
-| `venue:outbox`                             | LIST         | Lệnh chờ gửi writer, đầu hàng gửi trước                                                                                                                                                                                                                                                        |
+| `venue:outbox`                             | LIST         | Lệnh chờ gửi writer, đầu hàng gửi trước: `open` (OpenMatchDto), `round` (SaveRoundDto), `finish` (FinishMatchDto)                                                                                                                                                                              |
 | `venue:outbox:error`                       | STRING       | Lỗi 4xx làm dừng hàng                                                                                                                                                                                                                                                                          |
 
 Đồng hồ lưu mốc như MMA: `{durationSeconds, lastStartedAt (epoch ms, chỉ có khi chạy), accumulated}`; còn lại =
@@ -69,8 +70,8 @@ chờ kết quả kiểm). Payload luôn có đích `{matchId, round}` là trậ
 | `timer_set_duration` | `+seconds` | IDLE, PAUSED; 1–3600 giây                  |
 | `timer_adjust`       | `+seconds` | IDLE, PAUSED, RUNNING; ±1–600 giây, khác 0 |
 
-Mã lỗi: `NO_MATCH_OPEN`, `STALE_COMMAND`, `CLOCK_RUNNING`, `CLOCK_STOPPED` (đã hết giờ, mọi lệnh bị từ chối), `COMMAND_INVALID`,
-`DESK_TOKEN_INVALID`, `VENUE_ERROR`.
+Mã lỗi: `NO_MATCH_OPEN`, `MATCH_ENDED`, `STALE_COMMAND`, `CLOCK_RUNNING`, `CLOCK_STOPPED` (đã hết giờ, mọi lệnh bị từ
+chối), `COMMAND_INVALID`, `DESK_TOKEN_INVALID`, `VENUE_ERROR`.
 
 Ghép ghế và phiếu điểm (tên sự kiện của MMA, luật chép từ `mma-be` `on-update-score.js`, `on-submit-pin.js`):
 
@@ -88,6 +89,23 @@ còn ngồi ghế → `JUDGE_NOT_SEATED`, phiên hết → `JUDGE_SESSION_INVALI
 technical = plus_2point×2 + takedown + striking; chênh 0 / ≤10 / ≤20 / >20 → điểm thua 10 / 9 / 8 / 7; điểm thắng =
 max(0, gốc − minus_point); ra biên ≥ 3 hoặc trừ điểm ≥ 2 → 0. Cảnh cáo tối đa 3.
 
+Hiệp và trận (vai `desk`, tên sự kiện và luật của MMA: `on-approve-round-score.js`, `on-edit-approved-score.js`,
+`on-confirm-round.js`, `on-start-ot.js`, `on-reset-all.js`, `on-update-match-result.js`, `verdict.js`):
+
+| Sự kiện               | Payload                                                                     | Ghi chú                                                                                                                                                                                                 |
+| --------------------- | --------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `score_approve`       | `{round}`                                                                   | Duyệt cả hiệp đang chấm: ghế đã nộp (hoặc nộp rồi mở lại, venue nộp thay) được duyệt, ghế khác bị bỏ qua và máy nhận `score_round_skipped {round}`. Ghi `score:live`, `current_round` + 1, lệnh `round` |
+| `score_edit`          | `{round, position, red_winning_score?, blue_winning_score?}` (0–999)        | Đổi điểm thắng của ghế đã duyệt; ghi phiếu, `score:live`, gửi lại lệnh `round` của hiệp                                                                                                                 |
+| `confirm_round`       | `{round, confirmed}`                                                        | Bật / tắt hiện hiệp đã duyệt lên màn chiếu (`display` trên màn hình); trận đã kết thúc vẫn bật được                                                                                                     |
+| `start_ot`            | `{force?}`                                                                  | Hiệp phụ `max_round + 1`, 60 giây, một lần; cần duyệt xong hiệp chính cuối. Chưa hòa → `OT_CONFIRM_REQUIRED {verdict, redVotes, blueVotes, drawVotes}`, gửi lại với `force: true`                       |
+| `reset_all`           | —                                                                           | Về hiệp 1 đủ giờ, xoá phiếu, quỹ y tế đầy, bỏ hiệp phụ; giữ ghế, nhật ký. Đã duyệt hiệp nào → `ROUNDS_APPROVED`                                                                                         |
+| `update_match_result` | `{win_corner, result_type?, finish_round?, finish_time?, win_method_desc?}` | Trận sang ENDED, đồng hồ đang chạy thì dừng, lệnh `finish`. Sau đó lệnh chấm, đồng hồ → `MATCH_ENDED`; bàn mở được trận khác                                                                            |
+
+Mã lỗi thêm: `ROUND_NOT_CURRENT` (duyệt hiệp khác hiệp đang chấm), `ROUND_APPROVED`, `ROUND_NOT_APPROVED`,
+`SEAT_NOT_APPROVED`, `NO_JUDGES`, `OT_ALREADY_USED`, `ROUNDS_NOT_APPROVED`, `ROUNDS_APPROVED`. Phán quyết hòa
+(`matchVerdict`, như `tallyVerdict` của MMA): cộng điểm thắng đã duyệt của từng giám định, một góc thắng khi được quá
+nửa số giám định.
+
 ## Phụ thuộc
 
 - Feature `day-package` (`DayPackageStore`: gói ngày, con trỏ trận đang chấm), feature `desk` (kiểm token bàn).
@@ -95,12 +113,16 @@ max(0, gốc − minus_point); ra biên ≥ 3 hoặc trừ điểm ≥ 2 → 0. 
 ## Luật nghiệp vụ chính
 
 - Mở trận ghi `detail`, `R:1:timer`, `medical`, `audit`, `slot:match` và đúng một lệnh `open` (body đúng
-  `OpenMatchDto` của writer) trong một MULTI.
-- Mở lại đúng trận đang chấm → trả trạng thái cũ, không thêm lệnh. Đang chấm trận khác → 409 `ANOTHER_MATCH_OPEN`
-  (thử lại từ đầu: `node scripts/scoring-venue-local.mjs reset`). Trận đã đấu, BYE, chưa đủ hai góc → 409
-  `MATCH_NOT_OPENABLE`; không có trong gói → 404 `MATCH_NOT_IN_DAY_PACKAGE`.
-- Mọi lệnh ghi (mở trận, lệnh đồng hồ, hết giờ) chạy tuần tự bằng một promise trong RAM (một process duy nhất).
+  `OpenMatchDto` của writer) trong một MULTI; trận từng mở trên laptop thì xoá `score:live` và đồng hồ các hiệp cũ.
+- Mở lại đúng trận đang chấm → trả trạng thái cũ, không thêm lệnh. Đang chấm dở trận khác → 409 `ANOTHER_MATCH_OPEN`
+  (trận đó đã ENDED thì được thay). Trận đã đấu, BYE, chưa đủ hai góc → 409 `MATCH_NOT_OPENABLE`; không có trong gói
+  → 404 `MATCH_NOT_IN_DAY_PACKAGE`.
+- Mọi lệnh ghi (mở trận, lệnh đồng hồ, hết giờ, chấm, duyệt) chạy tuần tự bằng một promise trong RAM (một process).
 - Hết giờ do venue quyết: `setTimeout` tới mốc `lastStartedAt + (durationSeconds − accumulated) * 1000`, tới mốc thì
   kiểm lại trong hàng rồi ghi STOPPED + dòng "Hết giờ hiệp N". Khởi động lại: quá hạn thì chốt ngay, chưa thì hẹn tiếp.
-  Redis lỗi lúc chốt thì thử lại mỗi `EXPIRY_RETRY_MS` tới khi ghi được.
-  Kéo đồng hồ đang chạy về 0 bằng `timer_adjust` cũng là hết giờ. STOPPED chỉ thoát khi chuyển hiệp (lát sau).
+  Redis lỗi lúc chốt thì thử lại mỗi `EXPIRY_RETRY_MS` tới khi ghi được. Kéo đồng hồ đang chạy về 0 bằng
+  `timer_adjust` cũng là hết giờ.
+- Đồng hồ và bảng điểm sang hiệp riêng như MMA: hết giờ hiệp chính chưa cuối → cùng MULTI dựng đồng hồ hiệp sau (giữ
+  thời lượng, không đè nếu đã có) và đặt `timer_round`; hiệp chính cuối, hiệp phụ đứng STOPPED chờ bàn tạo hiệp phụ
+  hay ghi kết quả. Bảng điểm (`current_round`) chỉ tăng khi bàn duyệt, nên đồng hồ hiệp 2 vẫn duyệt được hiệp 1.
+- Hiệp đã có trong `score:live` thì không ai ghi phiếu hiệp đó nữa (`SHEET_APPROVED`); chỉ bàn sửa điểm thắng.

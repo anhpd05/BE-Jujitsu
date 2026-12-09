@@ -1,10 +1,12 @@
 import {
   applyTimerCommand,
   expireIfDue,
+  nextTimerRound,
   parseTimerCommand,
   remainingSeconds,
 } from './timers.service';
-import { newRoundTimer } from './matches.utils';
+import { newMatchRecords, newRoundTimer } from './matches.utils';
+import type { IDayPackageMatch } from '@org/messaging/scoring-competition.contract';
 import type { IRoundTimer, TimerCommand } from './types/matches.types';
 
 const T0 = 1_000_000;
@@ -95,6 +97,25 @@ describe('expireIfDue', () => {
       status: 'STOPPED',
       mainTimer: { lastStartedAt: null, accumulated: 180 },
     });
+  });
+});
+
+describe('nextTimerRound (hết giờ thì đồng hồ sang hiệp sau như MMA)', () => {
+  const { detail } = newMatchRecords(
+    { round_count: 2, round_seconds: 180 } as IDayPackageMatch,
+    new Date(),
+    'open-a',
+  );
+  const stoppedAt = (round: number): IRoundTimer => ({
+    ...newRoundTimer(round, 180),
+    status: 'STOPPED',
+  });
+
+  it('hiệp chính chưa cuối → hiệp sau; hiệp cuối, hiệp phụ, đồng hồ chưa dừng → không sang', () => {
+    expect(nextTimerRound(stoppedAt(1), detail)).toBe(2);
+    expect(nextTimerRound(stoppedAt(2), detail)).toBeNull();
+    expect(nextTimerRound(stoppedAt(3), { ...detail, ot_round: 3 })).toBeNull();
+    expect(nextTimerRound(running(), detail)).toBeNull();
   });
 });
 

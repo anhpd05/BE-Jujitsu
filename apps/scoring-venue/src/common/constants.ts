@@ -15,7 +15,7 @@ export const DAY_PACKAGE_KEY = 'venue:day-package';
 // Id trận sàn đang chấm (giống `slot:<slotId>:match` của MMA; laptop chỉ chạy một sàn nên bỏ slotId).
 export const SLOT_MATCH_KEY = 'venue:slot:match';
 
-// HASH thông tin trận: status, current_round, timer_round, max_round, has_ot, ot_round, judges (xem live-state.ts).
+// HASH thông tin trận: status, current_round, timer_round, max_round, has_ot, ot_round, judges, open_id, result (xem matches.utils.ts).
 export const matchDetailKey = (matchId: number) =>
   `venue:match:${matchId}:detail`;
 
@@ -54,6 +54,11 @@ export const judgeScoreKey = (
   round: number,
   judgeId: string,
 ) => `venue:match:${matchId}:R:${round}:J:${judgeId}:score`;
+
+// HASH điểm đã duyệt (MATCH_SCORE_LIVE của MMA): field = số hiệp, value = JSON {round, isPublic, confirmed, judges,
+// skipped}. Bàn duyệt hiệp nào thì ghi hiệp đó; giám định không sửa được phiếu của hiệp đã có ở đây.
+export const matchScoreLiveKey = (matchId: number) =>
+  `venue:match:${matchId}:score:live`;
 
 // Hàng lệnh chờ gửi lên writer (LIST, đầu hàng gửi trước) và lỗi 4xx làm dừng hàng.
 export const OUTBOX_KEY = 'venue:outbox';
@@ -119,3 +124,20 @@ export const FINISH_TYPES = ['KO', 'TKO', 'SUB'] as const;
 // Cảnh cáo tối đa mỗi góc mỗi hiệp; ra biên ≥ 3 thì thua, trừ điểm ≥ 2 thì truất quyền (điểm thắng về 0).
 export const WARNING_MAX = 3;
 export const SCORE_RULES = { OUT_OF_BOUND_LOSE: 3, MINUS_POINT_DQ: 2 };
+
+// Hiệp phụ (OT): đúng một hiệp sau max_round, thời lượng cố định như OT_ROUND_DURATION_SECONDS của MMA.
+export const OT_ROUND_SECONDS = 60;
+
+// Kết quả trận (update_match_result), giới hạn giống FinishMatchDto của writer.
+export const WIN_CORNERS = ['RED', 'BLUE'] as const;
+export const RESULT_TYPES = [
+  'KO',
+  'TKO',
+  'SUBMISSION',
+  'DECISION',
+  'WALKOVER',
+] as const;
+export const MAX_ROUND = 20;
+export const RESULT_DESCRIPTION_MAX_LENGTH = 1000;
+// Điểm thắng hiệp bàn sửa tay (score_edit): số nguyên 0–999 như CornerSheetDto.winning của writer.
+export const WINNING_SCORE_MAX = 999;

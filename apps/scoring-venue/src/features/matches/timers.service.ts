@@ -11,14 +11,16 @@ import {
 } from '@org/configuration/redis.module';
 import {
   EXPIRY_RETRY_MS,
+  matchDetailKey,
   ROUND_SECONDS_MAX,
   roundTimerKey,
   TIMER_ADJUST_MAX_SECONDS,
 } from '../../common/constants';
 import { MatchesService } from './matches.service';
-import { appendAudit } from './matches.utils';
+import { appendAudit, foldElapsed, newRoundTimer } from './matches.utils';
 import type {
   IClock,
+  IMatchDetail,
   IRoundTimer,
   ITimerChange,
   ITimerTarget,
@@ -30,7 +32,9 @@ import type {
 
 // Đồng hồ chính của hiệp (`venue:match:<id>:R:<r>:timer`). Máy trạng thái theo MMA (Docs/core-cham-diem.md mục 6.3):
 //   IDLE/PAUSED --timer_start--> RUNNING --timer_pause--> PAUSED --timer_reset--> IDLE
-//   RUNNING --hết giờ (hoặc timer_adjust kéo về 0)--> STOPPED; STOPPED không nhận lệnh nào (lát chuyển hiệp xử lý).
+//   RUNNING --hết giờ (hoặc timer_adjust kéo về 0)--> STOPPED; STOPPED không nhận lệnh nào.
+// Hết giờ hiệp chưa phải hiệp chính cuối → đồng hồ sang hiệp sau ngay (như _onRoundTimeUp của MMA); hiệp cuối hoặc
+// hiệp phụ đứng ở STOPPED chờ bàn tạo hiệp phụ hay kết thúc trận. Bảng điểm chỉ sang hiệp khi bàn duyệt.
 // Hết giờ do venue quyết: setTimeout tới mốc, tới mốc kiểm lại trong hàng; khởi động lại thì khôi phục hẹn giờ.
 @Injectable()
 export class TimersService implements OnApplicationBootstrap, OnModuleDestroy {
@@ -59,8 +63,9 @@ export class TimersService implements OnApplicationBootstrap, OnModuleDestroy {
   command(target: ITimerTarget, command: TimerCommand): Promise<TimerAck> {
     return this.matchesService.exclusive(async () => {
       const current = await this.matchesService.readCurrent();
-      if (!current || current.detail.status !== 'LIVE')
-        return { ok: false, code: 'NO_MATCH_OPEN' };
+      if (!current) return { ok: false, code: 'NO_MATCH_OPEN' };
+      if (current.detail.status === 'ENDED')
+        return { ok: false, code: 'MATCH_ENDED' };
       if (
         target.matchId !== current.matchId ||
         target.round !== current.detail.timer_round
@@ -69,11 +74,13 @@ export class TimersService implements OnApplicationBootstrap, OnModuleDestroy {
       const now = Date.now();
       // Hẹn giờ hết hiệp có thể chạy trễ vài ms: quá hạn thì chốt hết giờ trước, lệnh áp trên đồng hồ đã dừng.
       const expired = expireIfDue(current.timer, now);
-      if (expired) await this.saveTimer(current.matchId, expired);
+      if (expired)
+        await this.saveTimer(current.matchId, expired, current.detail);
       const timer = expired?.timer ?? current.timer;
       const result = applyTimerCommand(timer, command, now);
       const changed = result && !('reject' in result) ? result : null;
-      if (changed) await this.saveTimer(current.matchId, changed);
+      if (changed)
+        await this.saveTimer(current.matchId, changed, current.detail);
       if (expired || changed) this.afterTimerWrite(changed?.timer ?? timer);
       return result && 'reject' in result
         ? { ok: false, code: result.reject }
@@ -118,12 +125,17 @@ export class TimersService implements OnApplicationBootstrap, OnModuleDestroy {
       return this.schedule(null);
     const expired = expireIfDue(current.timer, Date.now());
     if (!expired) return this.schedule(current.timer);
-    await this.saveTimer(current.matchId, expired);
+    await this.saveTimer(current.matchId, expired, current.detail);
     this.afterTimerWrite(expired.timer);
   }
 
-  // Ghi đồng hồ hiệp và một dòng nhật ký trong một MULTI.
-  private async saveTimer(matchId: number, change: ITimerChange) {
+  // Ghi đồng hồ hiệp và một dòng nhật ký trong một MULTI. Hiệp vừa hết giờ mà còn hiệp chính sau: dựng đồng hồ hiệp
+  // sau (giữ thời lượng hiệp vừa xong, không đè nếu đã có) và đặt timer_round, cùng transaction.
+  private async saveTimer(
+    matchId: number,
+    change: ITimerChange,
+    detail: IMatchDetail,
+  ) {
     const tx = this.redis
       .multi()
       .set(
@@ -131,6 +143,15 @@ export class TimersService implements OnApplicationBootstrap, OnModuleDestroy {
         JSON.stringify(change.timer),
       );
     appendAudit(tx, matchId, change.message);
+    const next = nextTimerRound(change.timer, detail);
+    if (next !== null) {
+      const timer = newRoundTimer(next, change.timer.mainTimer.durationSeconds);
+      tx.set(roundTimerKey(matchId, next), JSON.stringify(timer), {
+        NX: true,
+      });
+      tx.hSet(matchDetailKey(matchId), 'timer_round', String(next));
+      appendAudit(tx, matchId, `Đồng hồ sang hiệp ${next}`);
+    }
     await tx.exec();
   }
 
@@ -277,6 +298,16 @@ export function expireIfDue(
   return { timer: stopped(timer), message: `Hết giờ hiệp ${timer.round}` };
 }
 
+// Đồng hồ vừa chuyển sang STOPPED ở hiệp chính chưa phải cuối → hiệp kế của đồng hồ; hiệp cuối, hiệp phụ → null.
+export function nextTimerRound(
+  timer: IRoundTimer,
+  detail: IMatchDetail,
+): number | null {
+  return timer.status === 'STOPPED' && timer.round < detail.max_round
+    ? timer.round + 1
+    : null;
+}
+
 function stopped(timer: IRoundTimer): IRoundTimer {
   return {
     ...timer,
@@ -286,21 +317,6 @@ function stopped(timer: IRoundTimer): IRoundTimer {
       lastStartedAt: null,
       accumulated: timer.mainTimer.durationSeconds,
     },
-  };
-}
-
-// Dồn thời gian đã chạy vào accumulated, rồi đặt mốc bắt đầu mới (null = đứng).
-function foldElapsed(
-  clock: IClock,
-  now: number,
-  lastStartedAt: number | null,
-): IClock {
-  const elapsed =
-    clock.lastStartedAt === null ? 0 : (now - clock.lastStartedAt) / 1000;
-  return {
-    ...clock,
-    accumulated: Math.min(clock.accumulated + elapsed, clock.durationSeconds),
-    lastStartedAt,
   };
 }
 

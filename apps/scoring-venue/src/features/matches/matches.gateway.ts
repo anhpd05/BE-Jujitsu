@@ -12,10 +12,21 @@ import {
 import type { Server, Socket } from 'socket.io';
 import { DeskService } from '../desk/desk.service';
 import { isSeatPosition, JudgesService } from './judges.service';
-import { MatchesService } from './matches.service';
-import { parseRound, parseScoreUpdate, ScoresService } from './scores.service';
+import { MatchesService, parseMatchResult } from './matches.service';
+import {
+  parseConfirm,
+  parseRound,
+  parseScoreEdit,
+  parseScoreUpdate,
+  ScoresService,
+} from './scores.service';
 import { parseTimerCommand, TimersService } from './timers.service';
-import type { JudgeAck, TimerAck, TimerEvent } from './types/matches.types';
+import type {
+  JudgeAck,
+  RoundAck,
+  TimerAck,
+  TimerEvent,
+} from './types/matches.types';
 
 // Vai của tab: desk = bàn trọng tài chính, Tablet (cần token bàn); judge = máy giám định đã ghép ghế (token =
 // judgeId như MMA); pending = máy giám định đang nhập PIN; display = màn trình chiếu. pending và display không cần
@@ -27,6 +38,7 @@ type VenueRole = (typeof ROLES)[number];
 type SocketAck =
   | TimerAck
   | JudgeAck
+  | RoundAck
   | {
       ok: false;
       code:
@@ -268,6 +280,80 @@ export class MatchesGateway
       const round = parseRound(payload);
       if (!round) return { ok: false, code: 'COMMAND_INVALID' };
       return this.scoresService.reopen(client.data.judgeId, round);
+    });
+  }
+
+  // ── Hiệp và trận (bàn) ──
+
+  // Duyệt cả hiệp; máy của ghế bị bỏ qua được báo riêng (score_round_skipped như MMA) để hiện "phiếu không được tính".
+  @SubscribeMessage('score_approve')
+  scoreApprove(
+    @ConnectedSocket() client: Socket,
+    @MessageBody() payload: unknown,
+  ) {
+    return this.run(client, 'desk', 'score_approve', async () => {
+      const round = parseRound(payload);
+      if (!round) return { ok: false, code: 'COMMAND_INVALID' };
+      const result = await this.scoresService.approve(round);
+      if (!result.ok) return result;
+      const skipped = new Set(result.skipped);
+      for (const socket of await this.server.fetchSockets())
+        if (skipped.has(socket.data.judgeId))
+          socket.emit('score_round_skipped', { round });
+      return { ok: true };
+    });
+  }
+
+  @SubscribeMessage('score_edit')
+  scoreEdit(
+    @ConnectedSocket() client: Socket,
+    @MessageBody() payload: unknown,
+  ) {
+    return this.run(client, 'desk', 'score_edit', async () => {
+      const edit = parseScoreEdit(payload);
+      if (!edit) return { ok: false, code: 'COMMAND_INVALID' };
+      return this.scoresService.edit(edit);
+    });
+  }
+
+  @SubscribeMessage('confirm_round')
+  confirmRound(
+    @ConnectedSocket() client: Socket,
+    @MessageBody() payload: unknown,
+  ) {
+    return this.run(client, 'desk', 'confirm_round', async () => {
+      const confirm = parseConfirm(payload);
+      if (!confirm) return { ok: false, code: 'COMMAND_INVALID' };
+      return this.scoresService.confirm(confirm.round, confirm.confirmed);
+    });
+  }
+
+  // Payload {force?}: force = true tạo hiệp phụ dù trận chưa hòa (sau khi bàn xác nhận OT_CONFIRM_REQUIRED).
+  @SubscribeMessage('start_ot')
+  startOt(@ConnectedSocket() client: Socket, @MessageBody() payload: unknown) {
+    return this.run(client, 'desk', 'start_ot', () =>
+      this.matchesService.startOt(
+        (payload as { force?: unknown } | null)?.force === true,
+      ),
+    );
+  }
+
+  @SubscribeMessage('reset_all')
+  resetAll(@ConnectedSocket() client: Socket) {
+    return this.run(client, 'desk', 'reset_all', () =>
+      this.matchesService.resetAll(),
+    );
+  }
+
+  @SubscribeMessage('update_match_result')
+  updateMatchResult(
+    @ConnectedSocket() client: Socket,
+    @MessageBody() payload: unknown,
+  ) {
+    return this.run(client, 'desk', 'update_match_result', async () => {
+      const result = parseMatchResult(payload);
+      if (!result) return { ok: false, code: 'COMMAND_INVALID' };
+      return this.matchesService.updateResult(result);
     });
   }
 

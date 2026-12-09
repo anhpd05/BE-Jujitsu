@@ -26,7 +26,11 @@ const match: IDayPackageMatch = {
 
 describe('newMatchRecords', () => {
   it('hiệp 1, đồng hồ IDLE đủ giờ hiệp, chưa ghế nào, nhật ký một dòng', () => {
-    const records = newMatchRecords(match, new Date(2026, 11, 9, 9, 5, 7));
+    const records = newMatchRecords(
+      match,
+      new Date(2026, 11, 9, 9, 5, 7),
+      'open-a',
+    );
     expect(records.detail).toEqual({
       status: 'LIVE',
       current_round: 1,
@@ -35,6 +39,8 @@ describe('newMatchRecords', () => {
       has_ot: false,
       ot_round: null,
       judges: [],
+      open_id: 'open-a',
+      result: null,
     });
     expect(records.timer).toMatchObject({
       status: 'IDLE',
@@ -53,16 +59,33 @@ describe('newMatchRecords', () => {
 });
 
 describe('detailToHash / hashToDetail', () => {
-  it('đi một vòng HASH chuỗi vẫn giữ nguyên detail; HASH rỗng là chưa có trận', () => {
-    const { detail } = newMatchRecords(match, new Date());
+  it('đi một vòng HASH chuỗi vẫn giữ nguyên detail (cả kết quả trận); HASH rỗng là chưa có trận', () => {
+    const { detail } = newMatchRecords(match, new Date(), 'open-a');
     expect(hashToDetail(detailToHash(detail))).toEqual(detail);
+    const ended = {
+      ...detail,
+      status: 'ENDED' as const,
+      ot_round: 3,
+      result: {
+        win_corner: 'RED' as const,
+        result_type: 'KO' as const,
+        finish_round: 2,
+        finish_time: '1:45',
+        win_method_desc: null,
+      },
+    };
+    expect(hashToDetail(detailToHash(ended))).toEqual(ended);
     expect(hashToDetail({})).toBeNull();
   });
 });
 
 describe('toMatchView', () => {
   it('đồng hồ đang chạy: rem = durationSeconds − accumulated, t0 = lastStartedAt', () => {
-    const records = newMatchRecords(match, new Date(2026, 11, 9, 9, 5, 7));
+    const records = newMatchRecords(
+      match,
+      new Date(2026, 11, 9, 9, 5, 7),
+      'open-a',
+    );
     records.timer = {
       ...records.timer,
       status: 'RUNNING',
@@ -80,6 +103,7 @@ describe('toMatchView', () => {
       status: 'RUNNING',
       t0: 1_000_000,
       round: 1,
+      timerRound: 1,
       ot: false,
       rounds: { 1: {} },
       logs: [['09:05:07', 'Trọng tài chính', '—', 'Vào chấm trận #4']],
@@ -87,7 +111,7 @@ describe('toMatchView', () => {
   });
 
   it('ghế J1–J3 luôn đủ: ghế có người hiện tên (chưa chọn tên thì "Giám định J2"), online theo socket; phiếu theo ghế', () => {
-    const records = newMatchRecords(match, new Date());
+    const records = newMatchRecords(match, new Date(), 'open-a');
     records.detail.judges = [
       { judgeId: 'ju_T_10_aaaa0002', position: 2, pin: '123456', name: '' },
     ];
@@ -111,6 +135,59 @@ describe('toMatchView', () => {
       red: { td: 2, fin: 'TKO' },
       state: 'sent',
     });
+  });
+
+  it('hiệp đã duyệt lấy từ score:live: ghế được duyệt có điểm thắng đã chốt, ghế bị bỏ qua là "skipped", hiệp phụ có khóa "OT"', () => {
+    const records = newMatchRecords(match, new Date(), 'open-a');
+    records.detail = {
+      ...records.detail,
+      current_round: 3,
+      timer_round: 3,
+      has_ot: true,
+      ot_round: 3,
+      judges: [
+        { judgeId: 'ju_T_10_aaaa0001', position: 1, pin: '1', name: 'An' },
+      ],
+    };
+    // J3 đã bị gỡ khỏi ghế sau khi hiệp 1 được duyệt: điểm của J3 vẫn hiện.
+    records.live = {
+      1: {
+        round: 1,
+        isPublic: false,
+        confirmed: true,
+        judges: {
+          ju_T_10_aaaa0003: {
+            position: 3,
+            name: 'Bình',
+            red_takedown: '3',
+            red_winning_score: '8',
+            blue_winning_score: '10',
+          },
+        },
+        skipped: {
+          ju_T_10_aaaa0001: { position: 1, name: 'An', red_takedown: '0' },
+        },
+      },
+    };
+    records.sheets = {
+      3: {
+        ju_T_10_aaaa0001: { ...defaultSheet(), submitted: 'true' },
+      },
+    };
+    const view = toMatchView(records, new Set());
+    expect(Object.keys(view.rounds)).toEqual(['1', '2', 'OT']);
+    expect(view.rounds[1]).toEqual({
+      display: true,
+      J3: expect.objectContaining({
+        state: 'approved',
+        red: expect.objectContaining({ td: 3 }),
+        win: { red: 8, blue: 10 },
+      }),
+      J1: expect.objectContaining({ state: 'skipped' }),
+    });
+    expect(view.rounds[1].J1?.win).toBeUndefined();
+    expect(view.rounds.OT.J1?.state).toBe('sent');
+    expect(view).toMatchObject({ round: 3, timerRound: 3, ot: true });
   });
 });
 

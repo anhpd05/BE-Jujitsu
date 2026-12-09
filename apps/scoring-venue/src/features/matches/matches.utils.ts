@@ -23,14 +23,19 @@ import type {
   IClock,
   ICornerStats,
   IJudgeSeat,
+  ILiveJudgeEntry,
   IMatchDetail,
   IMatchRecords,
+  IMatchResult,
+  IMatchSnapshot,
   IMatchView,
   IOutboxOpen,
   IRoundTimer,
+  IScoreLiveRound,
   JudgePos,
   MedicalView,
   ScoreSheet,
+  ViewRound,
   ViewSheet,
 } from './types/matches.types';
 
@@ -44,6 +49,7 @@ export function canOpen(match: IDayPackageMatch): boolean {
 export function newMatchRecords(
   match: IDayPackageMatch,
   now: Date,
+  openId: string,
 ): IMatchRecords {
   return {
     matchId: match.id,
@@ -55,15 +61,23 @@ export function newMatchRecords(
       has_ot: false,
       ot_round: null,
       judges: [],
+      open_id: openId,
+      result: null,
     },
     timer: newRoundTimer(1, match.round_seconds),
-    medical: {
-      medicalRed: stoppedSubClock(MEDICAL_SECONDS),
-      medicalBlue: stoppedSubClock(MEDICAL_SECONDS),
-    },
+    medical: newMedical(),
     audit: [auditEntry(now, `Vào chấm trận #${match.bout ?? '?'}`)],
     sheets: {},
+    live: {},
     pending: [],
+  };
+}
+
+// Quỹ y tế mỗi góc đầy, chưa chạy.
+export function newMedical() {
+  return {
+    medicalRed: stoppedSubClock(MEDICAL_SECONDS),
+    medicalBlue: stoppedSubClock(MEDICAL_SECONDS),
   };
 }
 
@@ -92,6 +106,21 @@ function stoppedSubClock(seconds: number): IClock & { isRunning: boolean } {
   return { ...stoppedClock(seconds), isRunning: false };
 }
 
+// Dồn thời gian đã chạy vào accumulated, rồi đặt mốc bắt đầu mới (null = đứng).
+export function foldElapsed(
+  clock: IClock,
+  now: number,
+  lastStartedAt: number | null,
+): IClock {
+  const elapsed =
+    clock.lastStartedAt === null ? 0 : (now - clock.lastStartedAt) / 1000;
+  return {
+    ...clock,
+    accumulated: Math.min(clock.accumulated + elapsed, clock.durationSeconds),
+    lastStartedAt,
+  };
+}
+
 // Dòng nhật ký mặc định do trọng tài chính bấm.
 export function auditEntry(
   now: Date,
@@ -113,6 +142,8 @@ export function detailToHash(detail: IMatchDetail): Record<string, string> {
     has_ot: String(detail.has_ot),
     ot_round: detail.ot_round === null ? '' : String(detail.ot_round),
     judges: JSON.stringify(detail.judges),
+    open_id: detail.open_id,
+    result: detail.result === null ? '' : JSON.stringify(detail.result),
   };
 }
 
@@ -129,13 +160,16 @@ export function hashToDetail(
     has_ot: hash.has_ot === 'true',
     ot_round: hash.ot_round ? Number(hash.ot_round) : null,
     judges: JSON.parse(hash.judges) as IJudgeSeat[],
+    open_id: hash.open_id ?? '',
+    result: hash.result ? (JSON.parse(hash.result) as IMatchResult) : null,
   };
 }
 
 // ── Ghép các khóa thành hình dạng FE ──
 
 // Đồng hồ FE đếm bằng `rem − (now − t0) / 1000` với t0 chỉ có khi chạy; nên rem = durationSeconds − accumulated.
-// Ghế J1–J3 luôn đủ; `online`: máy giám định của ghế đang nối socket.
+// Ghế J1–J3 luôn đủ; `online`: máy giám định của ghế đang nối socket. Hiệp đã duyệt lấy điểm từ score:live (ghế đã
+// gỡ vẫn còn điểm), hiệp chưa duyệt lấy phiếu của ghế đang ngồi.
 export function toMatchView(
   records: IMatchRecords,
   online: ReadonlySet<string>,
@@ -147,12 +181,21 @@ export function toMatchView(
   const positions = Array.from({ length: JUDGE_SEAT_COUNT }, (_, i) => i + 1);
   const rounds: IMatchView['rounds'] = {};
   for (let round = 1; round <= detail.current_round; round++) {
-    rounds[round] = {};
-    for (const position of positions) {
-      const seat = seatAt(position);
-      const sheet = seat && records.sheets[round]?.[seat.judgeId];
-      if (sheet) rounds[round][judgePos(position)] = toViewSheet(sheet);
+    const live = records.live[round];
+    const view: ViewRound = live ? { display: live.confirmed } : {};
+    if (live) {
+      for (const entry of Object.values(live.judges))
+        view[judgePos(entry.position)] = liveSheet(entry, 'approved');
+      for (const entry of Object.values(live.skipped))
+        view[judgePos(entry.position)] = liveSheet(entry, 'skipped');
+    } else {
+      for (const position of positions) {
+        const seat = seatAt(position);
+        const sheet = seat && records.sheets[round]?.[seat.judgeId];
+        if (sheet) view[judgePos(position)] = toViewSheet(sheet);
+      }
     }
+    rounds[roundKey(detail, round)] = view;
   }
   return {
     matchId: String(records.matchId),
@@ -162,6 +205,7 @@ export function toMatchView(
     status: timer.status,
     t0: running ? timer.mainTimer.lastStartedAt : null,
     round: detail.current_round,
+    timerRound: detail.timer_round,
     otUsed: detail.has_ot,
     ot: detail.ot_round !== null && detail.timer_round === detail.ot_round,
     brk: {
@@ -202,7 +246,14 @@ export function toMatchView(
       entry.pos,
       entry.message,
     ]),
+    ended: detail.status === 'ENDED',
+    result: detail.result,
   };
+}
+
+// Khóa hiệp trên màn hình: hiệp phụ là "OT" (FE tách điểm hiệp phụ khỏi tổng các hiệp chính).
+function roundKey(detail: IMatchDetail, round: number): string {
+  return round === detail.ot_round ? 'OT' : String(round);
 }
 
 export function judgePos(position: number): JudgePos {
@@ -222,6 +273,59 @@ function toViewSheet(sheet: ScoreSheet): ViewSheet {
   };
 }
 
+// Ghế trong score:live; ghế được duyệt mang điểm thắng đã chốt (bàn có thể đã sửa bằng score_edit).
+function liveSheet(
+  entry: ILiveJudgeEntry,
+  state: 'approved' | 'skipped',
+): ViewSheet {
+  const sheet = liveFields(entry);
+  const view: ViewSheet = {
+    red: cornerStats(sheet, 'red'),
+    blue: cornerStats(sheet, 'blue'),
+    state,
+  };
+  if (state === 'approved')
+    view.win = {
+      red: Number(sheet.red_winning_score) || 0,
+      blue: Number(sheet.blue_winning_score) || 0,
+    };
+  return view;
+}
+
+// Một ghế trong score:live: chép trường điểm red_* / blue_* từ phiếu, kèm ghế và tên (như MMA).
+export function liveEntry(
+  seat: IJudgeSeat,
+  sheet: ScoreSheet,
+): ILiveJudgeEntry {
+  const entry: ILiveJudgeEntry = {
+    position: seat.position,
+    name: seat.name || `Giám định ${judgePos(seat.position)}`,
+  };
+  for (const [field, value] of Object.entries(sheet))
+    if (field.startsWith('red_') || field.startsWith('blue_'))
+      entry[field] = value;
+  return entry;
+}
+
+// Phần trường điểm của một ghế trong score:live, dạng HASH phiếu.
+export function liveFields(entry: ILiveJudgeEntry): ScoreSheet {
+  const sheet: ScoreSheet = {};
+  for (const [field, value] of Object.entries(entry))
+    if (field.startsWith('red_') || field.startsWith('blue_'))
+      sheet[field] = String(value);
+  return sheet;
+}
+
+// Đọc giá trị field `<round>` của score:live (chỉ venue ghi, luôn JSON.stringify của IScoreLiveRound).
+export function parseLiveRounds(
+  hash: Record<string, string>,
+): Record<number, IScoreLiveRound> {
+  const live: Record<number, IScoreLiveRound> = {};
+  for (const [round, json] of Object.entries(hash))
+    live[Number(round)] = JSON.parse(json) as IScoreLiveRound;
+  return live;
+}
+
 function toMedical(clock: IClock & { isRunning: boolean }): MedicalView {
   return {
     used: clock.accumulated,
@@ -239,17 +343,22 @@ export function openCommand(
   return {
     kind: 'open',
     matchId: match.id,
-    body: {
-      openId,
-      match: {
-        eventId: dayPackage.event_id,
-        bout: match.bout,
-        category: match.category_name,
-        round: match.round_label,
-        red: toSnapshotSide(match.red),
-        blue: toSnapshotSide(match.blue),
-      },
-    },
+    body: { openId, match: matchSnapshot(dayPackage, match) },
+  };
+}
+
+// Thông tin trận gửi kèm lệnh open, finish (writer dùng khi trận chưa có hồ sơ ở scoring).
+export function matchSnapshot(
+  dayPackage: IDayPackage,
+  match: IDayPackageMatch,
+): IMatchSnapshot {
+  return {
+    eventId: dayPackage.event_id,
+    bout: match.bout,
+    category: match.category_name,
+    round: match.round_label,
+    red: toSnapshotSide(match.red),
+    blue: toSnapshotSide(match.blue),
   };
 }
 

@@ -4,16 +4,25 @@ import type {
   IDayPackageMatch,
 } from '@org/messaging/scoring-competition.contract';
 import {
+  judgeScoreKey,
   OUTBOX_KEY,
   roundTimerKey,
   SLOT_MATCH_KEY,
 } from '../../common/constants';
 import type { DayPackageStore } from '../day-package/day-package.store';
 import { JudgesService } from './judges.service';
-import { MatchesService } from './matches.service';
+import {
+  MatchesService,
+  matchVerdict,
+  parseMatchResult,
+} from './matches.service';
 import { ScoresService } from './scores.service';
 import { TimersService } from './timers.service';
-import type { IRoundTimer } from './types/matches.types';
+import type {
+  IRoundTimer,
+  IScoreLiveRound,
+  OutboxItem,
+} from './types/matches.types';
 
 // Redis giả trong RAM, chỉ các lệnh feature matches dùng; multi() ghi khi exec().
 function fakeRedis() {
@@ -22,9 +31,22 @@ function fakeRedis() {
   const lists = new Map<string, string[]>();
   const listOf = (key: string) => lists.get(key) ?? [];
   const write = {
-    set: (key: string, value: string) => strings.set(key, value),
-    hSet: (key: string, value: Record<string, string>) =>
-      hashes.set(key, { ...hashes.get(key), ...value }),
+    set: (key: string, value: string, options?: { NX?: boolean }) => {
+      if (options?.NX && strings.has(key)) return null;
+      strings.set(key, value);
+      return 'OK';
+    },
+    hSet: (
+      key: string,
+      fieldOrValues: string | Record<string, string>,
+      value?: string,
+    ) =>
+      hashes.set(key, {
+        ...hashes.get(key),
+        ...(typeof fieldOrValues === 'string'
+          ? { [fieldOrValues]: value ?? '' }
+          : fieldOrValues),
+      }),
     del: (key: string) => {
       const existed = strings.has(key) || hashes.has(key) || lists.has(key);
       strings.delete(key);
@@ -56,6 +78,11 @@ function fakeRedis() {
       return strings.get(key) ?? null;
     },
     hGetAll: async (key: string) => ({ ...hashes.get(key) }),
+    hSet: async (
+      key: string,
+      fieldOrValues: string | Record<string, string>,
+      value?: string,
+    ) => write.hSet(key, fieldOrValues, value),
     del: async (key: string) => write.del(key),
     expire: async () => 1,
     async *scanIterator({ MATCH }: { MATCH: string }) {
@@ -120,8 +147,14 @@ function setup(redis = fakeRedis()) {
   return { redis, service, timers, judges, scores };
 }
 
-const timerOf = (redis: { strings: Map<string, string> }) =>
-  JSON.parse(redis.strings.get(roundTimerKey(21, 1)) ?? 'null') as IRoundTimer;
+const timerOf = (redis: { strings: Map<string, string> }, round = 1) =>
+  JSON.parse(
+    redis.strings.get(roundTimerKey(21, round)) ?? 'null',
+  ) as IRoundTimer;
+
+// Lệnh cuối trong outbox.
+const lastCommand = async (service: MatchesService) =>
+  (await service.outboxItems()).at(-1) as OutboxItem;
 
 describe('MatchesService.open', () => {
   it('mở trận: ghi các khóa trận, con trỏ sàn và đúng một lệnh open', async () => {
@@ -186,7 +219,7 @@ describe('TimersService (đồng hồ hiệp)', () => {
     expect(timerOf(redis).status).toBe('IDLE');
   });
 
-  it('bắt đầu rồi tới mốc: hẹn giờ tự chốt hết giờ, ghi nhật ký, báo tab', async () => {
+  it('bắt đầu rồi tới mốc: hẹn giờ tự chốt hết giờ, đồng hồ sang hiệp 2 (bảng điểm vẫn hiệp 1), báo tab', async () => {
     jest.useFakeTimers({ now: 1_000_000 });
     const { redis, service, timers } = setup();
     const changed = jest.fn();
@@ -203,9 +236,47 @@ describe('TimersService (đồng hồ hiệp)', () => {
       mainTimer: { lastStartedAt: null, accumulated: 180 },
     });
     const { state } = await service.stateEvent();
-    expect(state?.logs[0][3]).toBe('Hết giờ hiệp 1');
+    expect(state?.logs.slice(0, 2).map((line) => line[3])).toEqual([
+      'Đồng hồ sang hiệp 2',
+      'Hết giờ hiệp 1',
+    ]);
+    expect(state).toMatchObject({
+      round: 1,
+      timerRound: 2,
+      status: 'IDLE',
+      rem: 180,
+    });
+    // Nút đồng hồ giờ nhắm hiệp 2; lệnh còn nhắm hiệp 1 bị từ chối.
+    expect(await timers.command(target, { type: 'timer_start' })).toEqual({
+      ok: false,
+      code: 'STALE_COMMAND',
+    });
     // open, start, hết giờ
     expect(changed).toHaveBeenCalledTimes(3);
+    timers.onModuleDestroy();
+  });
+
+  it('hết giờ hiệp chính cuối: đồng hồ đứng STOPPED, không sang hiệp mới', async () => {
+    const { redis, service, timers } = setup();
+    await service.open(21, 'open-a');
+    const toRound2 = await timers.command(target, {
+      type: 'timer_adjust',
+      seconds: -180,
+    });
+    expect(toRound2).toEqual({ ok: true });
+    // Đang đứng thì kéo về 0 chỉ dừng ở 0; bắt đầu rồi kéo về 0 mới là hết giờ.
+    await timers.command(target, { type: 'timer_start' });
+    await timers.command(target, { type: 'timer_adjust', seconds: -1 });
+    expect((await service.stateEvent()).state?.timerRound).toBe(2);
+    const round2 = { matchId: 21, round: 2 };
+    await timers.command(round2, { type: 'timer_start' });
+    await timers.command(round2, { type: 'timer_adjust', seconds: -180 });
+    expect(timerOf(redis, 2).status).toBe('STOPPED');
+    expect(redis.strings.has(roundTimerKey(21, 3))).toBe(false);
+    expect((await service.stateEvent()).state).toMatchObject({
+      timerRound: 2,
+      status: 'STOPPED',
+    });
     timers.onModuleDestroy();
   });
 
@@ -353,5 +424,324 @@ describe('JudgesService + ScoresService (ghép ghế, phiếu điểm)', () => {
         value: 1,
       }),
     ).toEqual({ ok: true });
+  });
+});
+
+describe('Duyệt hiệp, sửa điểm, màn chiếu, hiệp phụ, đặt lại, kết quả', () => {
+  async function seated() {
+    const ctx = setup();
+    await ctx.service.open(21, 'open-a');
+    const seatAt = async (position: number) => {
+      const { pin, judgeId } = await ctx.judges.createPin();
+      const submitted = await ctx.judges.submitPin(
+        `s-${position}`,
+        pin,
+        position,
+      );
+      if (!('pendingToken' in submitted)) throw new Error('PIN bị từ chối');
+      await ctx.judges.approve(submitted.pendingToken);
+      return judgeId;
+    };
+    return { ...ctx, j1: await seatAt(1), j2: await seatAt(2) };
+  }
+
+  // Ghế chấm một trường rồi gửi phiếu hiệp `round`.
+  async function score(
+    scores: ScoresService,
+    judgeId: string,
+    round: number,
+    field: string,
+    value: number,
+  ) {
+    await scores.scoreUpdate(judgeId, { round, field, value });
+    await scores.submit(judgeId, round);
+  }
+
+  it('duyệt hiệp 1: ghế đã gửi được duyệt, ghế chưa gửi bị bỏ qua, bảng điểm sang hiệp 2, xếp lệnh round', async () => {
+    const { service, scores, j1, j2 } = await seated();
+    await score(scores, j1, 1, 'red_takedown', 3);
+    expect(await scores.approve(1)).toEqual({ ok: true, skipped: [j2] });
+
+    const { state } = await service.stateEvent();
+    expect(state?.round).toBe(2);
+    expect(state?.rounds[1]).toMatchObject({
+      display: false,
+      J1: { state: 'approved', red: { td: 3 }, win: { red: 10, blue: 9 } },
+      J2: { state: 'skipped' },
+    });
+    expect(state?.logs[0][3]).toBe('Duyệt điểm hiệp 1: J1 · bỏ qua J2');
+    expect(await lastCommand(service)).toMatchObject({
+      kind: 'round',
+      matchId: 21,
+      round: 1,
+      body: {
+        openId: 'open-a',
+        judges: [
+          { seat: 'J1', skipped: false, red: { takedown: 3, winning: 10 } },
+          { seat: 'J2', skipped: true },
+        ],
+      },
+    });
+
+    // Duyệt lại hiệp 1, duyệt trước hiệp 3, ghế bị bỏ qua gửi phiếu hiệp 1: đều bị từ chối.
+    expect(await scores.approve(1)).toEqual({
+      ok: false,
+      code: 'ROUND_APPROVED',
+    });
+    expect(await scores.approve(3)).toEqual({
+      ok: false,
+      code: 'ROUND_NOT_CURRENT',
+    });
+    expect(await scores.submit(j2, 1)).toEqual({
+      ok: false,
+      code: 'ROUND_STALE',
+    });
+  });
+
+  it('ghế đã gửi rồi mở lại mà chưa gửi lại: duyệt thì nộp thay bản mới nhất', async () => {
+    const { service, scores, j1 } = await seated();
+    await score(scores, j1, 1, 'red_takedown', 1);
+    await scores.reopen(j1, 1);
+    await scores.scoreUpdate(j1, { round: 1, field: 'red_takedown', value: 4 });
+    await scores.approve(1);
+    const { state } = await service.stateEvent();
+    expect(state?.rounds[1].J1).toMatchObject({
+      state: 'approved',
+      red: { td: 4 },
+    });
+  });
+
+  it('hiệp chính cuối đã duyệt: bảng điểm đứng ở hiệp cuối, ghế bị bỏ qua không ghi thêm được', async () => {
+    const { service, scores, j1, j2 } = await seated();
+    await scores.approve(1);
+    await score(scores, j1, 2, 'red_striking', 2);
+    await scores.approve(2);
+    expect((await service.stateEvent()).state?.round).toBe(2);
+    expect(
+      await scores.scoreUpdate(j2, {
+        round: 2,
+        field: 'red_striking',
+        value: 1,
+      }),
+    ).toEqual({ ok: false, code: 'SHEET_APPROVED' });
+    expect(await scores.approve(2)).toEqual({
+      ok: false,
+      code: 'ROUND_APPROVED',
+    });
+  });
+
+  it('chưa ghế nào → NO_JUDGES', async () => {
+    const { service, scores } = setup();
+    await service.open(21, 'open-a');
+    expect(await scores.approve(1)).toEqual({ ok: false, code: 'NO_JUDGES' });
+  });
+
+  it('sửa điểm thắng ghế đã duyệt: màn hình, phiếu, lệnh round gửi lại đều theo điểm mới', async () => {
+    const { redis, service, scores, j1 } = await seated();
+    await score(scores, j1, 1, 'red_takedown', 3);
+    await scores.approve(1);
+    expect(await scores.edit({ round: 1, position: 1, red: 8 })).toEqual({
+      ok: true,
+    });
+    const { state } = await service.stateEvent();
+    expect(state?.rounds[1].J1?.win).toEqual({ red: 8, blue: 9 });
+    expect(state?.logs[0][3]).toBe('Sửa điểm J1 hiệp 1: 10-9 → 8-9');
+    expect(
+      (await redis.hGetAll(judgeScoreKey(21, 1, j1))).red_winning_score,
+    ).toBe('8');
+    expect(await lastCommand(service)).toMatchObject({
+      kind: 'round',
+      round: 1,
+      body: { judges: [{ seat: 'J1', red: { winning: 8 } }, { seat: 'J2' }] },
+    });
+    expect(await scores.edit({ round: 1, position: 2, red: 8 })).toEqual({
+      ok: false,
+      code: 'SEAT_NOT_APPROVED',
+    });
+    expect(await scores.edit({ round: 2, position: 1, red: 8 })).toEqual({
+      ok: false,
+      code: 'ROUND_NOT_APPROVED',
+    });
+  });
+
+  it('bật màn chiếu chỉ cho hiệp đã duyệt', async () => {
+    const { service, scores } = await seated();
+    await scores.approve(1);
+    expect(await scores.confirm(1, true)).toEqual({ ok: true });
+    expect((await service.stateEvent()).state?.rounds[1].display).toBe(true);
+    expect(await scores.confirm(2, true)).toEqual({
+      ok: false,
+      code: 'ROUND_NOT_APPROVED',
+    });
+  });
+
+  it('hiệp phụ: cần duyệt hiệp chính cuối; chưa hòa thì hỏi lại; force thì tạo, chỉ một lần', async () => {
+    const { service, scores, j1 } = await seated();
+    await score(scores, j1, 1, 'red_takedown', 3);
+    await scores.approve(1);
+    expect(await service.startOt(false)).toEqual({
+      ok: false,
+      code: 'ROUNDS_NOT_APPROVED',
+    });
+    await scores.approve(2);
+    // J1 nghiêng đỏ, J2 bị bỏ qua cả hai hiệp: 1/1 phiếu là đa số → đỏ thắng, chưa hòa.
+    expect(await service.startOt(false)).toEqual({
+      ok: false,
+      code: 'OT_CONFIRM_REQUIRED',
+      verdict: 'RED',
+      redVotes: 1,
+      blueVotes: 0,
+      drawVotes: 0,
+    });
+    expect(await service.startOt(true)).toEqual({ ok: true });
+    const { state } = await service.stateEvent();
+    expect(state).toMatchObject({
+      round: 3,
+      timerRound: 3,
+      ot: true,
+      otUsed: true,
+      base: 60,
+      status: 'IDLE',
+    });
+    expect(Object.keys(state?.rounds ?? {})).toEqual(['1', '2', 'OT']);
+    expect(await service.startOt(true)).toEqual({
+      ok: false,
+      code: 'OT_ALREADY_USED',
+    });
+  });
+
+  it('đặt lại toàn trận: về hiệp 1 đủ giờ, xoá phiếu; đã duyệt hiệp nào thì từ chối', async () => {
+    const { redis, service, scores, timers, j1 } = await seated();
+    await scores.scoreUpdate(j1, { round: 1, field: 'red_takedown', value: 2 });
+    await timers.command(
+      { matchId: 21, round: 1 },
+      { type: 'timer_adjust', seconds: -30 },
+    );
+    expect(await service.resetAll()).toEqual({ ok: true });
+    expect(timerOf(redis)).toMatchObject({
+      status: 'IDLE',
+      mainTimer: { durationSeconds: 180, accumulated: 0 },
+    });
+    expect(await redis.hGetAll(judgeScoreKey(21, 1, j1))).toEqual({});
+    expect((await service.stateEvent()).state?.logs[0][3]).toBe(
+      'Đặt lại toàn trận',
+    );
+
+    await scores.approve(1);
+    expect(await service.resetAll()).toEqual({
+      ok: false,
+      code: 'ROUNDS_APPROVED',
+    });
+  });
+
+  it('kết quả trận: ENDED, dừng đồng hồ, xếp lệnh finish; sau đó mọi lệnh chấm bị từ chối, bàn mở được trận khác', async () => {
+    const { redis, service, scores, timers, j1 } = await seated();
+    await timers.command({ matchId: 21, round: 1 }, { type: 'timer_start' });
+    const result = parseMatchResult({
+      win_corner: 'RED',
+      result_type: 'KO',
+      finish_round: 1,
+      finish_time: '1:45',
+      win_method_desc: '',
+    });
+    if (!result) throw new Error('payload hợp lệ bị từ chối');
+    expect(await service.updateResult(result)).toEqual({ ok: true });
+
+    const { state } = await service.stateEvent();
+    expect(state).toMatchObject({ ended: true, result, status: 'PAUSED' });
+    expect(timerOf(redis).mainTimer.lastStartedAt).toBeNull();
+    expect(await lastCommand(service)).toEqual({
+      kind: 'finish',
+      matchId: 21,
+      body: {
+        openId: 'open-a',
+        winCorner: 'RED',
+        resultType: 'KO',
+        finishRound: 1,
+        finishTime: '1:45',
+        description: null,
+        match: expect.objectContaining({ eventId: 10, bout: 21 }),
+      },
+    });
+    expect(
+      await timers.command({ matchId: 21, round: 1 }, { type: 'timer_start' }),
+    ).toEqual({ ok: false, code: 'MATCH_ENDED' });
+    expect(
+      await scores.scoreUpdate(j1, {
+        round: 1,
+        field: 'red_takedown',
+        value: 1,
+      }),
+    ).toEqual({ ok: false, code: 'MATCH_ENDED' });
+    expect(await service.updateResult(result)).toEqual({
+      ok: false,
+      code: 'MATCH_ENDED',
+    });
+    await expect(service.open(24, 'open-b')).resolves.toMatchObject({
+      matchId: '24',
+      ended: false,
+    });
+    timers.onModuleDestroy();
+  });
+});
+
+describe('parseMatchResult', () => {
+  it('win_corner bắt buộc; trường khác thiếu thì null; sai giới hạn FinishMatchDto thì từ chối', () => {
+    expect(parseMatchResult({ win_corner: 'BLUE' })).toEqual({
+      win_corner: 'BLUE',
+      result_type: null,
+      finish_round: null,
+      finish_time: null,
+      win_method_desc: null,
+    });
+    expect(parseMatchResult({ win_corner: 'GREEN' })).toBeNull();
+    expect(
+      parseMatchResult({ win_corner: 'RED', result_type: 'POINTS' }),
+    ).toBeNull();
+    expect(
+      parseMatchResult({ win_corner: 'RED', finish_round: 21 }),
+    ).toBeNull();
+    expect(
+      parseMatchResult({ win_corner: 'RED', finish_time: '145' }),
+    ).toBeNull();
+  });
+});
+
+describe('matchVerdict (tallyVerdict của MMA)', () => {
+  const round = (
+    n: number,
+    scores: Record<string, [number, number]>,
+  ): IScoreLiveRound => ({
+    round: n,
+    isPublic: false,
+    confirmed: false,
+    skipped: {},
+    judges: Object.fromEntries(
+      Object.entries(scores).map(([judgeId, [red, blue]], i) => [
+        judgeId,
+        {
+          position: i + 1,
+          name: '',
+          red_winning_score: String(red),
+          blue_winning_score: String(blue),
+        },
+      ]),
+    ),
+  });
+
+  it('cộng điểm từng giám định qua các hiệp; một góc thắng khi quá nửa số giám định', () => {
+    const live = {
+      1: round(1, { a: [10, 9], b: [9, 10], c: [10, 10] }),
+      2: round(2, { a: [10, 9], b: [9, 10], c: [10, 9] }),
+    };
+    // a đỏ, b xanh, c đỏ → 2/3 đỏ.
+    expect(matchVerdict(live, 2)).toEqual({
+      verdict: 'RED',
+      redVotes: 2,
+      blueVotes: 1,
+      drawVotes: 0,
+    });
+    // Chỉ hiệp 1: a đỏ, b xanh, c hòa → không ai quá nửa → hòa.
+    expect(matchVerdict(live, 1).verdict).toBe('DRAW');
   });
 });
