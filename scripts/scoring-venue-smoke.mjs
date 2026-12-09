@@ -396,26 +396,28 @@ async function demo(key, eventId, day, id) {
   const token = await loginAdmin();
   const all = await readEventMatches(eventId, token);
   const matches = packageMatches(result);
+  // Ưu tiên trận KO có vòng sau (kiểm được người thắng đi tiếp); hết trận KO thì lấy trận chờ đấu đủ hai góc bất kỳ
+  // (chung kết, vòng tròn), khi đó bước `next` in SKIP.
   const picked =
     id === undefined
-      ? matches.find((match) => readyMatch(match) && isKoMatch(match.id, all))
+      ? (matches.find(
+          (match) => readyMatch(match) && isKoMatch(match.id, all),
+        ) ?? matches.find(readyMatch))
       : matches.find((match) => match.id === id);
   if (!picked)
     return fail(
       'pick',
       id === undefined
-        ? 'không có trận KO đủ hai góc'
+        ? 'không có trận chờ đấu đủ hai góc'
         : `không có trận ${id} trong gói ngày`,
     );
   if (
     id !== undefined &&
     picked.status !== 'FINISHED' &&
-    (!isKoMatch(picked.id, all) || !picked.red.known || !picked.blue.known)
+    (!picked.red.known || !picked.blue.known)
   )
-    return fail(
-      'pick',
-      `trận ${picked.id} không đủ hai góc hoặc không có vòng sau để kiểm PASS next`,
-    );
+    return fail('pick', `trận ${picked.id} chưa đủ hai góc`);
+  const hasNextRound = isKoMatch(picked.id, all);
   console.log(`DEMO bout=${picked.bout} matchId=${picked.id}`);
 
   const matchId = picked.id;
@@ -479,26 +481,34 @@ async function demo(key, eventId, day, id) {
     );
   pass('finish', describeMatch(finished));
 
-  // Đọc lại bracket sau khi E1 ghi kết quả. Không SKIP: demo phải chứng minh người thắng đi tiếp.
-  const winnerId = finished.red_registration_id;
-  const updated = await readEventMatches(eventId, token);
-  const next =
-    winnerId != null &&
-    updated.find(
-      (other) =>
-        isLaterKnockout(finished, other) &&
-        (other.red_registration_id === winnerId ||
-          other.blue_registration_id === winnerId),
-    );
-  if (!next)
-    return fail(
+  // Đọc lại bracket sau khi E1 ghi kết quả: trận có vòng sau thì người thắng phải đi tiếp. Chung kết và vòng tròn không
+  // đẩy ai đi đâu nên SKIP.
+  if (!hasNextRound) {
+    skip(
       'next',
-      `không thấy hồ sơ ${winnerId} ở vòng sau cùng hạng mục`,
+      `trận ${matchId} không có vòng sau (chung kết hoặc vòng tròn)`,
     );
-  pass(
-    'next',
-    `hồ sơ ${winnerId} đã vào trận ${next.id} #${next.bout} ${next.round_label}`,
-  );
+  } else {
+    const winnerId = finished.red_registration_id;
+    const updated = await readEventMatches(eventId, token);
+    const next =
+      winnerId != null &&
+      updated.find(
+        (other) =>
+          isLaterKnockout(finished, other) &&
+          (other.red_registration_id === winnerId ||
+            other.blue_registration_id === winnerId),
+      );
+    if (!next)
+      return fail(
+        'next',
+        `không thấy hồ sơ ${winnerId} ở vòng sau cùng hạng mục`,
+      );
+    pass(
+      'next',
+      `hồ sơ ${winnerId} đã vào trận ${next.id} #${next.bout} ${next.round_label}`,
+    );
+  }
 
   if (
     !checkResponse(

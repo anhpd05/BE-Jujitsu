@@ -392,11 +392,12 @@ node scripts/scoring-venue-smoke.mjs demo 11 1                # cả kịch bả
   `apps/scoring/.env`. `API_URL` mặc định `http://localhost:3100/api`; vào production đặt
   `API_URL=https://api.anhpddev.com/api`. Các lệnh `lookup`, `show`, `find` đăng nhập admin bằng
   `SEED_SUPER_ADMIN_EMAIL`, `SEED_SUPER_ADMIN_PASSWORD` ở `apps/identity/.env`.
-- `demo` chọn một trận KO đủ hai góc (có vòng sau để kiểm người thắng đi tiếp), rồi chạy: kiểm 401 không khóa (`auth`)
+- `demo` ưu tiên trận KO đủ hai góc có vòng sau (để kiểm người thắng đi tiếp); hết trận như vậy thì lấy trận chờ đấu đủ
+  hai góc bất kỳ (chung kết, vòng tròn) và bước `next` in `SKIP`. Kịch bản: kiểm 401 không khóa (`auth`)
   → tải gói ngày (`package`) → mở trận bằng `openId` A (`open`; trận thành "Đang đấu", `fighting`; script nghỉ 20 giây để
   bạn mở màn FE xem) → gửi hiệp 1 bằng mã A → mở lại bằng mã B (`reopen`; phiếu của A bị xóa, `reopen-cleared`) → gửi hiệp
   bằng mã A (`stale`, 409 `STALE_OPEN_ID`) → gửi hiệp 1, 2 bằng mã B → tra phiếu `live` (`lookup-live`) → chốt (`finish`,
-  trận `FINISHED`; `next`: người thắng sang trận sau) → gửi lại lệnh chốt (`resend`) → gửi kết quả khác
+  trận `FINISHED`; `next`: người thắng sang trận sau, hoặc `SKIP` khi không có vòng sau) → gửi lại lệnh chốt (`resend`) → gửi kết quả khác
   (`changed-result-rejected`, 409 `RESULT_ALREADY_RECORDED`) → kết quả không đổi (`resend-unchanged`) → tra phiếu
   `archive` (`lookup-archive`). Mỗi bước in `PASS` hoặc `FAIL`.
 - **Cảnh báo:** `demo` (và `finish`) **chốt kết quả thật** của một trận trên DB đang nối, không quay lại được. Chỉ chạy với
