@@ -69,6 +69,8 @@ export class MatchesService {
   }
 
   // Hủy mở trận: S1 trước; hồ sơ chỉ bị xóa phiếu khi đúng mã và chưa có kết quả.
+  // Trận đã xong (vd. BTC nhập kết quả tay trên CMS khi đang đấu, competition giữ nguyên openId) thì competition không
+  // hủy, nên scoring cũng không được xóa phiếu: trả 409 như `open`.
   async abort(
     matchId: number,
     dto: AbortMatchDto,
@@ -77,6 +79,8 @@ export class MatchesService {
       matchId,
       openId: dto.openId,
     });
+    if (reply.status === 'FINISHED')
+      throw new ConflictException('MATCH_ALREADY_FINISHED');
     await this.writeAbort(matchId, dto.openId);
     return reply;
   }

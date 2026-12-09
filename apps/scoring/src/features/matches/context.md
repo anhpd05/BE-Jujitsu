@@ -45,7 +45,8 @@ Laptop sân không bao giờ gọi thẳng competition.
   `open` bằng mã mới xóa phiếu của lần mở cũ. `rounds` chưa có hồ sơ → 404 `MATCH_NOT_OPENED`.
 - **`open` ghi Mongo chỉ khi** S1 trả trận `FIGHTING` đúng `openId`; trận `FINISHED` hoặc hồ sơ đã có kết quả →
   409 `MATCH_ALREADY_FINISHED`, không xóa gì. S1 `match.start` với trận đã xong **không báo lỗi**, nên writer phải tự kiểm.
-- **`abort`** chỉ xóa phiếu và mã khi hồ sơ đúng `openId` và chưa có kết quả; còn lại bỏ qua, không lỗi.
+- **`abort`** chỉ xóa phiếu và mã khi hồ sơ đúng `openId` và chưa có kết quả; S1 báo trận `FINISHED` → 409
+  `MATCH_ALREADY_FINISHED`, không xóa gì; còn lại bỏ qua, không lỗi.
 - **Kết quả đầu tiên của một lần mở là cố định:** `finish` gửi lại y hệt (đủ 5 trường) → 200 và gửi E1 lại (competition bỏ
   qua tin trùng); gửi khác → 409 `RESULT_ALREADY_RECORDED`, không gửi E1. `finish` cho trận chưa có hồ sơ vẫn nhận (tạo
   hồ sơ từ `match`).

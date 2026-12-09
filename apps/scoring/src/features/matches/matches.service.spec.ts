@@ -297,6 +297,15 @@ describe('MatchesService', () => {
         result: null,
       });
     });
+
+    it('abort: S1 báo trận đã FINISHED → 409, không xóa phiếu', async () => {
+      competition.abort.mockResolvedValue(reply('FINISHED', 'a'));
+      await expect(service.abort(7, { openId: 'a' })).rejects.toMatchObject({
+        status: 409,
+        message: 'MATCH_ALREADY_FINISHED',
+      });
+      expect(model.updateOne).not.toHaveBeenCalled();
+    });
   });
 
   describe('tra phiếu', () => {
