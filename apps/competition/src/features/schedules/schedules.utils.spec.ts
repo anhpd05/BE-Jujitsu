@@ -1,8 +1,12 @@
 import { ConflictException, NotFoundException } from '@nestjs/common';
-import type { IDayPackageRow } from '../matches/types/matches.types';
+import type {
+  IDayPackageRow,
+  IPublicScheduleRow,
+} from '../matches/types/matches.types';
 import {
   assertStartedSlotsUnchanged,
   buildDayPackage,
+  buildPublicSchedule,
   buildScheduleWarnings,
   numberPublishedBouts,
   selectMatchesToPublish,
@@ -12,6 +16,7 @@ import type {
   IBoutNumberingResult,
   IBoutNumberingSlot,
   IDayPackageSlotInput,
+  IPublicScheduleSlotInput,
   IPublishCandidate,
   IScheduleBoard,
   IStoredSlot,
@@ -552,5 +557,173 @@ describe('buildDayPackage', () => {
         rows: [packageRow(20, 2, 0), packageRow(30, null, null)],
       }),
     ).toThrow(new ConflictException('DAY_NOT_PUBLISHED'));
+  });
+});
+
+const PUBLIC_EVENT = {
+  id: 9,
+  name: 'Giải thử',
+  startTime: new Date('2026-11-22T01:00:00.000Z'),
+  status: 'UPCOMING' as const,
+  schedulePublishedAt: new Date('2026-12-09T08:07:23.020Z'),
+};
+
+// Sàn khi dựng lịch công khai: mặc định Sàn 1 ngày 1, 14:30, mỗi trận 15 phút, không nghỉ, không trễ.
+function publicSlot(
+  overrides: Partial<IPublicScheduleSlotInput> = {},
+): IPublicScheduleSlotInput {
+  return {
+    id: 1,
+    name: 'Sàn 1',
+    dayNumber: 1,
+    date: '2026-11-22',
+    startTime: '14:30:00',
+    matchMinutes: 15,
+    restMinutes: 0,
+    delayMinutes: 0,
+    displayOrder: 0,
+    ...overrides,
+  };
+}
+
+// Trận đã công bố ở sàn `slotId`, vị trí `queuePosition`; hai góc đã có người.
+function publicRow(
+  id: number,
+  slotId: number | null,
+  queuePosition: number | null,
+  overrides: Partial<IPublicScheduleRow['match']> = {},
+): IPublicScheduleRow {
+  return {
+    slotId,
+    queuePosition,
+    match: {
+      id,
+      bout: id,
+      round_label: 'Tứ kết',
+      category_name: 'Jiu-Jitsu Gi Nam 62kg',
+      discipline: 'Jiu-Jitsu Gi',
+      gender: 'M',
+      weight_class: '62',
+      age_group: 'O18',
+      status: 'SCHEDULED',
+      win_corner: null,
+      result_type: null,
+      red: { name: 'Đỏ', year: '2005', club_short: 'DNA' },
+      blue: { name: 'Xanh', year: '2009', club_short: 'KHO' },
+      red_feeder_bout: null,
+      blue_feeder_bout: null,
+      ...overrides,
+    },
+  };
+}
+
+describe('buildPublicSchedule', () => {
+  it('2 ngày, 2 sàn: ngày tăng dần, sàn theo thứ tự hiển thị, trận theo hàng chờ, giờ có trễ và nghỉ, giờ kết thúc', () => {
+    const result = buildPublicSchedule({
+      event: PUBLIC_EVENT,
+      slots: [
+        publicSlot({ id: 3, dayNumber: 2, date: '2026-11-23' }),
+        publicSlot({ id: 1, name: 'Sàn 1', displayOrder: 1 }),
+        publicSlot({
+          id: 2,
+          name: 'Sàn 2',
+          displayOrder: 0,
+          delayMinutes: 10,
+          restMinutes: 5,
+        }),
+      ],
+      rows: [
+        publicRow(12, 2, 1),
+        publicRow(11, 2, 0),
+        publicRow(10, 1, 0),
+        publicRow(30, 3, 0),
+      ],
+    });
+    expect(result.days.map((day) => [day.day, day.date])).toEqual([
+      [1, '2026-11-22'],
+      [2, '2026-11-23'],
+    ]);
+    const [firstDay, secondDay] = result.days;
+    expect(firstDay.slots.map((item) => item.name)).toEqual(['Sàn 2', 'Sàn 1']);
+    const [floorTwo, floorOne] = firstDay.slots;
+    // Sàn 2: bắt đầu 14:30 trễ 10 phút → 14:40; trận kế sau 15 + 5 phút nghỉ → 15:00.
+    expect(floorTwo.matches.map((match) => [match.id, match.time])).toEqual([
+      [11, '14:40'],
+      [12, '15:00'],
+    ]);
+    expect(floorTwo.start_time).toBe('14:30');
+    expect(floorTwo.end_time).toBe('15:15');
+    expect(floorOne.matches.map((match) => match.time)).toEqual(['14:30']);
+    expect(floorOne.end_time).toBe('14:45');
+    expect(secondDay.slots[0].matches.map((match) => match.id)).toEqual([30]);
+    expect(result).toMatchObject({
+      not_published: false,
+      event: {
+        id: 9,
+        start_time: '2026-11-22T01:00:00.000Z',
+        schedule_published_at: '2026-12-09T08:07:23.020Z',
+      },
+    });
+  });
+
+  it('sàn không có trận có giờ kết thúc bằng giờ bắt đầu; trận trên sàn không còn trong danh sách bị bỏ', () => {
+    const result = buildPublicSchedule({
+      event: PUBLIC_EVENT,
+      slots: [publicSlot({ id: 1 })],
+      rows: [publicRow(50, 99, 0)],
+    });
+    expect(result.days[0].slots[0]).toMatchObject({
+      start_time: '14:30',
+      end_time: '14:30',
+      matches: [],
+    });
+  });
+
+  it('góc trống giữ null cùng số trận nguồn (null nếu trận nguồn chưa có số)', () => {
+    const result = buildPublicSchedule({
+      event: PUBLIC_EVENT,
+      slots: [publicSlot()],
+      rows: [
+        publicRow(10, 1, 0, {
+          red: null,
+          blue: null,
+          red_feeder_bout: 3,
+          blue_feeder_bout: null,
+        }),
+      ],
+    });
+    expect(result.days[0].slots[0].matches[0]).toMatchObject({
+      red: null,
+      blue: null,
+      red_feeder_bout: 3,
+      blue_feeder_bout: null,
+    });
+  });
+
+  it('trận đang đấu vào live_match_ids, trận chờ và đã xong thì không', () => {
+    const result = buildPublicSchedule({
+      event: PUBLIC_EVENT,
+      slots: [publicSlot()],
+      rows: [
+        publicRow(10, 1, 0, { status: 'FINISHED' }),
+        publicRow(11, 1, 1, { status: 'FIGHTING' }),
+        publicRow(12, 1, 2),
+      ],
+    });
+    expect(result.live_match_ids).toEqual([11]);
+  });
+
+  it('giải chưa công bố lần nào → not_published, không có ngày, không có trận đang đấu', () => {
+    const result = buildPublicSchedule({
+      event: { ...PUBLIC_EVENT, schedulePublishedAt: null },
+      slots: [publicSlot()],
+      rows: [publicRow(10, 1, 0, { status: 'FIGHTING' })],
+    });
+    expect(result).toMatchObject({
+      not_published: true,
+      days: [],
+      live_match_ids: [],
+      event: { schedule_published_at: null },
+    });
   });
 });

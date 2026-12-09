@@ -19,17 +19,23 @@ import { compareCategories } from '../categories/category-order';
 import { Event } from '../events/entities/event.entity';
 import { Match } from '../matches/entities/match.entity';
 import { MatchesService } from '../matches/matches.service';
-import { formatRoundLabel, toDayPackageRow } from '../matches/matches.utils';
+import {
+  formatRoundLabel,
+  toDayPackageRow,
+  toPublicScheduleRow,
+} from '../matches/matches.utils';
 import type { PublishScheduleDto } from './dto/publish-schedule.dto';
 import { Slot } from './entities/slot.entity';
 import {
   assertStartedSlotsUnchanged,
   buildDayPackage,
+  buildPublicSchedule,
   buildScheduleWarnings,
   numberPublishedBouts,
   selectMatchesToPublish,
 } from './schedules.utils';
 import type {
+  IPublicSchedule,
   IPublishResult,
   IScheduleBoard,
   IScheduleView,
@@ -107,6 +113,29 @@ export class SchedulesService {
       day,
       slots,
       rows: views.map(toDayPackageRow),
+    });
+  }
+
+  // Lịch đã công bố của giải cho trang công khai (không cần đăng nhập). Giải ẩn hoặc không có → 404 EVENT_NOT_FOUND.
+  async getPublicSchedule(eventId: number): Promise<IPublicSchedule> {
+    // Bước 1: chỉ giải đang hiện; giải ẩn trả 404 như giải không có, không lộ giải ẩn có tồn tại.
+    const event = await this.events.findOneBy({ id: eventId, isPublic: true });
+    if (!event) throw new NotFoundException('EVENT_NOT_FOUND');
+    // Bước 2: giải chưa công bố lần nào thì trả khung trống, khỏi đọc sàn và trận.
+    if (event.schedulePublishedAt === null) {
+      return buildPublicSchedule({ event, slots: [], rows: [] });
+    }
+    // Bước 3: lấy sàn của giải và các trận đã có sàn (cột slot_id, không phải cột nháp; trận BYE không có sàn).
+    const slots = await this.slots.find({ where: { eventId } });
+    const views = await this.matchesService.findMatchViews({
+      eventId,
+      slotId: Not(IsNull()),
+    });
+    // Bước 4: dựng cây ngày → sàn → trận.
+    return buildPublicSchedule({
+      event,
+      slots,
+      rows: views.map(toPublicScheduleRow),
     });
   }
 

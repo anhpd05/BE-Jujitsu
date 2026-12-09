@@ -1,4 +1,5 @@
 import type { IDayPackageMatch } from '@org/messaging/scoring-competition.contract';
+import type { IPublicScheduleMatch } from '../../schedules/types/schedules.types';
 import type {
   Corner,
   Match,
@@ -83,4 +84,14 @@ export interface IDayPackageRow {
   slotId: number | null;
   queuePosition: number | null;
   match: IDayPackageMatch;
+}
+
+/**
+ * Một trận của lịch đã công bố khi dựng lịch công khai: sàn và vị trí hàng chờ (để gom, xếp, tính giờ) và dữ liệu trận
+ * (chưa có giờ; giờ tính từ sàn lúc dựng lịch).
+ */
+export interface IPublicScheduleRow {
+  slotId: number | null;
+  queuePosition: number | null;
+  match: Omit<IPublicScheduleMatch, 'time'>;
 }
