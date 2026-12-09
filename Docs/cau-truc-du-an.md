@@ -114,13 +114,13 @@ Ghi chú:
 
 Mỗi service là một app Nx, một process NestJS, sở hữu kho dữ liệu riêng.
 
-| Service       | Cổng                                  | Trách nhiệm                                                                                    | Lưu trữ                                                   | Trạng thái                                                                                                               |
-| ------------- | ------------------------------------- | ---------------------------------------------------------------------------------------------- | --------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------ |
-| `gateway`     | 3000 trên VPS, 3100 máy dev           | Điểm vào duy nhất: kiểm JWT, CORS, proxy, rate limit, timeout 10 s. Không có nghiệp vụ         | không có                                                  | **Đã làm**                                                                                                               |
-| `identity`    | 3001                                  | Tài khoản, vai trò, phân quyền, cấp JWT RS256, JWKS, phiên đăng nhập, chặn dò mật khẩu         | Postgres `identity_db`, `redis-identity`                  | **Đã làm** (auth, session, permissions; roles/users/admins mới có entity và repository)                                  |
-| `competition` | 3002 (+ TCP 4002)                     | Giải đấu, vận động viên, sơ đồ nhánh, lịch, kết quả chính thức, nội dung                       | Postgres `competition_db`, Mongo `competition_content_db` | Có khung nền (env, DB, health, guard JWKS) và 5 feature: `clubs/`, `athletes/`, `disciplines/`, `events/`, `categories/` |
-| `commerce`    | 3004                                  | Vé, giữ chỗ, đơn hàng, saga thanh toán SePay, hoàn tiền                                        | Postgres `commerce_db`, Redis                             | Cửa hàng: `products/`, `cart/`, `orders/`, `payments/` (cổng SePay, IPN, job hết hạn); chưa có vé                        |
-| `scoring`     | writer 3005, live 3003, venue tại sân | Một codebase, ba vai trò: ghi điểm, phát điểm trực tiếp (Socket.IO), chấm điểm offline tại sân | Mongo `scoring_db`, Redis                                 | Còn khung Nx (compose đang chạy cổng 3005)                                                                               |
+| Service       | Cổng                                  | Trách nhiệm                                                                                    | Lưu trữ                                                   | Trạng thái                                                                                                                |
+| ------------- | ------------------------------------- | ---------------------------------------------------------------------------------------------- | --------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------- |
+| `gateway`     | 3000 trên VPS, 3100 máy dev           | Điểm vào duy nhất: kiểm JWT, CORS, proxy, rate limit, timeout 10 s. Không có nghiệp vụ         | không có                                                  | **Đã làm**                                                                                                                |
+| `identity`    | 3001                                  | Tài khoản, vai trò, phân quyền, cấp JWT RS256, JWKS, phiên đăng nhập, chặn dò mật khẩu         | Postgres `identity_db`, `redis-identity`                  | **Đã làm** (auth, session, permissions; roles/users/admins mới có entity và repository)                                   |
+| `competition` | 3002 (+ TCP 4002)                     | Giải đấu, vận động viên, sơ đồ nhánh, lịch, kết quả chính thức, nội dung                       | Postgres `competition_db`, Mongo `competition_content_db` | Có khung nền (env, DB, health, guard JWKS) và 12 feature; đợt 1 (đăng ký, bốc thăm, trận, lịch theo sàn) đã chạy trên VPS |
+| `commerce`    | 3004                                  | Vé, giữ chỗ, đơn hàng, saga thanh toán SePay, hoàn tiền                                        | Postgres `commerce_db`, Redis                             | Cửa hàng: `products/`, `cart/`, `orders/`, `payments/` (cổng SePay, IPN, job hết hạn); chưa có vé                         |
+| `scoring`     | writer 3005, live 3003, venue tại sân | Một codebase, ba vai trò: ghi điểm, phát điểm trực tiếp (Socket.IO), chấm điểm offline tại sân | Mongo `scoring_db`, Redis                                 | Còn khung Nx (compose đang chạy cổng 3005)                                                                                |
 
 Mô tả ngắn từng service:
 
@@ -130,10 +130,13 @@ Mô tả ngắn từng service:
 - **identity** (`apps/identity`): service hoàn chỉnh nhất, dùng làm **mẫu** cho các service sau (mục 7). Có thêm hai
   lệnh CLI: `nx run identity:migrate` (chạy migration) và `nx run identity:seed` (tạo role và tài khoản SUPER_ADMIN
   đầu tiên từ `SEED_SUPER_ADMIN_*`).
-- **competition** (`apps/competition`): khung nền giống identity (kiểm env, TypeORM `competition_db`, `/health`, guard
-  kiểm JWT bằng JWKS) và 5 feature `clubs/`, `athletes/`, `disciplines/`, `events/`, `categories/`, lệnh
-  `nx run competition:migrate`. Route admin dưới `/api/competition/admin/...`, route công khai của fan dưới
-  `/public/...`; quyền theo mã trong danh mục chung nên gán được cho role. API chi tiết: [api-competition.md](api-competition.md).
+- **competition** (`apps/competition`): khung nền giống identity (kiểm env, TypeORM `competition_db`, Mongo
+  `competition_content_db`, `/health`, guard kiểm JWT bằng JWKS), lệnh `nx run competition:migrate` và 12 feature:
+  `clubs/`, `athletes/`, `disciplines/`, `events/`, `categories/`; đợt 1 thêm `registrations/` (đăng ký, duyệt, gỡ),
+  `brackets/` (bốc thăm KO, vòng tròn), `matches/` (trận, ghi kết quả, đẩy người thắng), `schedules/` (bảng xếp sàn nháp,
+  chốt lịch, đánh số trận); thêm `referees/`, `event-referees/` (trọng tài) và `videos/` (Mongo). Route admin dưới
+  `/api/competition/admin/...`, route công khai của fan dưới `/public/...`; quyền theo mã trong danh mục chung nên gán
+  được cho role. API chi tiết: [api-competition.md](api-competition.md).
 - **commerce** (`apps/commerce`): khung giống competition (kiểm env, TypeORM `commerce_db`, `/health`, guard JWKS, kiểm
   route admin, job `@nestjs/schedule`) và 4 feature cửa hàng `products/`, `cart/`, `orders/`, `payments/` (cổng
   thanh toán SePay), lệnh `nx run commerce:migrate`. API chi tiết: [api-commerce.md](api-commerce.md); luồng mua hàng cho fan: [api-commerce-user.md](api-commerce-user.md).
@@ -142,11 +145,11 @@ Mô tả ngắn từng service:
 
 Gợi ý chia feature cho service chưa viết (chưa chốt, xem `rules/cau-truc-app.md` mục 8):
 
-| Service       | Feature gợi ý                                                                                                                                                                                                                 |
-| ------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `competition` | Đã có `clubs/`, `athletes/`, `disciplines/`, `events/`, `categories/`. Gợi ý tiếp: `registrations/` (đăng ký, cân), `brackets/`, `schedules/` (ngày thi đấu, phát E2 qua outbox), `results/` (nhận E1), `contents/` (MongoDB) |
-| `commerce`    | Đã có `products/`, `cart/`, `orders/`, `payments/` (cửa hàng). Gợi ý tiếp: `tickets/` (vé, giữ chỗ), `orders/` nhận E2, hoàn tiền tự động qua API SePay                                                                       |
-| `scoring`     | `matches/` (mở trận, ghi điểm, phát E1), `live/` (Socket.IO), `venue-sync/`                                                                                                                                                   |
+| Service       | Feature gợi ý                                                                                                                                                                                                                                                               |
+| ------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `competition` | Đã có `clubs/`, `athletes/`, `disciplines/`, `events/`, `categories/`, `registrations/`, `brackets/`, `matches/`, `schedules/`, `referees/`, `event-referees/`, `videos/`. Gợi ý tiếp: cân trong `registrations/`, phát E2 qua outbox khi chốt lịch, nhận E1 vào `matches/` |
+| `commerce`    | Đã có `products/`, `cart/`, `orders/`, `payments/` (cửa hàng). Gợi ý tiếp: `tickets/` (vé, giữ chỗ), `orders/` nhận E2, hoàn tiền tự động qua API SePay                                                                                                                     |
+| `scoring`     | `matches/` (mở trận, ghi điểm, phát E1), `live/` (Socket.IO), `venue-sync/`                                                                                                                                                                                                 |
 
 ---
 
@@ -586,9 +589,12 @@ entity (xem 10.3). Đủ cột `created_at`, `updated_at`, `deleted_at` (xóa m�
 ### 10.1b PostgreSQL của competition
 
 Bảng trong `competition_db`, id số tự tăng, mọi bảng xóa mềm: `clubs`, `athletes` (`club_id` → `clubs`), `disciplines`,
-`events`, `categories` (`event_id` → `events`, `discipline_id` → `disciplines`). Unique chỉ tính giữa dòng chưa xóa:
-tên giải, mã loại hình, tên hạng mục trong một giải, tên viết tắt CLB. Chi tiết từng bảng ở `context.md` của feature và
-API ở [api-competition.md](api-competition.md).
+`events`, `categories` (`event_id` → `events`, `discipline_id` → `disciplines`). Đợt 1 thêm `registrations` (hồ sơ đăng
+ký của VĐV vào hạng mục; hồ sơ đội trỏ trưởng đội qua `parent_id`), `slots` (sàn của một ngày thi đấu: giờ bắt đầu,
+phút mỗi trận, phút nghỉ) và `matches` (trận của sơ đồ: vòng, hai hồ sơ đỏ/xanh, `next_match_id` + `next_corner` cho
+nhánh KO, kết quả, `bout_number`, `slot_id` + `queue_position` của lịch đã chốt, `draft_slot_id` của bảng nháp). Unique
+chỉ tính giữa dòng chưa xóa: tên giải, mã loại hình, tên hạng mục trong một giải, tên viết tắt CLB. Chi tiết từng bảng ở
+`context.md` của feature và API ở [api-competition.md](api-competition.md).
 
 Email luôn so bằng `lower(email)` để dùng đúng index. Trùng email do unique index chặn, trả `409 EMAIL_EXISTS` (không
 kiểm trước rồi mới insert vì hai request song song cùng lọt).
@@ -850,7 +856,7 @@ Tạo app hoặc lib mới bằng generator: `rules/tao-app.md` (chạy `--dry-r
 
 ## 16. Điểm cần lưu ý
 
-1. **Phần lớn nghiệp vụ chưa viết.** `gateway`, `identity` có code thật; `competition` mới có CLB, VĐV, loại hình, giải và hạng mục; `commerce`,
+1. **Phần lớn nghiệp vụ chưa viết.** `gateway`, `identity` có code thật; `competition` đã có CLB, VĐV, loại hình, giải, hạng mục, đăng ký, sơ đồ, trận và lịch theo sàn (chưa có cân, chấm điểm); `commerce` mới có cửa hàng,
    `scoring` còn khung Nx; `libs/constants`, `utils`, `decorators`, `interceptors`, `messaging` còn rỗng. Khi viết các phần này bạn là
    người đặt khuôn mẫu đầu tiên, nên bám sát identity và hỏi nhóm khi chưa rõ.
 2. **Tham chiếu ngoài repo.** `rules/kien-truc-code.md` và `rules/cau-truc-app.md` lấy mẫu từ dự án MMA của anhpd (đường
