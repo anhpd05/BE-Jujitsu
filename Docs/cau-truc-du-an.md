@@ -120,7 +120,7 @@ Mỗi service là một app Nx, một process NestJS, sở hữu kho dữ liệu
 | `identity`    | 3001                                  | Tài khoản, vai trò, phân quyền, cấp JWT RS256, JWKS, phiên đăng nhập, chặn dò mật khẩu         | Postgres `identity_db`, `redis-identity`                  | **Đã làm** (auth, session, permissions; roles/users/admins mới có entity và repository)                                                                                                                                                           |
 | `competition` | 3002 (+ TCP 4002)                     | Giải đấu, vận động viên, sơ đồ nhánh, lịch, kết quả chính thức, nội dung                       | Postgres `competition_db`, Mongo `competition_content_db` | Có khung nền (env, DB, health, guard JWKS) và 13 feature (gồm `announcements/`: thông báo của giải, Mongo + gửi đẩy FCM); đợt 1 (đăng ký, bốc thăm, trận, lịch theo sàn) đã chạy trên VPS; đợt 2 nghe S1 + gói ngày qua TCP 4002, E1 qua RabbitMQ |
 | `commerce`    | 3004                                  | Vé, giữ chỗ, đơn hàng, saga thanh toán SePay, hoàn tiền                                        | Postgres `commerce_db`, Redis                             | Cửa hàng: `products/`, `cart/`, `orders/`, `payments/` (cổng SePay, IPN, job hết hạn); chưa có vé                                                                                                                                                 |
-| `scoring`     | writer 3005, live 3003, venue tại sân | Một codebase, ba vai trò: ghi điểm, phát điểm trực tiếp (Socket.IO), chấm điểm offline tại sân | Mongo `scoring_db`, Redis                                 | Còn khung Nx (compose đang chạy cổng 3005)                                                                                                                                                                                                        |
+| `scoring`     | writer 3005, live 3003, venue tại sân | Một codebase, ba vai trò: ghi điểm, phát điểm trực tiếp (Socket.IO), chấm điểm offline tại sân | Mongo `scoring_db`, Redis                                 | Vai writer: kênh V cho laptop sân, gọi S1, phát E1, lưu phiếu `match_scores`, API tra phiếu; venue và live chưa làm                                                                                                                                |
 
 Mô tả ngắn từng service:
 
@@ -142,8 +142,12 @@ Mô tả ngắn từng service:
 - **commerce** (`apps/commerce`): khung giống competition (kiểm env, TypeORM `commerce_db`, `/health`, guard JWKS, kiểm
   route admin, job `@nestjs/schedule`) và 4 feature cửa hàng `products/`, `cart/`, `orders/`, `payments/` (cổng
   thanh toán SePay), lệnh `nx run commerce:migrate`. API chi tiết: [api-commerce.md](api-commerce.md); luồng mua hàng cho fan: [api-commerce-user.md](api-commerce-user.md).
-- **scoring**: hiện chỉ có `app/app.module.ts`, `app.controller.ts`, `app.service.ts` do generator sinh. Khi viết
-  feature đầu tiên thì xóa hai file mẫu và viết thẳng vào `features/`.
+- **scoring** (`apps/scoring`): vai writer của đợt 3, khung giống competition (kiểm env, Mongo `scoring_db`, `/health`,
+  guard JWKS, kiểm route admin) và một feature `features/matches/`. Kênh V (`VenueMatchesController`, xác thực bằng
+  header `x-venue-key`) cho laptop sân: lấy gói ngày và mở/hủy mở trận qua S1, lưu phiếu thô từng hiệp vào `match_scores`,
+  chốt trận bằng E1 chờ RabbitMQ xác nhận. API tra phiếu cho CMS (`AdminMatchScoresController`, quyền `MATCH_SCORES_VIEW`).
+  Chưa có: venue tại sân (Redis, Socket.IO; đợt 4), vai live. API chi tiết: [api-scoring.md](api-scoring.md); luật chi
+  tiết cho người sửa code: `apps/scoring/src/features/matches/context.md`.
 
 Gợi ý chia feature cho service chưa viết (chưa chốt, xem `rules/cau-truc-app.md` mục 8):
 
@@ -151,7 +155,7 @@ Gợi ý chia feature cho service chưa viết (chưa chốt, xem `rules/cau-tru
 | ------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | `competition` | Đã có `clubs/`, `athletes/`, `disciplines/`, `events/`, `categories/`, `registrations/`, `brackets/`, `matches/` (`matches.consumer.ts` nhận E1, `matches.tcp.controller.ts` nhận S1), `schedules/` (`schedules.tcp.controller.ts` trả gói ngày), `referees/`, `event-referees/`, `videos/`, `announcements/` (Mongo, gửi đẩy FCM). Gợi ý tiếp: cân trong `registrations/`, phát E2 qua outbox khi chốt lịch |
 | `commerce`    | Đã có `products/`, `cart/`, `orders/`, `payments/` (cửa hàng). Gợi ý tiếp: `tickets/` (vé, giữ chỗ), `orders/` nhận E2, hoàn tiền tự động qua API SePay                                                                                                                                                                                                                                                      |
-| `scoring`     | `matches/` (mở trận, ghi điểm, phát E1), `live/` (Socket.IO), `venue-sync/`                                                                                                                                                                                                                                                                                                                                  |
+| `scoring`     | Đã có `matches/` (kênh V, S1, E1, tra phiếu). Gợi ý tiếp: `live/` (Socket.IO), `venue-sync/`                                                                                                                                                                                                                                                                                                                 |
 
 ---
 
@@ -876,7 +880,7 @@ Tạo app hoặc lib mới bằng generator: `rules/tao-app.md` (chạy `--dry-r
 ## 16. Điểm cần lưu ý
 
 1. **Phần lớn nghiệp vụ chưa viết.** `gateway`, `identity` có code thật; `competition` đã có CLB, VĐV, loại hình, giải, hạng mục, đăng ký, sơ đồ, trận, lịch theo sàn và hợp đồng S1/E1 với scoring (chưa có cân, chấm điểm); `commerce` mới có cửa hàng,
-   `scoring` còn khung Nx; `libs/constants`, `utils`, `decorators`, `interceptors` còn rỗng. Khi viết các phần này bạn là
+   `scoring` mới có vai writer (chưa có venue, live); `libs/constants`, `utils`, `decorators`, `interceptors` còn rỗng. Khi viết các phần này bạn là
    người đặt khuôn mẫu đầu tiên, nên bám sát identity và hỏi nhóm khi chưa rõ.
 2. **Tham chiếu ngoài repo.** `rules/kien-truc-code.md` và `rules/cau-truc-app.md` lấy mẫu từ dự án MMA của anhpd (đường
    dẫn `G:\Other computers\...` trên máy anhpd); `rules/ha-tang-docker.md` nhắc tài liệu `Insigh/05-...` ở thư mục
