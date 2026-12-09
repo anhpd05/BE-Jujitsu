@@ -57,11 +57,11 @@ async function bootstrap() {
   app.connectMicroservice<MicroserviceOptions>({
     strategy: new QuorumRmqServer({
       urls: [config.getOrThrow<string>('RABBITMQ_URL')],
-      queue: MATCH_FINISHED_QUEUE,
-      noAck: false,
-      prefetchCount: RMQ_PREFETCH_COUNT,
+      queue: MATCH_FINISHED_QUEUE, // queue chính, tin lỗi vào `${MATCH_FINISHED_QUEUE}.dlq`
+      noAck: false, // consumer tự ack/nack, không để Nest ack tự động
+      prefetchCount: RMQ_PREFETCH_COUNT, // 1: xử lý từng tin một theo thứ tự gửi (trận vòng sau không chạy trước trận vòng trước)
       queueOptions: quorumQueueOptions(MATCH_FINISHED_QUEUE),
-      maxConnectionAttempts: RMQ_MAX_CONNECTION_ATTEMPTS,
+      maxConnectionAttempts: RMQ_MAX_CONNECTION_ATTEMPTS, // 1 lần: nối hỏng thì ném ra .catch, app thoát; trên VPS Docker tự bật lại (restart: unless-stopped).
     }),
   });
   const port = config.getOrThrow<number>('PORT');

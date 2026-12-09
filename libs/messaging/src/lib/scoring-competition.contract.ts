@@ -1,4 +1,4 @@
-// Hợp đồng giữa scoring và competition: MỌI THỨ hai bên nói với nhau (Docs/cau-truc-du-an.md mục 4).
+// Hợp đồng giữa scoring và competition: MỌI THỨ hai bên nói với nhau
 // - Tên lệnh TCP (S1, gói ngày) và tên queue RabbitMQ (E1).
 // - Khuôn dữ liệu gửi đi, trả về, khuôn lỗi.
 // File không import gì: bên nào import cũng không kéo theo thư viện Nest. Lệnh mới ở đợt 3–4 thêm vào đây.
@@ -19,7 +19,8 @@ export const MATCH_FINISHED_QUEUE = 'competition.match-finished';
 
 export type ScoringCorner = 'RED' | 'BLUE';
 export type ScoringMatchStatus = 'SCHEDULED' | 'FIGHTING' | 'FINISHED' | 'BYE';
-export type ScoringResultType = 'KO' | 'TKO' | 'SUBMISSION' | 'DECISION' | 'WALKOVER';
+export type ScoringResultType =
+  'KO' | 'TKO' | 'SUBMISSION' | 'DECISION' | 'WALKOVER';
 
 /** S1 match.start / match.abort: trận và mã lần mở do laptop sân sinh. */
 export interface IMatchOpeningRequest {
