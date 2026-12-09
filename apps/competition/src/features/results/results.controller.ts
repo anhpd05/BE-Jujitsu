@@ -1,0 +1,60 @@
+import { Controller, Get, Param } from '@nestjs/common';
+import { AdminRoute } from '@org/guards/auth.guard';
+import { ParseDbIdPipe } from '../../common/db-id.pipe';
+import { ResultsService } from './results.service';
+import type { IEventResults, IMedalist } from './types/results.types';
+
+// CMS của BTC: kết quả chính thức của giải. Quyền dùng chung MATCHES_LIST (ai xem được trận thì xem được kết quả).
+@Controller('admin')
+export class AdminResultsController {
+  constructor(private readonly results: ResultsService) {}
+
+  // Trả bục trao giải từng hạng mục đã đấu xong, bảng tổng sắp theo CLB, hạng mục đội chưa hỗ trợ và hạng mục có WO.
+  @AdminRoute('MATCHES_LIST')
+  @Get('events/:eventId/results')
+  async getResults(@Param('eventId', ParseDbIdPipe) eventId: number) {
+    return toResultsResponse(await this.results.getResults(eventId));
+  }
+}
+
+const toMedalistResponse = (m: IMedalist) => ({
+  name: m.name,
+  unit: m.unit,
+  unit_id: m.unitId,
+  year: m.year,
+});
+
+// Đổi kết quả sang response (snake_case).
+export function toResultsResponse(r: IEventResults) {
+  return {
+    category_count: r.categoryCount,
+    podiums: r.podiums.map((p) => ({
+      category_id: p.categoryId,
+      name: p.name,
+      discipline_id: p.disciplineId,
+      discipline_name: p.disciplineName,
+      gender: p.gender,
+      age_group: p.ageGroup,
+      round_robin: p.roundRobin,
+      gold: toMedalistResponse(p.gold),
+      silver: toMedalistResponse(p.silver),
+      bronze: p.bronze.map(toMedalistResponse),
+    })),
+    tally: r.tally.map((t) => ({
+      unit_id: t.unitId,
+      name: t.name,
+      short_name: t.shortName,
+      color: t.color,
+      gold: t.gold,
+      silver: t.silver,
+      bronze: t.bronze,
+      total: t.total,
+    })),
+    unsupported: r.unsupported,
+    walkovers: r.walkovers.map((w) => ({
+      category_id: w.categoryId,
+      category: w.category,
+      count: w.count,
+    })),
+  };
+}
