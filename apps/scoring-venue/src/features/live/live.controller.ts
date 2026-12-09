@@ -10,28 +10,23 @@ import {
 import { MatchParamsDto } from '../day-package/dto/match-params.dto';
 import { DeskGuard } from '../desk/desk.guard';
 import { OpenMatchDto } from './dto/open-match.dto';
-import type { ILiveSnapshot, OutboxItem } from './live-state';
-import { LiveGateway } from './live.gateway';
+import type { ILiveView, OutboxItem } from './live-state';
 import { type IOutboxStatus, LiveService } from './live.service';
 
 @Controller()
 export class LiveController {
-  constructor(
-    private readonly liveService: LiveService,
-    private readonly liveGateway: LiveGateway,
-  ) {}
+  constructor(private readonly liveService: LiveService) {}
 
-  // Bàn trọng tài chính vào chấm trận :id: tạo snapshot sạch, xếp lệnh open lên cloud, phát `state` cho mọi tab.
+  // Bàn trọng tài chính vào chấm trận :id: tạo dữ liệu trận sạch, xếp lệnh open lên cloud; service báo gateway phát
+  // `state` cho mọi tab.
   @Post('matches/:id/open')
   @HttpCode(200)
   @UseGuards(DeskGuard)
-  async open(
+  open(
     @Param() params: MatchParamsDto,
     @Body() body: OpenMatchDto,
-  ): Promise<ILiveSnapshot> {
-    const state = await this.liveService.open(params.id, body.openId);
-    await this.liveGateway.broadcast();
-    return state;
+  ): Promise<ILiveView> {
+    return this.liveService.open(params.id, body.openId);
   }
 
   // Hàng lệnh chờ lên cloud: số lệnh, lỗi làm dừng hàng (nếu có) và nội dung từng lệnh.

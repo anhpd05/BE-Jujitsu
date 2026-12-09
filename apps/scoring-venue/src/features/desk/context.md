@@ -5,7 +5,7 @@ vào được bàn). Khuyến nghị cho giải thật: ghi danh tài khoản l�
 
 ## Dữ liệu sở hữu
 
-- `venue:desk:<token>` (TTL 24 giờ).
+- `venue:desk-session:<token>` (TTL 24 giờ).
 
 ## API
 

@@ -1,13 +1,28 @@
 # Live
 
-Trận laptop đang chấm: mở trận, giữ snapshot trong Redis local, phát trạng thái cho mọi tab (bàn trọng tài chính,
-Display 1–3) qua Socket.IO. Lệnh lên cloud không gọi mạng ngay mà xếp vào outbox (lát gửi thật đọc hàng này).
+Trận laptop đang chấm: mở trận, đồng hồ hiệp, giữ dữ liệu trong Redis local, phát trạng thái cho mọi tab (bàn trọng tài
+chính, Tablet, Display 1–3) qua Socket.IO. Lệnh lên cloud không gọi mạng ngay mà xếp vào outbox (lát gửi thật đọc hàng
+này).
 
 ## Dữ liệu sở hữu
 
-- `venue:mat:current`: id trận đang chấm (một trận mỗi laptop).
-- `venue:match:<id>:state`: snapshot trận (`ILiveSnapshot`, cùng hình dạng phần dùng chung của `LiveState` ở FE).
-- `venue:outbox` (LIST, đầu hàng gửi trước): lệnh chờ gửi writer; `venue:outbox:error`: lỗi 4xx làm dừng hàng.
+Khóa đặt theo mẫu của hệ MMA (`Docs/core-cham-diem.md` mục 4.2), prefix `venue`. Không TTL; dọn bằng
+`node scripts/scoring-venue-local.mjs reset`.
+
+| Khóa                           | Kiểu        | Nội dung                                                                                                    |
+| ------------------------------ | ----------- | ----------------------------------------------------------------------------------------------------------- |
+| `venue:slot:match`             | STRING      | Id trận sàn đang chấm (một trận mỗi laptop)                                                                 |
+| `venue:match:<id>:detail`      | HASH        | `status` LIVE/ENDED, `current_round`, `timer_round`, `max_round`, `has_ot`, `ot_round`, `judges` (JSON ghế) |
+| `venue:match:<id>:R:<r>:timer` | STRING JSON | Đồng hồ hiệp r: `status`, `round`, `mainTimer`, `takedown`, `breakTimer`                                    |
+| `venue:match:<id>:medical`     | STRING JSON | `medicalRed`, `medicalBlue` (quỹ y tế 180 giây mỗi góc, cả trận)                                            |
+| `venue:match:<id>:audit`       | LIST        | Nhật ký `{at, actor, pos, message}`, mới nhất ở đầu, giữ 40 dòng                                            |
+| `venue:outbox`                 | LIST        | Lệnh chờ gửi writer, đầu hàng gửi trước                                                                     |
+| `venue:outbox:error`           | STRING      | Lỗi 4xx làm dừng hàng                                                                                       |
+
+Đồng hồ lưu mốc như MMA: `{durationSeconds, lastStartedAt (epoch ms, chỉ có khi chạy), accumulated}`; còn lại =
+`durationSeconds − (accumulated + (now − lastStartedAt) / 1000)`. Redis chỉ ghi khi có lệnh hoặc hết giờ.
+`toLiveView` (`live-state.ts`) ghép các khóa thành hình dạng `LiveState` của FE (`rem = durationSeconds − accumulated`,
+`t0 = lastStartedAt` khi chạy) để màn hình không phải đổi.
 
 ## API
 
@@ -17,9 +32,22 @@ Display 1–3) qua Socket.IO. Lệnh lên cloud không gọi mạng ngay mà x�
 | GET    | `/api/venue/outbox`           | FE bàn TTC, người kiểm (curl) |
 | WS     | `/socket.io` (origin venue)   | Mọi tab: `auth {role, token}` |
 
-Socket: vai `desk` cần token bàn còn hạn, vai `display` không cần (venue chỉ nghe 127.0.0.1). Sai thì server phát
-`auth_error {code}` rồi ngắt. Server chỉ phát một sự kiện `state {state, serverNow, outbox {pending, error}}`, khi tab
-nối vào và sau mỗi thay đổi.
+Socket: vai `desk` (bàn, Tablet) cần token bàn còn hạn, vai `display` không cần (venue chỉ nghe 127.0.0.1). Sai thì
+server phát `auth_error {code}` rồi ngắt. Server phát một sự kiện `state {state, serverNow, outbox {pending, error}}`
+khi tab nối vào và sau mỗi thay đổi (mở trận, lệnh, hết giờ).
+
+Lệnh đồng hồ (tên giống MMA, chỉ vai `desk`, token kiểm lại mỗi lệnh), trả ack `{ok: true}` hoặc `{ok: false, code}`:
+
+| Sự kiện              | Payload     | Nhận khi                                   |
+| -------------------- | ----------- | ------------------------------------------ |
+| `timer_start`        | —           | IDLE, PAUSED (đang chạy: bỏ qua)           |
+| `timer_pause`        | —           | RUNNING (khác: bỏ qua)                     |
+| `timer_reset`        | —           | IDLE, PAUSED; RUNNING → `CLOCK_RUNNING`    |
+| `timer_set_duration` | `{seconds}` | IDLE, PAUSED; 1–3600 giây                  |
+| `timer_adjust`       | `{seconds}` | IDLE, PAUSED, RUNNING; ±1–600 giây, khác 0 |
+
+Mã lỗi: `NO_MATCH_OPEN`, `CLOCK_RUNNING`, `CLOCK_STOPPED` (đã hết giờ, mọi lệnh bị từ chối), `COMMAND_INVALID`,
+`DESK_TOKEN_INVALID`, `VENUE_ERROR`.
 
 ## Phụ thuộc
 
@@ -27,8 +55,12 @@ nối vào và sau mỗi thay đổi.
 
 ## Luật nghiệp vụ chính
 
-- Mở trận ghi snapshot sạch, con trỏ và đúng một lệnh `open` (body đúng `OpenMatchDto` của writer) trong một MULTI.
-- Mở lại đúng trận đang chấm → trả snapshot cũ, không thêm lệnh. Đang chấm trận khác → 409 `ANOTHER_MATCH_OPEN`
+- Mở trận ghi `detail`, `R:1:timer`, `medical`, `audit`, `slot:match` và đúng một lệnh `open` (body đúng
+  `OpenMatchDto` của writer) trong một MULTI.
+- Mở lại đúng trận đang chấm → trả trạng thái cũ, không thêm lệnh. Đang chấm trận khác → 409 `ANOTHER_MATCH_OPEN`
   (thử lại từ đầu: `node scripts/scoring-venue-local.mjs reset`). Trận đã đấu, BYE, chưa đủ hai góc → 409
   `MATCH_NOT_OPENABLE`; không có trong gói → 404 `MATCH_NOT_IN_DAY_PACKAGE`.
-- Lệnh ghi chạy tuần tự bằng một promise trong RAM (một process duy nhất).
+- Mọi lệnh ghi (mở trận, lệnh đồng hồ, hết giờ) chạy tuần tự bằng một promise trong RAM (một process duy nhất).
+- Hết giờ do venue quyết: `setTimeout` tới mốc `lastStartedAt + (durationSeconds − accumulated) * 1000`, tới mốc thì
+  kiểm lại trong hàng rồi ghi STOPPED + dòng "Hết giờ hiệp N". Khởi động lại: quá hạn thì chốt ngay, chưa thì hẹn tiếp.
+  Kéo đồng hồ đang chạy về 0 bằng `timer_adjust` cũng là hết giờ. STOPPED chỉ thoát khi chuyển hiệp (lát sau).

@@ -6,18 +6,34 @@ export const SERVICE_NAME = 'scoring-venue';
 // FE gọi thẳng laptop (không qua gateway), nên prefix riêng api/venue cho khỏi lẫn với api/scoring của writer.
 export const API_GLOBAL_PREFIX = 'api/venue';
 
-// Khóa Redis giữ gói ngày (JSON nguyên văn writer trả), nạp từ file lúc khởi động.
-export const DAY_PACKAGE_KEY = 'venue:daypkg';
+// Khóa Redis đặt theo mẫu của hệ MMA (Docs/core-cham-diem.md mục 4.2), prefix `venue` thay cho `mma`. Không TTL (trừ
+// phiên bàn): cuối ngày dọn bằng `node scripts/scoring-venue-local.mjs reset`.
 
-// Id trận laptop đang chấm (con trỏ); mỗi laptop một trận hiện hành.
-export const CURRENT_MATCH_KEY = 'venue:mat:current';
+// Gói ngày (JSON nguyên văn writer trả), nạp từ file lúc khởi động.
+export const DAY_PACKAGE_KEY = 'venue:day-package';
 
-// Snapshot trận đang chấm (đồng hồ, ghế giám định, điểm từng hiệp), cùng hình dạng phần dùng chung của LiveState ở FE.
-export const matchStateKey = (matchId: number) =>
-  `venue:match:${matchId}:state`;
+// Id trận sàn đang chấm (giống `slot:<slotId>:match` của MMA; laptop chỉ chạy một sàn nên bỏ slotId).
+export const SLOT_MATCH_KEY = 'venue:slot:match';
+
+// HASH thông tin trận: status, current_round, timer_round, max_round, has_ot, ot_round, judges (xem live-state.ts).
+export const matchDetailKey = (matchId: number) =>
+  `venue:match:${matchId}:detail`;
+
+// STRING JSON đồng hồ một hiệp (roundState): status, mainTimer, takedown, breakTimer.
+export const roundTimerKey = (matchId: number, round: number) =>
+  `venue:match:${matchId}:R:${round}:timer`;
+
+// STRING JSON y tế đỏ / xanh, dùng chung cả trận.
+export const matchMedicalKey = (matchId: number) =>
+  `venue:match:${matchId}:medical`;
+
+// LIST nhật ký trận, dòng mới nhất ở đầu, giữ AUDIT_LIMIT dòng.
+export const matchAuditKey = (matchId: number) =>
+  `venue:match:${matchId}:audit`;
+export const AUDIT_LIMIT = 40;
 
 // Phiên bàn trọng tài chính: token do POST /desk/login phát, sống DESK_TOKEN_TTL_SECONDS giây.
-export const deskTokenKey = (token: string) => `venue:desk:${token}`;
+export const deskSessionKey = (token: string) => `venue:desk-session:${token}`;
 export const DESK_TOKEN_TTL_SECONDS = 24 * 60 * 60;
 
 // Hàng lệnh chờ gửi lên writer (LIST, đầu hàng gửi trước) và lỗi 4xx làm dừng hàng.
@@ -33,10 +49,14 @@ export const OPEN_ID_MAX_LENGTH = 64;
 // Số ghế giám định của một sàn (J1–J3).
 export const JUDGE_SEAT_COUNT = 3;
 
-// Mặc định đồng hồ phụ và bước chỉnh đồng hồ chính (giây), giống initialLive() của FE.
-export const CLOCK_STEP_SECONDS = 10;
+// Thời lượng mặc định (giây) của đồng hồ phụ: nghỉ giữa hiệp, ném ngã, quỹ y tế mỗi góc; giống initialLive() của FE.
 export const BREAK_SECONDS = 60;
 export const TAKEDOWN_SECONDS = 20;
+export const MEDICAL_SECONDS = 180;
+
+// Giới hạn lệnh đồng hồ: một lần chỉnh tối đa 10 phút, thời lượng hiệp 1 giây đến 1 giờ.
+export const TIMER_ADJUST_MAX_SECONDS = 600;
+export const ROUND_SECONDS_MAX = 3600;
 
 // Nhịp mỗi trận (phút) để vẽ khung giờ sàn và giờ dự kiến từng trận; giống MATCH_MINUTES của
 // scripts/competition-demo-schedule.mjs vì gói ngày không mang số phút mỗi trận của sàn.

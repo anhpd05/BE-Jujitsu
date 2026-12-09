@@ -2,7 +2,14 @@ import type {
   IDayPackage,
   IDayPackageMatch,
 } from '@org/messaging/scoring-competition.contract';
-import { blankLiveState, canOpen, openCommand } from './live-state';
+import {
+  canOpen,
+  detailToHash,
+  hashToDetail,
+  newMatchRecords,
+  openCommand,
+  toLiveView,
+} from './live-state';
 
 const match: IDayPackageMatch = {
   id: 21,
@@ -16,30 +23,70 @@ const match: IDayPackageMatch = {
   blue: { name: 'Đặng Thanh Trung', club: 'CLB B', known: true },
 };
 
-describe('blankLiveState', () => {
-  it('đồng hồ đủ giờ hiệp, hiệp 1, J1–J3 trống, không điểm, nhật ký một dòng', () => {
-    const state = blankLiveState(match, new Date(2026, 11, 9, 9, 5, 7));
-    expect(state).toMatchObject({
+describe('newMatchRecords', () => {
+  it('hiệp 1, đồng hồ IDLE đủ giờ hiệp, J1–J3 trống, nhật ký một dòng', () => {
+    const records = newMatchRecords(match, new Date(2026, 11, 9, 9, 5, 7));
+    expect(records.detail).toEqual({
+      status: 'LIVE',
+      current_round: 1,
+      timer_round: 1,
+      max_round: 2,
+      has_ot: false,
+      ot_round: null,
+      judges: [
+        { pos: 'J1', name: '', online: false },
+        { pos: 'J2', name: '', online: false },
+        { pos: 'J3', name: '', online: false },
+      ],
+    });
+    expect(records.timer).toMatchObject({
+      status: 'IDLE',
+      round: 1,
+      mainTimer: { durationSeconds: 180, lastStartedAt: null, accumulated: 0 },
+    });
+    expect(records.audit).toEqual([
+      {
+        at: '09:05:07',
+        actor: 'Trọng tài chính',
+        pos: '—',
+        message: 'Vào chấm trận #4',
+      },
+    ]);
+  });
+});
+
+describe('detailToHash / hashToDetail', () => {
+  it('đi một vòng HASH chuỗi vẫn giữ nguyên detail; HASH rỗng là chưa có trận', () => {
+    const { detail } = newMatchRecords(match, new Date());
+    expect(hashToDetail(detailToHash(detail))).toEqual(detail);
+    expect(hashToDetail({})).toBeNull();
+  });
+});
+
+describe('toLiveView', () => {
+  it('đồng hồ đang chạy: rem = durationSeconds − accumulated, t0 = lastStartedAt', () => {
+    const records = newMatchRecords(match, new Date(2026, 11, 9, 9, 5, 7));
+    records.timer = {
+      ...records.timer,
+      status: 'RUNNING',
+      mainTimer: {
+        durationSeconds: 180,
+        lastStartedAt: 1_000_000,
+        accumulated: 30,
+      },
+    };
+    expect(toLiveView(records)).toMatchObject({
       matchId: '21',
       roundCount: 2,
       base: 180,
-      rem: 180,
-      status: 'IDLE',
-      t0: null,
+      rem: 150,
+      status: 'RUNNING',
+      t0: 1_000_000,
       round: 1,
       ot: false,
-      pending: [],
       rounds: { 1: {} },
-      med: { red: { used: 0 }, blue: { used: 0 } },
+      logs: [['09:05:07', 'Trọng tài chính', '—', 'Vào chấm trận #4']],
     });
-    expect(state.judges).toEqual([
-      { pos: 'J1', name: '', online: false },
-      { pos: 'J2', name: '', online: false },
-      { pos: 'J3', name: '', online: false },
-    ]);
-    expect(state.logs).toEqual([
-      ['09:05:07', 'Trọng tài chính', '—', 'Vào chấm trận #4'],
-    ]);
   });
 });
 

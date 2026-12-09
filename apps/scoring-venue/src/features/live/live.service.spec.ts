@@ -3,37 +3,62 @@ import type {
   IDayPackage,
   IDayPackageMatch,
 } from '@org/messaging/scoring-competition.contract';
-import { CURRENT_MATCH_KEY, OUTBOX_KEY } from '../../common/constants';
+import {
+  OUTBOX_KEY,
+  roundTimerKey,
+  SLOT_MATCH_KEY,
+} from '../../common/constants';
 import type { DayPackageStore } from '../day-package/day-package.store';
+import type { IRoundTimer } from './live-state';
 import { LiveService } from './live.service';
 
 // Redis giả trong RAM, chỉ các lệnh LiveService dùng; multi() ghi khi exec().
 function fakeRedis() {
   const strings = new Map<string, string>();
+  const hashes = new Map<string, Record<string, string>>();
   const lists = new Map<string, string[]>();
-  const redis = {
+  const listOf = (key: string) => lists.get(key) ?? [];
+  const write = {
+    set: (key: string, value: string) => strings.set(key, value),
+    hSet: (key: string, value: Record<string, string>) =>
+      hashes.set(key, { ...hashes.get(key), ...value }),
+    del: (key: string) => {
+      strings.delete(key);
+      hashes.delete(key);
+      lists.delete(key);
+    },
+    lPush: (key: string, value: string) =>
+      lists.set(key, [value, ...listOf(key)]),
+    rPush: (key: string, value: string) =>
+      lists.set(key, [...listOf(key), value]),
+    lTrim: (key: string, start: number, stop: number) =>
+      lists.set(key, listOf(key).slice(start, stop + 1)),
+  };
+  return {
     strings,
     lists,
     get: async (key: string) => strings.get(key) ?? null,
-    lLen: async (key: string) => lists.get(key)?.length ?? 0,
-    lRange: async (key: string) => lists.get(key) ?? [],
+    hGetAll: async (key: string) => hashes.get(key) ?? {},
+    lLen: async (key: string) => listOf(key).length,
+    lRange: async (key: string, start: number, stop: number) =>
+      listOf(key).slice(start, stop === -1 ? undefined : stop + 1),
     multi() {
       const ops: Array<() => void> = [];
-      const tx = {
-        set: (key: string, value: string) => (
-          ops.push(() => strings.set(key, value)),
-          tx
-        ),
-        rPush: (key: string, value: string) => (
-          ops.push(() => lists.set(key, [...(lists.get(key) ?? []), value])),
-          tx
-        ),
-        exec: async () => ops.forEach((op) => op()),
+      const tx = Object.fromEntries(
+        Object.entries(write).map(([name, op]) => [
+          name,
+          (...args: never[]) => {
+            ops.push(() => (op as (...a: never[]) => unknown)(...args));
+            return tx;
+          },
+        ]),
+      ) as Record<string, (...args: unknown[]) => unknown> & {
+        exec: () => Promise<void>;
       };
+      tx.exec = async () => ops.forEach((op) => op());
       return tx;
     },
   };
-  return redis;
 }
 
 function buildMatch(id: number): IDayPackageMatch {
@@ -56,12 +81,11 @@ const dayPackage = {
   slots: [{ id: 1, matches: [buildMatch(21), buildMatch(24)] }],
 } as unknown as IDayPackage;
 
-function setup() {
-  const redis = fakeRedis();
+function setup(redis = fakeRedis()) {
   const store = {
     get: async () => dayPackage,
     currentMatchId: async () => {
-      const stored = redis.strings.get(CURRENT_MATCH_KEY);
+      const stored = redis.strings.get(SLOT_MATCH_KEY);
       return stored === undefined ? null : Number(stored);
     },
   } as unknown as DayPackageStore;
@@ -69,12 +93,15 @@ function setup() {
   return { redis, service };
 }
 
+const timerOf = (redis: { strings: Map<string, string> }) =>
+  JSON.parse(redis.strings.get(roundTimerKey(21, 1)) ?? 'null') as IRoundTimer;
+
 describe('LiveService.open', () => {
-  it('mở trận: ghi snapshot, con trỏ và đúng một lệnh open', async () => {
+  it('mở trận: ghi các khóa trận, con trỏ sàn và đúng một lệnh open', async () => {
     const { redis, service } = setup();
-    const state = await service.open(21, 'open-a');
-    expect(state.matchId).toBe('21');
-    expect(redis.strings.get(CURRENT_MATCH_KEY)).toBe('21');
+    const view = await service.open(21, 'open-a');
+    expect(view).toMatchObject({ matchId: '21', status: 'IDLE', rem: 180 });
+    expect(redis.strings.get(SLOT_MATCH_KEY)).toBe('21');
     expect(await service.outboxItems()).toEqual([
       expect.objectContaining({
         kind: 'open',
@@ -82,10 +109,10 @@ describe('LiveService.open', () => {
         body: expect.objectContaining({ openId: 'open-a' }),
       }),
     ]);
-    expect((await service.stateEvent()).state).toEqual(state);
+    expect((await service.stateEvent()).state).toEqual(view);
   });
 
-  it('bấm lại đúng trận đang mở (kể cả openId khác, gửi song song): trả snapshot cũ, không thêm lệnh', async () => {
+  it('bấm lại đúng trận đang mở (kể cả openId khác, gửi song song): trả trạng thái cũ, không thêm lệnh', async () => {
     const { redis, service } = setup();
     const [first, second] = await Promise.all([
       service.open(21, 'open-a'),
@@ -108,5 +135,59 @@ describe('LiveService.open', () => {
     await expect(service.open(99, 'open-a')).rejects.toThrow(
       'MATCH_NOT_IN_DAY_PACKAGE',
     );
+  });
+});
+
+describe('LiveService đồng hồ', () => {
+  afterEach(() => jest.useRealTimers());
+
+  it('chưa mở trận → NO_MATCH_OPEN', async () => {
+    const { service } = setup();
+    expect(await service.command({ type: 'timer_start' })).toEqual({
+      ok: false,
+      code: 'NO_MATCH_OPEN',
+    });
+  });
+
+  it('bắt đầu rồi tới mốc: hẹn giờ tự chốt hết giờ, ghi nhật ký, báo tab', async () => {
+    jest.useFakeTimers({ now: 1_000_000 });
+    const { redis, service } = setup();
+    const changed = jest.fn();
+    service.onChange(changed);
+    await service.open(21, 'open-a');
+    expect(await service.command({ type: 'timer_start' })).toEqual({
+      ok: true,
+    });
+    expect(timerOf(redis).status).toBe('RUNNING');
+
+    await jest.advanceTimersByTimeAsync(180_000);
+    expect(timerOf(redis)).toMatchObject({
+      status: 'STOPPED',
+      mainTimer: { lastStartedAt: null, accumulated: 180 },
+    });
+    const { state } = await service.stateEvent();
+    expect(state?.logs[0][3]).toBe('Hết giờ hiệp 1');
+    // open, start, hết giờ
+    expect(changed).toHaveBeenCalledTimes(3);
+    service.onModuleDestroy();
+  });
+
+  it('venue khởi động lại khi đồng hồ đang chạy: quá hạn thì chốt hết giờ ngay, chưa thì chạy tiếp tới mốc', async () => {
+    jest.useFakeTimers({ now: 1_000_000 });
+    const before = setup();
+    await before.service.open(21, 'open-a');
+    await before.service.command({ type: 'timer_start' });
+    before.service.onModuleDestroy();
+
+    // Khởi động lại sau 60 giây: còn 120 giây, đồng hồ vẫn chạy.
+    jest.setSystemTime(1_060_000);
+    const after = setup(before.redis);
+    await after.service.onApplicationBootstrap();
+    expect(timerOf(after.redis).status).toBe('RUNNING');
+    await jest.advanceTimersByTimeAsync(119_000);
+    expect(timerOf(after.redis).status).toBe('RUNNING');
+    await jest.advanceTimersByTimeAsync(1_000);
+    expect(timerOf(after.redis).status).toBe('STOPPED');
+    after.service.onModuleDestroy();
   });
 });

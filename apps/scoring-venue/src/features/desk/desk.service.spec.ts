@@ -19,7 +19,7 @@ describe('DeskService', () => {
   it('đúng mã: phát token sống 24 giờ, token đó hợp lệ', async () => {
     const { keys, service } = setup();
     const { token } = await service.login('123456');
-    expect(keys.get(`venue:desk:${token}`)?.ttl).toBe(24 * 60 * 60);
+    expect(keys.get(`venue:desk-session:${token}`)?.ttl).toBe(24 * 60 * 60);
     expect(await service.isValid(token)).toBe(true);
   });
 

@@ -5,7 +5,7 @@ import {
   type RedisClient,
 } from '@org/configuration/redis.module';
 import { createHash, randomBytes, timingSafeEqual } from 'node:crypto';
-import { DESK_TOKEN_TTL_SECONDS, deskTokenKey } from '../../common/constants';
+import { DESK_TOKEN_TTL_SECONDS, deskSessionKey } from '../../common/constants';
 
 // Phiên bàn trọng tài chính: nhập đúng VENUE_DESK_CODE thì nhận token sống 24 giờ trong Redis local. Không dùng tài
 // khoản cloud để mất Internet vẫn vào được bàn.
@@ -25,7 +25,7 @@ export class DeskService {
     if (!timingSafeEqual(digest(code), this.deskCodeDigest))
       throw new UnauthorizedException('DESK_CODE_INVALID');
     const token = randomBytes(32).toString('base64url');
-    await this.redis.set(deskTokenKey(token), '1', {
+    await this.redis.set(deskSessionKey(token), '1', {
       EX: DESK_TOKEN_TTL_SECONDS,
     });
     return { token };
@@ -34,7 +34,7 @@ export class DeskService {
   // Token còn hạn không; token rỗng hoặc không phải chuỗi thì false.
   async isValid(token: unknown): Promise<boolean> {
     if (typeof token !== 'string' || token === '') return false;
-    return (await this.redis.exists(deskTokenKey(token))) === 1;
+    return (await this.redis.exists(deskSessionKey(token))) === 1;
   }
 }
 
