@@ -47,7 +47,7 @@ async function bootstrap() {
     }
   }
   Logger.log(
-    `🚀 Application is running on: http://localhost:${port}/${API_GLOBAL_PREFIX}`,
+    `Application is running on: http://localhost:${port}/${API_GLOBAL_PREFIX}`,
   );
 }
 
