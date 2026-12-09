@@ -7,12 +7,25 @@ import {
   Post,
   Put,
 } from '@nestjs/common';
-import { AdminRoute } from '@org/guards/auth.guard';
+import { AdminRoute, Public } from '@org/guards/auth.guard';
 import { ParseDbIdPipe } from '../../common/db-id.pipe';
 import { PublishScheduleDto } from './dto/publish-schedule.dto';
 import { SaveScheduleDto } from './dto/save-schedule.dto';
 import { SchedulesService } from './schedules.service';
 import type { IScheduleView } from './types/schedules.types';
+
+// Trang công khai của fan: lịch đã công bố của giải đang hiện, không cần đăng nhập.
+@Controller('public/events')
+export class PublicSchedulesController {
+  constructor(private readonly schedules: SchedulesService) {}
+
+  // Trả lịch đã công bố (ngày → sàn → trận) của giải đang hiện; giải ẩn hoặc không có thì 404 EVENT_NOT_FOUND.
+  @Public()
+  @Get(':eventId/schedule')
+  async getSchedule(@Param('eventId', ParseDbIdPipe) eventId: number) {
+    return this.schedules.getPublicSchedule(eventId);
+  }
+}
 
 // CMS của BTC: bảng xếp sàn (ngày, sàn, hàng chờ nháp), lưu, công bố lịch. Quyền của từng route nằm trong danh mục
 // @org/contracts/permissions.

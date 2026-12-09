@@ -1,8 +1,13 @@
 import type { IDayPackageSide } from '@org/messaging/scoring-competition.contract';
 import { formatAgeGroup } from '../categories/category-order';
+import type { IPublicScheduleSide } from '../schedules/types/schedules.types';
 import type { Registration } from '../registrations/entities/registration.entity';
 import type { Corner, Match, MatchResultType } from './entities/match.entity';
-import type { IDayPackageRow, IMatchView } from './types/matches.types';
+import type {
+  IDayPackageRow,
+  IMatchView,
+  IPublicScheduleRow,
+} from './types/matches.types';
 
 // Hàm thuần dùng chung của trận: matches, brackets, schedules cùng gọi.
 
@@ -220,4 +225,44 @@ function toDayPackageSide(side: {
   known: boolean;
 }): IDayPackageSide {
   return { name: side.name, club: side.club, known: side.known };
+}
+
+// Đổi một trận đã nạp quan hệ sang dạng lịch công khai: không lộ id hồ sơ, id VĐV; số trận nguồn chỉ có khi góc trống.
+export function toPublicScheduleRow(view: IMatchView): IPublicScheduleRow {
+  const { match, totalRounds, isKnockout } = view;
+  const { category } = match;
+  return {
+    slotId: match.slotId,
+    queuePosition: match.queuePosition,
+    match: {
+      id: match.id,
+      bout: match.boutNumber,
+      round_label: formatRoundLabel(isKnockout, totalRounds, match.roundNumber),
+      category_name: category.name,
+      discipline: category.discipline.name,
+      gender: category.gender,
+      weight_class: category.weightClass,
+      age_group: formatAgeGroup(category.ageMin, category.ageMax),
+      status: match.status,
+      win_corner: match.winCorner,
+      result_type: match.resultType,
+      red: toPublicScheduleSide(match.redRegistration),
+      blue: toPublicScheduleSide(match.blueRegistration),
+      red_feeder_bout: match.redRegistration
+        ? null
+        : (view.feeders.red?.boutNumber ?? null),
+      blue_feeder_bout: match.blueRegistration
+        ? null
+        : (view.feeders.blue?.boutNumber ?? null),
+    },
+  };
+}
+
+// Một góc của lịch công khai: người của hồ sơ kèm mã ngắn của CLB; góc chưa có hồ sơ thì null.
+function toPublicScheduleSide(
+  registration: Registration | null,
+): IPublicScheduleSide | null {
+  if (!registration) return null;
+  const { name, year } = getRegistrationPerson(registration);
+  return { name, year, club_short: registration.athlete.club.shortName };
 }
