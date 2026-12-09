@@ -3,8 +3,18 @@ import {
   dayKey,
   periodResetsAt,
   streakState,
+  weekDayKeys,
   weekKey,
 } from './my-missions.service';
+
+describe('weekDayKeys', () => {
+  it('7 ngày từ thứ Hai đến Chủ nhật theo giờ VN, kể cả sang tháng', () => {
+    const keys = weekDayKeys(new Date('2026-12-09T05:00:00Z')); // thứ Tư
+    expect(keys[0]).toBe('2026-12-07');
+    expect(keys[6]).toBe('2026-12-13');
+    expect(weekDayKeys(new Date('2026-12-31T05:00:00Z'))[6]).toBe('2027-01-03');
+  });
+});
 
 describe('mốc ngày/tuần theo giờ VN', () => {
   it('17:30 UTC đã sang ngày mới ở VN', () => {

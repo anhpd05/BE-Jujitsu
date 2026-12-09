@@ -12,7 +12,7 @@ import {
   REDIS_CLIENT,
   type RedisClient,
 } from '@org/configuration/redis.module';
-import { DataSource, type EntityManager, Repository } from 'typeorm';
+import { DataSource, type EntityManager, In, Repository } from 'typeorm';
 import {
   MISSION_PROGRESS_LIMIT,
   MISSION_PROGRESS_WINDOW_SECONDS,
@@ -138,6 +138,44 @@ export class MyMissionsService {
       }),
     ]);
     return { balance, recent };
+  }
+
+  // Tiến độ cả tuần VN: tổng = nhiệm vụ ngày đang bật × 7 + nhiệm vụ tuần đang bật; đã nhận = số dòng CLAIMED của fan
+  // trong 7 ngày và tuần đó (chỉ tính nhiệm vụ còn bật).
+  async getWeekSummary(
+    userId: string,
+    now = new Date(),
+  ): Promise<{ done: number; total: number }> {
+    const active = await this.missions.findBy({ isActive: true });
+    const days = weekDayKeys(now);
+    const dailyIds = active
+      .filter((m) => m.period === 'DAILY')
+      .map((m) => m.id);
+    const weeklyIds = active
+      .filter((m) => m.period === 'WEEKLY')
+      .map((m) => m.id);
+    const [daily, weekly] = await Promise.all([
+      dailyIds.length
+        ? this.userMissions.countBy({
+            userId,
+            status: 'CLAIMED',
+            missionId: In(dailyIds),
+            periodKey: In(days),
+          })
+        : 0,
+      weeklyIds.length
+        ? this.userMissions.countBy({
+            userId,
+            status: 'CLAIMED',
+            missionId: In(weeklyIds),
+            periodKey: weekKey(now),
+          })
+        : 0,
+    ]);
+    return {
+      done: daily + weekly,
+      total: dailyIds.length * days.length + weeklyIds.length,
+    };
   }
 
   // Trả chuỗi đăng nhập đã tính theo hôm nay (giờ VN).
@@ -278,6 +316,20 @@ export function weekKey(now: Date): string {
   const yearStart = Date.UTC(date.getUTCFullYear(), 0, 1);
   const week = Math.ceil(((date.getTime() - yearStart) / DAY_MS + 1) / 7);
   return `${date.getUTCFullYear()}-W${String(week).padStart(2, '0')}`;
+}
+
+// 7 khóa ngày (thứ Hai → Chủ nhật, giờ VN) của tuần chứa `now`.
+export function weekDayKeys(now: Date): string[] {
+  const vn = new Date(now.getTime() + VN_UTC_OFFSET_MS);
+  const weekday = vn.getUTCDay() || 7;
+  const monday = Date.UTC(
+    vn.getUTCFullYear(),
+    vn.getUTCMonth(),
+    vn.getUTCDate() - (weekday - 1),
+  );
+  return Array.from({ length: 7 }, (_, i) =>
+    new Date(monday + i * DAY_MS).toISOString().slice(0, 10),
+  );
 }
 
 // Khóa kỳ của nhiệm vụ.
