@@ -12,6 +12,10 @@ import {
 import {
   CODE_MAX_LENGTH,
   DISCIPLINE_SHORT_CODE_MAX_LENGTH,
+  MAX_ROUND_COUNT,
+  MAX_ROUND_SECONDS,
+  MIN_ROUND_COUNT,
+  MIN_ROUND_SECONDS,
   SHORT_TEXT_MAX_LENGTH,
 } from '../../../common/constants';
 import {
@@ -73,6 +77,26 @@ export class UpdateDisciplineDto {
   @Min(0)
   @Max(MAX_DISPLAY_ORDER)
   display_order?: number;
+
+  /**
+   * Số hiệp mỗi trận mới, 1–5
+   * @example 2
+   */
+  @ValidateIf((_, value) => value !== undefined)
+  @IsInt()
+  @Min(MIN_ROUND_COUNT)
+  @Max(MAX_ROUND_COUNT)
+  round_count?: number;
+
+  /**
+   * Số giây mỗi hiệp mới, 30–900
+   * @example 180
+   */
+  @ValidateIf((_, value) => value !== undefined)
+  @IsInt()
+  @Min(MIN_ROUND_SECONDS)
+  @Max(MAX_ROUND_SECONDS)
+  round_seconds?: number;
 
   /** Bật hoặc tắt loại hình (tắt thì không chọn được khi tạo hạng mục mới) */
   // Không đặt @example: mẫu false làm Execute trên Swagger tắt luôn loại hình.

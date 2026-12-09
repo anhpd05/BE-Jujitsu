@@ -36,12 +36,19 @@ export class PublicCategoriesController {
 export class AdminCategoriesController {
   constructor(private readonly categories: CategoriesService) {}
 
-  // Trả mọi hạng mục của giải đã sắp: loại hình, giới tính, tuổi, hạng cân (không phân trang); giải không có thì 404.
+  // Trả mọi hạng mục của giải đã sắp: loại hình, giới tính, tuổi, hạng cân (không phân trang), kèm số hồ sơ đăng ký
+  // total, approved (đã duyệt), pending (chờ duyệt) và progress (none/live/finished); giải không có thì 404.
   @AdminRoute('CATEGORIES_LIST')
   @Get('events/:eventId/categories')
   async listCategories(@Param('eventId', ParseDbIdPipe) eventId: number) {
     const items = await this.categories.listCategories(eventId);
-    return items.map(toCategoryResponse);
+    return items.map(({ category, counts, progress }) => ({
+      ...toCategoryResponse(category),
+      total: counts.total,
+      approved: counts.approved,
+      pending: counts.pending,
+      progress,
+    }));
   }
 
   // Tạo nhiều hạng mục một lần cho giải, trả { created, failed } (201); dòng lỗi nằm trong failed, không hủy cả lô.
@@ -62,11 +69,13 @@ export class AdminCategoriesController {
     };
   }
 
-  // Trả chi tiết một hạng mục kèm tên loại hình; không có thì 404.
+  // Trả chi tiết một hạng mục kèm tên loại hình và progress (none/live/finished); không có thì 404.
   @AdminRoute('CATEGORIES_DETAIL')
   @Get('categories/:id')
   async getCategory(@Param('id', ParseDbIdPipe) id: number) {
-    return toCategoryResponse(await this.categories.getCategory(id));
+    const { category, progress } =
+      await this.categories.getCategoryWithProgress(id);
+    return { ...toCategoryResponse(category), progress };
   }
 
   // Sửa hạng mục (không gồm khóa danh sách), trả hạng mục sau khi sửa; body rỗng thì 400, không có thì 404, tên trùng thì 409.
@@ -95,7 +104,7 @@ export class AdminCategoriesController {
     );
   }
 
-  // Xóa mềm hạng mục, trả 204; không có thì 404.
+  // Xóa mềm hạng mục, trả 204; không có thì 404, còn hồ sơ đăng ký thì 409 CATEGORY_IN_USE.
   @AdminRoute('CATEGORIES_DELETE')
   @Delete('categories/:id')
   @HttpCode(204)
@@ -138,6 +147,8 @@ function toCategoryResponse(category: Category) {
     bracket_type: category.bracketType,
     max_participants: category.maxParticipants,
     is_locked: category.isLocked,
+    // Trạng thái sơ đồ chữ thường (none/draft/published), đúng tên FE đọc.
+    bracket: category.bracketState.toLowerCase(),
     created_at: category.createdAt,
     updated_at: category.updatedAt,
   };

@@ -34,7 +34,7 @@ class CompetitionEnv {
   })
   DATABASE_URL!: string;
 
-  // MongoDB competition_content_db (nội dung: thông báo của giải...), ví dụ mongodb://user:pass@host:27019/db?...
+  // MongoDB competition_content_db (nội dung: video, thông báo của giải...), ví dụ mongodb://user:pass@host:27019/db?...
   @Matches(/^mongodb(\+srv)?:\/\/./, {
     message: 'MONGO_URL phải bắt đầu bằng mongodb://',
   })

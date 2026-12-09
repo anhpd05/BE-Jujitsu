@@ -14,10 +14,19 @@ import { AdminRouteCheckModule } from '../core/admin-routes/admin-route-check.mo
 import { HealthController } from '../core/health/health.controller';
 import { AnnouncementsModule } from '../features/announcements/announcements.module';
 import { AthletesModule } from '../features/athletes/athletes.module';
+import { BracketsModule } from '../features/brackets/brackets.module';
 import { CategoriesModule } from '../features/categories/categories.module';
 import { ClubsModule } from '../features/clubs/clubs.module';
 import { DisciplinesModule } from '../features/disciplines/disciplines.module';
+import { EventRefereesModule } from '../features/event-referees/event-referees.module';
 import { EventsModule } from '../features/events/events.module';
+import { MatchesModule } from '../features/matches/matches.module';
+import { RegistrationsModule } from '../features/registrations/registrations.module';
+import { SchedulesModule } from '../features/schedules/schedules.module';
+import { RefereesModule } from '../features/referees/referees.module';
+import { AthleteProfilesModule } from '../features/athlete-profiles/athlete-profiles.module';
+import { ProModule } from '../features/pro/pro.module';
+import { VideosModule } from '../features/videos/videos.module';
 
 @Module({
   imports: [
@@ -33,7 +42,7 @@ import { EventsModule } from '../features/events/events.module';
       useFactory: (config: ConfigService) =>
         buildTypeOrmModuleOptions(config.getOrThrow<string>('DATABASE_URL')),
     }),
-    // Mongo competition_content_db: nội dung của competition (thông báo của giải).
+    // Mongo competition_content_db: nội dung của competition (video, thông báo của giải...).
     MongooseModule.forRootAsync({
       inject: [ConfigService],
       // Quá 10 giây chưa chọn được server Mongo thì báo lỗi, không treo request.
@@ -52,6 +61,15 @@ import { EventsModule } from '../features/events/events.module';
     DisciplinesModule,
     EventsModule,
     CategoriesModule,
+    MatchesModule,
+    BracketsModule,
+    SchedulesModule,
+    RegistrationsModule,
+    RefereesModule,
+    EventRefereesModule,
+    VideosModule,
+    ProModule,
+    AthleteProfilesModule,
     AnnouncementsModule,
   ],
   controllers: [HealthController],

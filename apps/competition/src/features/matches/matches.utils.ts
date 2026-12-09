@@ -1,0 +1,189 @@
+import { formatAgeGroup } from '../categories/category-order';
+import type { Registration } from '../registrations/entities/registration.entity';
+import type { Corner, Match, MatchResultType } from './entities/match.entity';
+import type { IMatchView } from './types/matches.types';
+
+// Hàm thuần dùng chung của trận: matches, brackets, schedules cùng gọi.
+
+// Chữ của cách thắng hiện trên CMS (như mock FE `engine.ts`).
+const RESULT_TEXTS: Record<MatchResultType, string> = {
+  KO: 'KO',
+  TKO: 'TKO',
+  SUBMISSION: 'Khuất phục (Submission)',
+  DECISION: 'Thắng điểm (Decision)',
+  WALKOVER: 'Bỏ cuộc / xử thắng (W.O)',
+};
+
+// Nhãn vòng KO theo số vòng còn lại tới chung kết (0 là chung kết); sớm hơn Vòng 1/8 thì gọi "Vòng r".
+const KNOCKOUT_ROUND_LABELS = ['Chung kết', 'Bán kết', 'Tứ kết', 'Vòng 1/8'];
+
+/** Nhãn vòng: KO đếm ngược từ chung kết ("Chung kết", "Bán kết", "Tứ kết", "Vòng 1/8", còn lại "Vòng r"); RR "Vòng r". */
+export function formatRoundLabel(
+  isKnockout: boolean,
+  totalRounds: number,
+  roundNumber: number,
+): string {
+  if (!isKnockout) return `Vòng ${roundNumber}`;
+  return (
+    KNOCKOUT_ROUND_LABELS[totalRounds - roundNumber] ?? `Vòng ${roundNumber}`
+  );
+}
+
+/** Số phút từ 0 giờ của `HH:MM` hoặc `HH:MM:SS` (cột `time` của Postgres trả `HH:MM:SS`); giây bỏ qua. */
+export function parseTimeToMinutes(time: string): number {
+  const [hours, minutes] = time.split(':').map(Number);
+  return hours * 60 + minutes;
+}
+
+/** Giờ bắt đầu dự kiến (phút từ 0 giờ) của trận ở vị trí `position` (từ 0) trong hàng chờ của sàn. */
+export function getPlannedStartMinutes(
+  slot: {
+    startTime: string;
+    delayMinutes: number;
+    matchMinutes: number;
+    restMinutes: number;
+  },
+  position: number,
+): number {
+  return (
+    parseTimeToMinutes(slot.startTime) +
+    slot.delayMinutes +
+    position * (slot.matchMinutes + slot.restMinutes)
+  );
+}
+
+/** `HH:MM` của số phút từ 0 giờ; qua nửa đêm thì quay về 00. */
+export function formatMinutesAsTime(minutes: number): string {
+  const hours = Math.floor(minutes / 60) % 24;
+  return `${String(hours).padStart(2, '0')}:${String(minutes % 60).padStart(2, '0')}`;
+}
+
+/**
+ * Người của hồ sơ: bản chụp của giải nếu đã duyệt, chưa duyệt thì hồ sơ VĐV gốc (cả bộ, không gộp từng trường); hồ sơ
+ * phải nạp quan hệ `athlete`. `year` là năm sinh, `'—'` khi chưa có ngày sinh.
+ */
+export function getRegistrationPerson(registration: Registration): {
+  name: string;
+  year: string;
+} {
+  const { name, dob } = registration.snapshot
+    ? { name: registration.snapshot.full_name, dob: registration.snapshot.dob }
+    : { name: registration.athlete.fullName, dob: registration.athlete.dob };
+  return { name, year: dob ? dob.slice(0, 4) : '—' };
+}
+
+/** Response một trận (snake_case) như `MatchDTO` của FE; giờ, ngày, sàn lấy từ lịch đã công bố. */
+export function toMatchResponse(view: IMatchView) {
+  const { match, totalRounds, isKnockout } = view;
+  const { category, slot } = match;
+  return {
+    id: match.id,
+    event_id: match.eventId,
+    category_id: match.categoryId,
+    category_name: category.name,
+    category_gender: category.gender,
+    category_age_group: formatAgeGroup(category.ageMin, category.ageMax),
+    category_published: category.bracketState === 'PUBLISHED',
+    category_bracket: category.bracketState.toLowerCase(),
+    bracket_rounds: totalRounds,
+    round_number: match.roundNumber,
+    round_label: formatRoundLabel(isKnockout, totalRounds, match.roundNumber),
+    status: match.status,
+    bye: match.status === 'BYE',
+    round_robin: !isKnockout,
+    bout: match.boutNumber,
+    day: slot?.dayNumber ?? null,
+    date: slot?.date ?? null,
+    slot_id: match.slotId,
+    slot_name: slot?.name ?? null,
+    queue_position: match.queuePosition,
+    time:
+      slot && match.queuePosition !== null
+        ? formatMinutesAsTime(getPlannedStartMinutes(slot, match.queuePosition))
+        : null,
+    red: toSideResponse(view, 'RED'),
+    blue: toSideResponse(view, 'BLUE'),
+    red_registration_id: match.redRegistrationId,
+    blue_registration_id: match.blueRegistrationId,
+    red_athlete_id: match.redRegistration?.athleteId ?? null,
+    blue_athlete_id: match.blueRegistration?.athleteId ?? null,
+    // Đợt 1 chưa có cột điểm (đợt chấm điểm thêm).
+    score_red: 0,
+    score_blue: 0,
+    win_corner: match.winCorner,
+    result_type: match.resultType,
+    result_text: formatResultText(match),
+    win_text: formatWinText(match),
+    finish_round: match.finishRound,
+    finish_time: match.finishTime,
+    description: match.winMethodDesc,
+  };
+}
+
+// Một góc của trận: người có mặt (tên, CLB, năm sinh, thắng/thua), hoặc chữ giữ chỗ khi góc chưa có người (BYE, chờ
+// người thắng trận nguồn, chưa xác định).
+function toSideResponse(view: IMatchView, corner: Corner) {
+  const { match } = view;
+  const registration =
+    corner === 'RED' ? match.redRegistration : match.blueRegistration;
+  if (registration) {
+    const { name, year } = getRegistrationPerson(registration);
+    const { club } = registration.athlete;
+    const won = match.winCorner === corner;
+    const lost =
+      match.status === 'FINISHED' && match.winCorner !== null && !won;
+    return {
+      name,
+      club: club.name,
+      club_short: club.shortName,
+      club_id: club.id,
+      year,
+      known: true,
+      state: won ? 'win' : lost ? 'lose' : '',
+    };
+  }
+  const placeholder = {
+    club_short: '',
+    club_id: null,
+    year: '',
+    known: false,
+    state: 'tbd',
+  };
+  if (match.status === 'BYE' && corner === 'BLUE') {
+    return {
+      ...placeholder,
+      name: 'Miễn đấu (BYE)',
+      club: 'Đặc cách vào vòng sau',
+    };
+  }
+  const feeder = corner === 'RED' ? view.feeders.red : view.feeders.blue;
+  if (feeder) {
+    const source =
+      feeder.boutNumber !== null
+        ? `Thắng trận #${feeder.boutNumber}`
+        : 'Thắng trận (chưa có số)';
+    return {
+      ...placeholder,
+      name: feeder.status === 'BYE' ? 'Đặc cách' : source,
+      club: 'Chờ kết quả',
+    };
+  }
+  return { ...placeholder, name: 'Chưa xác định', club: '' };
+}
+
+// Chữ cách thắng: trận xong theo loại kết quả, đang đấu "Đang diễn ra", chưa đấu "—".
+function formatResultText(match: Match): string {
+  if (match.status === 'FIGHTING') return 'Đang diễn ra';
+  if (match.status !== 'FINISHED') return '—';
+  return match.resultType
+    ? RESULT_TEXTS[match.resultType]
+    : 'Chưa xác định phương thức';
+}
+
+// Chữ góc thắng của trận đã xong.
+function formatWinText(match: Match): string {
+  if (match.status !== 'FINISHED') return '';
+  if (match.winCorner === 'RED') return 'Đỏ thắng';
+  if (match.winCorner === 'BLUE') return 'Xanh thắng';
+  return 'Chưa có góc thắng';
+}

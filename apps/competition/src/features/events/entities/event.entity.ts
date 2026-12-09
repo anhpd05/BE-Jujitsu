@@ -67,6 +67,14 @@ export class Event extends TimestampedEntity {
   })
   registrationCloseAt!: Date | null;
 
+  // Lần BTC công bố lịch thi đấu gần nhất; null = chưa công bố.
+  @Column({
+    name: 'schedule_published_at',
+    type: 'timestamptz',
+    nullable: true,
+  })
+  schedulePublishedAt!: Date | null;
+
   @OneToMany(() => Category, (category) => category.event)
   categories!: Relation<Category[]>;
 }

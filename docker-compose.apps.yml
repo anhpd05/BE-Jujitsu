@@ -127,7 +127,32 @@ services:
     environment:
       <<: *common-env
       PORT: 3004
+      # postgresql://commerce_user:<COMMERCE_DB_PASSWORD trong /opt/vijj/.env>@postgresdb:5432/commerce_db ← điền trong Coolify
+      DATABASE_URL: ${COMMERCE_DATABASE_URL:?}
+      # Giỏ hàng của fan; redis-commerce không mật khẩu, không ghi đĩa (giỏ mất khi Redis khởi động lại) ← điền trong Coolify
+      REDIS_URL: ${COMMERCE_REDIS_URL:?}
+      # Khóa công khai của identity để kiểm access token
+      JWKS_URL: http://identity:3001/api/.well-known/jwks.json
+      # Địa chỉ công khai của API, dựng success/error/cancel_url gửi SePay
+      PUBLIC_API_URL: https://api.anhpddev.com
+      # Cổng thanh toán SePay: sandbox khi thử, production khi nhận tiền thật; bắt buộc, phải khớp loại key
+      # (spsk_live_… → production) ← điền trong Coolify
+      SEPAY_ENV: ${COMMERCE_SEPAY_ENV:?}
+      SEPAY_MERCHANT_ID: ${COMMERCE_SEPAY_MERCHANT_ID:?}
+      SEPAY_SECRET_KEY: ${COMMERCE_SEPAY_SECRET_KEY:?}
+      # Cùng giá trị với ô secret ở my.sepay.vn → Cổng thanh toán → Cấu hình → IPN (≥ 16 ký tự)
+      SEPAY_IPN_SECRET: ${COMMERCE_SEPAY_IPN_SECRET:?}
     networks: [default, vijj-nw]
+    healthcheck:
+      <<: *hc
+      # /api/commerce/health ping commerce_db: 200 khi DB trả lời, 503 khi không
+      test:
+        [
+          'CMD',
+          'node',
+          '-e',
+          "fetch('http://localhost:3004/api/commerce/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))",
+        ]
 
   scoring:
     image: ghcr.io/anhpd05/be-jujitsu-scoring:latest

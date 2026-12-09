@@ -15,9 +15,8 @@ export const upperCaseStringField = ({ value }: { value: unknown }) =>
 export const parseBooleanQuery = ({ value }: { value: unknown }) =>
   value === 'true' ? true : value === 'false' ? false : value;
 
-// Kiểm `value` là ngày sinh dạng YYYY-MM-DD có thật trên lịch, từ năm 1900 đến hôm nay (giờ UTC).
-export function isValidBirthDate(value: unknown): boolean {
-  if (typeof value !== 'string') return false;
+// Kiểm `value` là ngày dạng YYYY-MM-DD có thật trên lịch (không có 31/02).
+export function isCalendarDate(value: string): boolean {
   const match = DATE_ONLY_PATTERN.exec(value);
   if (!match) return false;
   const [year, month, day] = [
@@ -27,12 +26,19 @@ export function isValidBirthDate(value: unknown): boolean {
   ];
   const date = new Date(Date.UTC(year, month - 1, day));
   // Date tự đẩy ngày sai sang tháng sau (31/02 → 03/03), nên so lại từng phần để bắt ngày không có thật.
-  const existsOnCalendar =
+  return (
     date.getUTCFullYear() === year &&
     date.getUTCMonth() === month - 1 &&
-    date.getUTCDate() === day;
+    date.getUTCDate() === day
+  );
+}
+
+// Kiểm `value` là ngày sinh dạng YYYY-MM-DD có thật trên lịch, từ năm 1900 đến hôm nay (giờ UTC).
+export function isValidBirthDate(value: unknown): boolean {
+  if (typeof value !== 'string' || !isCalendarDate(value)) return false;
   return (
-    existsOnCalendar && year >= MIN_BIRTH_YEAR && date.getTime() <= Date.now()
+    Number(value.slice(0, 4)) >= MIN_BIRTH_YEAR &&
+    Date.parse(`${value}T00:00:00Z`) <= Date.now()
   );
 }
 

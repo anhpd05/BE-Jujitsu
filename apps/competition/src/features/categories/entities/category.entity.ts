@@ -5,6 +5,7 @@ import {
   Index,
   JoinColumn,
   ManyToOne,
+  OneToMany,
   PrimaryGeneratedColumn,
   type Relation,
 } from 'typeorm';
@@ -15,6 +16,8 @@ import {
 } from '../../../common/constants';
 import { Discipline } from '../../disciplines/entities/discipline.entity';
 import { Event } from '../../events/entities/event.entity';
+import { Match } from '../../matches/entities/match.entity';
+import { Registration } from '../../registrations/entities/registration.entity';
 
 // Giá trị cho phép của các cột enum; DTO dùng chung các mảng này để kiểm giá trị client gửi.
 export const CATEGORY_GENDERS = ['M', 'F'] as const;
@@ -23,6 +26,10 @@ export const CATEGORY_TYPES = ['INDIVIDUAL', 'TEAM'] as const;
 export type CategoryType = (typeof CATEGORY_TYPES)[number];
 export const BRACKET_TYPES = ['SINGLE_ELIMINATION', 'ROUND_ROBIN'] as const;
 export type BracketType = (typeof BRACKET_TYPES)[number];
+
+// Trạng thái sơ đồ: NONE chưa bốc, DRAFT đã bốc chưa công bố, PUBLISHED đã công bố (trận mới được xếp sàn).
+export const BRACKET_STATES = ['NONE', 'DRAFT', 'PUBLISHED'] as const;
+export type BracketState = (typeof BRACKET_STATES)[number];
 
 // Hạng mục (nội dung thi đấu) của một giải = loại hình × giới tính × hạng cân × lứa tuổi.
 // Entity là chuẩn của bảng: đổi cột ở đây rồi chạy competition:migration-generate. Tên hạng mục không trùng trong
@@ -103,7 +110,24 @@ export class Category extends TimestampedEntity {
   @Column({ name: 'max_participants', type: 'int', nullable: true })
   maxParticipants!: number | null;
 
-  // Khóa danh sách: ngừng nhận đăng ký, bắt buộc trước khi bốc thăm sơ đồ (sau này).
+  // Khóa danh sách: ngừng nhận đăng ký, bắt buộc trước khi bốc thăm sơ đồ.
   @Column({ name: 'is_locked', default: false })
   isLocked!: boolean;
+
+  // Đã có sơ đồ (DRAFT, PUBLISHED) thì không mở khóa danh sách, không đổi loại hạng mục hay kiểu sơ đồ.
+  @Column({
+    name: 'bracket_state',
+    type: 'enum',
+    enum: [...BRACKET_STATES],
+    default: 'NONE',
+  })
+  bracketState!: BracketState;
+
+  // Hồ sơ đăng ký vào hạng mục; CategoriesService đếm số đăng ký qua quan hệ này.
+  @OneToMany(() => Registration, (registration) => registration.category)
+  registrations!: Relation<Registration[]>;
+
+  // Trận của sơ đồ; CategoriesService đếm trạng thái trận (tiến độ hạng mục) qua quan hệ này.
+  @OneToMany(() => Match, (match) => match.category)
+  matches!: Relation<Match[]>;
 }

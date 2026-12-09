@@ -23,6 +23,8 @@ FE gọi là "loại hình"; "nội dung" bên FE là hạng mục (`categories`
 ## Luật nghiệp vụ chính
 
 - Chỉ `code`, `name` bắt buộc; `display_order` mặc định 0 (nhỏ đứng trước), `is_active` mặc định true.
+- Cấu hình hiệp cho mọi trận của loại hình: `round_count` (1–5, mặc định 2) × `round_seconds` (30–900, mặc định 180
+  giây). Scoring (đợt 4) dùng để chạy đồng hồ hiệp.
 - Mã trùng loại hình chưa xóa → 409 `DISCIPLINE_CODE_EXISTS`; xóa rồi dùng lại mã được.
 - Xóa khi còn hạng mục chưa xóa dùng → 409 `DISCIPLINE_IN_USE` (nên tắt `is_active` thay vì xóa).
 - Loại hình đang tắt không chọn được khi tạo hạng mục mới; hạng mục cũ vẫn giữ.

@@ -10,6 +10,9 @@ export const API_GLOBAL_PREFIX = `${API_PREFIX}/${SERVICE_NAME}`;
 // Healthcheck: DB treo thì /health trả 503 sau thời gian này, không treo theo
 export const DB_PING_TIMEOUT_MS = 1500;
 
+// Quá thời gian này mà chưa chọn được server Mongo thì báo lỗi, không treo request.
+export const MONGO_SERVER_SELECTION_TIMEOUT_MS = 10_000;
+
 // Mã lỗi Postgres khi ghi trùng unique index.
 export const POSTGRES_UNIQUE_VIOLATION = '23505';
 
@@ -29,6 +32,12 @@ export const PHONE_MAX_LENGTH = 20;
 export const EMAIL_MAX_LENGTH = 254;
 export const CCCD_MAX_LENGTH = 20;
 export const IMAGE_URL_MAX_LENGTH = 500;
+export const LEVEL_MAX_LENGTH = 50; // hạng trọng tài (Quốc gia, Quốc tế...)
+export const NATIONALITY_MAX_LENGTH = 50;
+export const REFEREE_NOTE_MAX_LENGTH = 255; // ghi chú khi thêm trọng tài vào giải
+export const VIDEO_TITLE_MAX_LENGTH = 255;
+export const VIDEO_URL_MAX_LENGTH = 500;
+export const VIDEO_CATEGORY_MAX_LENGTH = 50;
 export const WEIGHT_CLASS_MAX_LENGTH = 10;
 export const COLOR_LENGTH = 7; // #RRGGBB
 
@@ -66,6 +75,71 @@ export const PG_INT_MAX = 2_147_483_647;
 // Tuổi lớn nhất nhập được ở giới hạn tuổi của hạng mục; số lớn hơn là nhập nhầm.
 export const MAX_CATEGORY_AGE = 120;
 
+// Cấu hình hiệp của loại hình: mặc định khi BTC không nhập, và khoảng nhận được (scoring đợt 4 dùng để chạy đồng hồ).
+export const DEFAULT_ROUND_COUNT = 2; // số hiệp mặc định
+export const DEFAULT_ROUND_SECONDS = 180; // số giây mỗi hiệp mặc định
+export const MIN_ROUND_COUNT = 1; // số hiệp ít nhất
+export const MAX_ROUND_COUNT = 5; // số hiệp nhiều nhất
+export const MIN_ROUND_SECONDS = 30; // hiệp ngắn nhất (giây)
+export const MAX_ROUND_SECONDS = 900; // hiệp dài nhất (giây)
+
+// Độ dài, giới hạn cột của đăng ký, trận, sàn.
+export const SLOT_NAME_MAX_LENGTH = 50; // tên sàn
+export const REMOVED_REASON_MAX_LENGTH = 255; // lý do BTC gỡ hồ sơ đăng ký
+export const ADMIN_ID_MAX_LENGTH = 64; // id admin (IAuthUser.id) lưu ở người gỡ hồ sơ
+export const TEAM_MAX_MEMBERS = 20; // số thành viên tối đa của một đội (không tính trưởng đội)
+export const FINISH_TIME_MAX_LENGTH = 8; // thời điểm kết thúc trận trong hiệp, dạng M:SS hoặc MM:SS
+export const MATCH_DESCRIPTION_MAX_LENGTH = 1000; // mô tả cách thắng
+export const MAX_FINISH_ROUND = 20; // hiệp kết thúc lớn nhất nhập được (tính cả hiệp phụ)
+
+// Múi giờ của giải: tính tuổi VĐV theo năm của ngày bắt đầu giải và giờ dự kiến của trận theo giờ Việt Nam.
+export const EVENT_TIME_ZONE = 'Asia/Ho_Chi_Minh';
+// Lệch giờ VN so với UTC (VN không đổi giờ mùa hè): đổi "YYYY-MM-DDTHH:mm" giờ VN của event PRO sang Date và ngược lại.
+export const VN_UTC_OFFSET_MS = 7 * 60 * 60 * 1000;
+
+// Nhánh PRO: độ dài cột, giới hạn số, điểm xếp hạng.
+export const PRO_SHORT_TEXT_MAX_LENGTH = 50; // mùa giải, hạng cân, đơn vị, biệt danh
+export const PRO_MAX_RECORD = 999; // số trận thắng/thua/hòa nhập tay
+export const PRO_MAX_RANK = 999; // hạng hiện tại của võ sĩ
+export const PRO_MAX_POINTS = 1_000_000; // điểm một dòng bảng xếp hạng
+export const PRO_RANK_POINTS_WIN = 40; // điểm cộng cho mỗi trận thắng trên thẻ đấu
+export const PRO_RANK_POINTS_SUBMISSION_BONUS = 20; // cộng thêm khi thắng khóa siết
+// Bảng luật điểm hiển thị ở CMS (nhãn, điểm); hai dòng cuối là luật "Tính lại điểm" thật sự dùng.
+export const PRO_POINT_RULES: readonly (readonly [string, string])[] = [
+  ['Vô địch', '400'],
+  ['Á quân', '280'],
+  ['Hạng 3', '180'],
+  ['Thắng mỗi trận', String(PRO_RANK_POINTS_WIN)],
+  ['Thắng khóa siết', `+${PRO_RANK_POINTS_SUBMISSION_BONUS}`],
+];
+export const PRO_POINT_FACTOR_NOTE =
+  'Hệ số giải: Quốc gia ×1,0 · Khu vực ×0,6 · Phong trào ×0,3';
+
+// Luật bốc thăm sơ đồ: chỉ cảnh báo, không chặn.
+export const BRACKET_MIN_CLUBS = 3; // hạng mục nên có ít nhất từng này CLB
+export const BRACKET_MAX_PER_CLUB = 3; // mỗi CLB nên có nhiều nhất từng này VĐV trong một hạng mục
+
+// Số người tối đa của một lần bốc thăm hoặc xếp tay sơ đồ: bốc KO 256 người cỡ CLB ≤ 4 mất khoảng 10–40 ms, ca xấu
+// (nhiều CLB cỡ lẻ khác nhau) tới hàng chục giây; vượt mức thì 400 TOO_MANY_ENTRIES.
+export const BRACKET_MAX_ENTRIES = 256;
+
+// Giới hạn bảng xếp sàn BTC gửi lên (cận dưới viết thẳng trong DTO).
+export const MAX_COMPETITION_DAYS = 30; // số ngày thi đấu của một giải
+export const MAX_MATCH_MINUTES = 120; // phút dự kiến mỗi trận trên sàn
+export const MAX_REST_MINUTES = 120; // phút nghỉ giữa hai trận trên sàn
+export const MAX_DELAY_MINUTES = 600; // phút trễ cộng thêm vào giờ bắt đầu sàn
+export const MAX_MATCHES_PER_SLOT = 500; // số trận tối đa trong hàng chờ một sàn
+export const MAX_SLOT_DISPLAY_ORDER = 100; // thứ tự hiển thị lớn nhất của sàn
+export const MAX_SLOTS_PER_EVENT = 300; // số sàn của mọi ngày trong một bảng xếp sàn
+
+// Link video hợp lệ: YouTube dạng youtube.com/watch?v=... hoặc youtu.be/...; giống isYoutubeUrl của FE.
+export const YOUTUBE_URL_PATTERN =
+  /^https:\/\/(www\.)?youtube\.com\/watch\?v=[\w-]+|^https:\/\/youtu\.be\/[\w-]+/;
+
+// Gọi YouTube oEmbed lấy tên video: quá thời gian này thì báo lỗi, không treo request.
+export const YOUTUBE_OEMBED_TIMEOUT_MS = 5000;
+export const YOUTUBE_OEMBED_URL = 'https://www.youtube.com/oembed';
+
 // Thông báo của giải: độ dài tiêu đề, nội dung; số ký tự nội dung đưa vào thông báo đẩy (màn khóa điện thoại cắt bớt).
 export const ANNOUNCEMENT_TITLE_MAX_LENGTH = 200;
 export const ANNOUNCEMENT_BODY_MAX_LENGTH = 5000;
@@ -73,6 +147,3 @@ export const PUSH_BODY_MAX_LENGTH = 180;
 
 // Topic FCM của một giải: app gọi subscribeToTopic(`event_<id>`) khi fan theo dõi giải đó.
 export const eventPushTopic = (eventId: number) => `event_${eventId}`;
-
-// Mongo: quá thời gian này chưa chọn được server thì lệnh báo lỗi thay vì treo.
-export const MONGO_SERVER_SELECTION_TIMEOUT_MS = 10_000;

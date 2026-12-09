@@ -64,4 +64,14 @@ export const REDIS_KEYS = {
   loginLock: (type: AccountType, email: string, ip: string) =>
     `identity:login-lock:${buildLoginKeyTail(type, email, ip)}`, // key đánh dấu đang bị khóa đăng nhập (tự hết sau LOGIN_LOCK_SECONDS)
   profile: (type: AccountType, id: string) => `identity:profile:${type}:${id}`, // key Hash lưu hồ sơ /me của một tài khoản (có cache)
+  missionProgress: (userId: string) => `identity:mission-progress:${userId}`, // key đếm số lần báo tiến độ nhiệm vụ trong cửa sổ (chặn spam)
 };
+
+// Nhiệm vụ & Xu
+export const VN_UTC_OFFSET_MS = 7 * 60 * 60 * 1000; // mốc ngày/tuần của nhiệm vụ theo giờ VN (không đổi giờ mùa hè)
+export const STREAK_REWARDS = [10, 10, 20, 20, 30, 30, 100] as const; // Xu ngày 1..7 của chuỗi đăng nhập
+export const MISSION_PROGRESS_LIMIT = 30; // số lần báo tiến độ tối đa mỗi fan trong MISSION_PROGRESS_WINDOW_SECONDS
+export const MISSION_PROGRESS_WINDOW_SECONDS = 60;
+export const WALLET_RECENT_LIMIT = 20; // số giao dịch Xu gần nhất trả kèm số dư
+export const MISSION_MAX_REWARD = 100_000;
+export const MISSION_MAX_TARGET = 1000;

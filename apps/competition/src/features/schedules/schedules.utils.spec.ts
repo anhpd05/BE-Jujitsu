@@ -1,0 +1,441 @@
+import { ConflictException } from '@nestjs/common';
+import {
+  assertStartedSlotsUnchanged,
+  buildScheduleWarnings,
+  numberPublishedBouts,
+  selectMatchesToPublish,
+} from './schedules.utils';
+import type {
+  IBoutNumberingMatch,
+  IBoutNumberingResult,
+  IBoutNumberingSlot,
+  IPublishCandidate,
+  IScheduleBoard,
+  IStoredSlot,
+  IWarningMatch,
+  IWarningSlot,
+} from './types/schedules.types';
+
+// Sàn chưa bắt đầu ở ngày `dayNumber`, thứ tự hiển thị mặc định 0.
+function slot(
+  id: number,
+  dayNumber: number,
+  fields: Partial<IBoutNumberingSlot> = {},
+): IBoutNumberingSlot {
+  return { id, dayNumber, displayOrder: 0, started: false, ...fields };
+}
+
+// Các trận theo thứ tự trong hàng chờ của sàn; `firstId` là id trận đầu, số trận cũ mặc định null.
+function queue(
+  slotId: number,
+  firstId: number,
+  length: number,
+  boutNumbers: (number | null)[] = [],
+): IBoutNumberingMatch[] {
+  return Array.from({ length }, (_, position) => ({
+    id: firstId + position,
+    slotId,
+    queuePosition: position,
+    boutNumber: boutNumbers[position] ?? null,
+  }));
+}
+
+// Số trận mới theo id trận.
+function numbersById(
+  result: IBoutNumberingResult,
+): Record<number, number | null> {
+  return Object.fromEntries(result.boutNumbers);
+}
+
+describe('numberPublishedBouts', () => {
+  it('đánh xen kẽ các sàn cùng ngày: sàn A [a1,a2,a3], sàn B [b1] → a1:1, b1:2, a2:3, a3:4', () => {
+    const result = numberPublishedBouts(
+      [slot(1, 1), slot(2, 1, { displayOrder: 1 })],
+      [...queue(1, 11, 3), ...queue(2, 21, 1)],
+    );
+    expect(numbersById(result)).toEqual({ 11: 1, 12: 3, 13: 4, 21: 2 });
+    expect(result.written).toBe(4);
+    expect(result.renumbered).toBe(4);
+  });
+
+  it('ngày 2 đánh tiếp sau ngày 1', () => {
+    const result = numberPublishedBouts(
+      [slot(2, 2), slot(1, 1)],
+      [...queue(2, 21, 2), ...queue(1, 11, 2)],
+    );
+    expect(numbersById(result)).toEqual({ 11: 1, 12: 2, 21: 3, 22: 4 });
+  });
+
+  it('trận không có sàn không có số; trước đó có số thì tính vào renumbered', () => {
+    const result = numberPublishedBouts(
+      [slot(1, 1)],
+      [
+        ...queue(1, 11, 1, [1]),
+        { id: 99, slotId: null, queuePosition: null, boutNumber: 5 },
+      ],
+    );
+    expect(numbersById(result)).toEqual({ 11: 1, 99: null });
+    expect(result.written).toBe(1);
+    expect(result.renumbered).toBe(1);
+  });
+
+  it('thứ tự sàn theo display_order trước id', () => {
+    const result = numberPublishedBouts(
+      [slot(1, 1, { displayOrder: 2 }), slot(2, 1, { displayOrder: 1 })],
+      [...queue(1, 11, 1), ...queue(2, 21, 1)],
+    );
+    expect(numbersById(result)).toEqual({ 21: 1, 11: 2 });
+  });
+
+  it('sàn đã bắt đầu giữ #1–#10; sàn mới cùng ngày nhận #11, #12, không lấy số của sàn đã bắt đầu', () => {
+    const numbers = Array.from({ length: 10 }, (_, index) => index + 1);
+    const result = numberPublishedBouts(
+      [slot(1, 1, { started: true }), slot(2, 1, { displayOrder: 1 })],
+      [...queue(1, 101, 10, numbers), ...queue(2, 201, 2)],
+    );
+    const byId = numbersById(result);
+    expect(numbers.map((_, index) => byId[101 + index])).toEqual(numbers);
+    expect([byId[201], byId[202]]).toEqual([11, 12]);
+    expect(result.renumbered).toBe(2);
+  });
+
+  it('số giữ nguyên của sàn đã bắt đầu ngày 2 (#2, #4) bị bỏ qua khi phát số cho ngày 1 và phần còn lại ngày 2', () => {
+    const result = numberPublishedBouts(
+      [
+        slot(1, 1),
+        slot(2, 2, { started: true }),
+        slot(3, 2, { displayOrder: 1 }),
+      ],
+      [...queue(1, 11, 4), ...queue(2, 21, 2, [2, 4]), ...queue(3, 31, 2)],
+    );
+    expect(numbersById(result)).toEqual({
+      11: 1,
+      12: 3,
+      13: 5,
+      14: 6,
+      21: 2,
+      22: 4,
+      31: 7,
+      32: 8,
+    });
+  });
+});
+
+describe('assertStartedSlotsUnchanged', () => {
+  const stored: IStoredSlot = {
+    id: 5,
+    name: 'Sàn 1',
+    dayNumber: 1,
+    date: '2026-12-20',
+    startTime: '08:00',
+    matchMinutes: 6,
+    restMinutes: 2,
+    delayMinutes: 0,
+    maxMatches: 40,
+    displayOrder: 0,
+    publishedQueue: [101, 102],
+    started: true,
+  };
+  // Bảng gửi lên giữ nguyên sàn đã lưu, có thể sửa từng trường.
+  function board(
+    changes: Partial<IScheduleBoard['slots'][number]> = {},
+    date = '2026-12-20',
+  ): IScheduleBoard {
+    return {
+      days: [{ day: 1, date }],
+      slots: [
+        {
+          id: 5,
+          name: 'Sàn 1',
+          day: 1,
+          start_time: '08:00',
+          match_minutes: 6,
+          rest_minutes: 2,
+          delay_minutes: 0,
+          max_matches: 40,
+          display_order: 0,
+          queue: [101, 102],
+          ...changes,
+        },
+      ],
+    };
+  }
+  const rejects = (sent: IScheduleBoard, slots = [stored]) =>
+    expect(() => assertStartedSlotsUnchanged(slots, sent)).toThrow(
+      new ConflictException('SLOT_STARTED'),
+    );
+
+  it('không đổi gì → không lỗi', () => {
+    expect(() => assertStartedSlotsUnchanged([stored], board())).not.toThrow();
+  });
+
+  it('chỉ đổi tên sàn đã bắt đầu → không lỗi', () => {
+    expect(() =>
+      assertStartedSlotsUnchanged([stored], board({ name: 'Sàn A' })),
+    ).not.toThrow();
+  });
+
+  it('thêm trận vào hàng chờ sàn đã bắt đầu → SLOT_STARTED', () => {
+    rejects(board({ queue: [101, 102, 103] }));
+  });
+
+  it('đổi thứ tự hàng chờ → SLOT_STARTED', () => {
+    rejects(board({ queue: [102, 101] }));
+  });
+
+  it('đổi giờ bắt đầu → SLOT_STARTED', () => {
+    rejects(board({ start_time: '09:00' }));
+  });
+
+  it.each([
+    ['day', { day: 2 }],
+    ['match_minutes', { match_minutes: 7 }],
+    ['rest_minutes', { rest_minutes: 3 }],
+    ['delay_minutes', { delay_minutes: 5 }],
+    ['max_matches', { max_matches: 41 }],
+    ['display_order', { display_order: 1 }],
+  ])('đổi %s → SLOT_STARTED', (_, change) => {
+    rejects(board(change));
+  });
+
+  it('max_matches không gửi, DB null → không lỗi', () => {
+    const sent = board();
+    delete sent.slots[0].max_matches;
+    expect(() =>
+      assertStartedSlotsUnchanged([{ ...stored, maxMatches: null }], sent),
+    ).not.toThrow();
+  });
+
+  it('bỏ sàn khỏi bảng → SLOT_STARTED', () => {
+    rejects({ days: [{ day: 1, date: '2026-12-20' }], slots: [] });
+  });
+
+  it('đổi ngày lịch của ngày có sàn đã bắt đầu → SLOT_STARTED', () => {
+    rejects(board({}, '2026-12-21'));
+  });
+
+  it('sàn chưa bắt đầu đổi mọi thứ → không lỗi', () => {
+    expect(() =>
+      assertStartedSlotsUnchanged([{ ...stored, started: false }], {
+        days: [{ day: 2, date: '2026-12-25' }],
+        slots: [],
+      }),
+    ).not.toThrow();
+  });
+});
+
+describe('selectMatchesToPublish', () => {
+  // Sàn 1, 2 ở ngày 1; sàn 3 ở ngày 2.
+  const days = new Map([
+    [1, 1],
+    [2, 1],
+    [3, 2],
+  ]);
+  function candidate(
+    id: number,
+    published: [number | null, number | null],
+    draft: [number | null, number | null],
+  ): IPublishCandidate {
+    return {
+      id,
+      slotId: published[0],
+      queuePosition: published[1],
+      draftSlotId: draft[0],
+      draftQueuePosition: draft[1],
+      label: `Trận ${id}`,
+    };
+  }
+
+  it('all: chép mọi nháp, nháp trống thì gỡ khỏi lịch', () => {
+    const { changes, warnings } = selectMatchesToPublish(
+      [
+        candidate(1, [null, null], [1, 0]),
+        candidate(2, [1, 0], [null, null]),
+        candidate(3, [3, 0], [3, 0]),
+      ],
+      days,
+      'all',
+      1,
+    );
+    expect(Object.fromEntries(changes)).toEqual({
+      1: { slotId: 1, queuePosition: 0 },
+      2: { slotId: null, queuePosition: null },
+    });
+    expect(warnings).toEqual([]);
+  });
+
+  it('day: chép trận có nháp ở ngày đó, không đụng trận nháp ngày khác', () => {
+    const { changes } = selectMatchesToPublish(
+      [candidate(1, [null, null], [2, 0]), candidate(2, [null, null], [3, 0])],
+      days,
+      'day',
+      1,
+    );
+    expect(Object.fromEntries(changes)).toEqual({
+      1: { slotId: 2, queuePosition: 0 },
+    });
+  });
+
+  it('day: trận đã công bố ở ngày khác mà nháp trống → không đụng', () => {
+    const { changes } = selectMatchesToPublish(
+      [candidate(1, [3, 0], [null, null])],
+      days,
+      'day',
+      1,
+    );
+    expect(changes.size).toBe(0);
+  });
+
+  it('day: trận đã công bố ở ngày đó mà nháp trống → gỡ', () => {
+    const { changes } = selectMatchesToPublish(
+      [candidate(1, [1, 0], [null, null])],
+      days,
+      'day',
+      1,
+    );
+    expect(Object.fromEntries(changes)).toEqual({
+      1: { slotId: null, queuePosition: null },
+    });
+  });
+
+  it('day: trận đã công bố ở ngày đó mà nháp ở ngày khác → giữ nguyên, 1 cảnh báo', () => {
+    const { changes, warnings } = selectMatchesToPublish(
+      [candidate(1, [1, 0], [3, 0])],
+      days,
+      'day',
+      1,
+    );
+    expect(changes.size).toBe(0);
+    expect(warnings).toEqual([
+      'Trận 1: đã chuyển sang ngày 2 trong bảng nháp, công bố ngày 2 để chuyển',
+    ]);
+  });
+
+  it('day: chép làm trùng vị trí với trận đã công bố ở ngày khác → 409 QUEUE_POSITION_CONFLICT', () => {
+    expect(() =>
+      selectMatchesToPublish(
+        [candidate(1, [null, null], [3, 0]), candidate(2, [3, 0], [1, 0])],
+        days,
+        'day',
+        2,
+      ),
+    ).toThrow(new ConflictException('QUEUE_POSITION_CONFLICT'));
+  });
+});
+
+describe('buildScheduleWarnings', () => {
+  // Sàn 08:00, mỗi trận 6 phút, nghỉ 2 phút: vị trí i bắt đầu 08:00 + 8i.
+  function warningSlot(
+    id: number,
+    queueIds: number[],
+    fields: Partial<IWarningSlot> = {},
+  ): IWarningSlot {
+    return {
+      id,
+      name: `Sàn ${id}`,
+      dayNumber: 1,
+      startTime: '08:00',
+      matchMinutes: 6,
+      restMinutes: 2,
+      delayMinutes: 0,
+      maxMatches: null,
+      queue: queueIds,
+      ...fields,
+    };
+  }
+  function match(
+    id: number,
+    fields: Partial<IWarningMatch> = {},
+  ): IWarningMatch {
+    return {
+      id,
+      label: `T${id}`,
+      categoryId: 1,
+      categoryName: 'Nam 62kg',
+      feederMatchIds: [],
+      athleteIds: [],
+      status: 'SCHEDULED',
+      ...fields,
+    };
+  }
+  const final = match(3, { feederMatchIds: [1, 2] });
+
+  it('bảng hợp lệ → không cảnh báo', () => {
+    expect(
+      buildScheduleWarnings({
+        slots: [warningSlot(1, [1, 2, 3])],
+        matches: [match(1), match(2), final],
+      }),
+    ).toEqual([]);
+  });
+
+  it('W1: trận nguồn chưa xếp sàn', () => {
+    expect(
+      buildScheduleWarnings({
+        slots: [warningSlot(1, [1, 3])],
+        matches: [match(1), match(2), final],
+      }),
+    ).toEqual([
+      'T3: trận nguồn T2 chưa xếp sàn',
+      'Nam 62kg: còn 1 trận chưa xếp sàn',
+    ]);
+  });
+
+  it('W1: trận nguồn xếp ở ngày sau', () => {
+    expect(
+      buildScheduleWarnings({
+        slots: [warningSlot(1, [1, 3]), warningSlot(2, [2], { dayNumber: 2 })],
+        matches: [match(1), match(2), final],
+      }),
+    ).toEqual(['T3: trận nguồn T2 xếp ở ngày sau']);
+  });
+
+  it('W1: bắt đầu trước khi trận nguồn kết thúc; trận nguồn đã đấu thì bỏ qua', () => {
+    const warnings = buildScheduleWarnings({
+      slots: [warningSlot(1, [1, 2]), warningSlot(2, [3])],
+      matches: [match(1, { status: 'FINISHED' }), match(2), final],
+    });
+    expect(warnings).toEqual(['T3: bắt đầu trước khi trận nguồn T2 kết thúc']);
+  });
+
+  it('W4: cùng VĐV chồng giờ ở hai sàn cùng ngày, báo một lần mỗi cặp', () => {
+    expect(
+      buildScheduleWarnings({
+        slots: [warningSlot(1, [1]), warningSlot(2, [2])],
+        matches: [
+          match(1, { athleteIds: [7, 8] }),
+          match(2, { athleteIds: [7, 8], categoryId: 2 }),
+        ],
+      }),
+    ).toEqual(['T1 và T2: cùng VĐV, chồng giờ ở Sàn 1 và Sàn 2']);
+  });
+
+  it('W5: sàn vượt số trận tối đa và dự kiến kết thúc sau 24:00', () => {
+    expect(
+      buildScheduleWarnings({
+        slots: [warningSlot(1, [1, 2], { maxMatches: 1, startTime: '23:55' })],
+        matches: [match(1), match(2)],
+      }),
+    ).toEqual([
+      'Sàn 1 (ngày 1): 2 trận, vượt mức tối đa 1',
+      'Sàn 1 (ngày 1): dự kiến kết thúc sau 24:00',
+    ]);
+  });
+
+  it('W6: một dòng mỗi hạng mục còn trận chưa xếp, bỏ trận đã đấu', () => {
+    expect(
+      buildScheduleWarnings({
+        slots: [],
+        matches: [
+          match(1),
+          match(2),
+          match(4, { status: 'FINISHED' }),
+          match(5, { categoryId: 2, categoryName: 'Nữ 52kg' }),
+        ],
+      }),
+    ).toEqual([
+      'Nam 62kg: còn 2 trận chưa xếp sàn',
+      'Nữ 52kg: còn 1 trận chưa xếp sàn',
+    ]);
+  });
+});
