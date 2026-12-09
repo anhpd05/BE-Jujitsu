@@ -34,10 +34,16 @@ function fakeRedis() {
     lTrim: (key: string, start: number, stop: number) =>
       lists.set(key, listOf(key).slice(start, stop + 1)),
   };
+  // down = true: mọi lệnh đọc ném lỗi, giả Redis mất kết nối.
+  const status = { down: false };
   return {
+    status,
     strings,
     lists,
-    get: async (key: string) => strings.get(key) ?? null,
+    get: async (key: string) => {
+      if (status.down) throw new Error('Redis mất kết nối');
+      return strings.get(key) ?? null;
+    },
     hGetAll: async (key: string) => hashes.get(key) ?? {},
     lLen: async (key: string) => listOf(key).length,
     lRange: async (key: string, start: number, stop: number) =>
@@ -139,14 +145,24 @@ describe('LiveService.open', () => {
 });
 
 describe('LiveService đồng hồ', () => {
+  const target = { matchId: 21, round: 1 };
   afterEach(() => jest.useRealTimers());
 
   it('chưa mở trận → NO_MATCH_OPEN', async () => {
     const { service } = setup();
-    expect(await service.command({ type: 'timer_start' })).toEqual({
+    expect(await service.command(target, { type: 'timer_start' })).toEqual({
       ok: false,
       code: 'NO_MATCH_OPEN',
     });
+  });
+
+  it('nút nhắm hiệp hoặc trận khác đồng hồ hiện hành → STALE_COMMAND, không ghi', async () => {
+    const { redis, service } = setup();
+    await service.open(21, 'open-a');
+    expect(
+      await service.command({ matchId: 21, round: 2 }, { type: 'timer_start' }),
+    ).toEqual({ ok: false, code: 'STALE_COMMAND' });
+    expect(timerOf(redis).status).toBe('IDLE');
   });
 
   it('bắt đầu rồi tới mốc: hẹn giờ tự chốt hết giờ, ghi nhật ký, báo tab', async () => {
@@ -155,7 +171,7 @@ describe('LiveService đồng hồ', () => {
     const changed = jest.fn();
     service.onChange(changed);
     await service.open(21, 'open-a');
-    expect(await service.command({ type: 'timer_start' })).toEqual({
+    expect(await service.command(target, { type: 'timer_start' })).toEqual({
       ok: true,
     });
     expect(timerOf(redis).status).toBe('RUNNING');
@@ -176,7 +192,7 @@ describe('LiveService đồng hồ', () => {
     jest.useFakeTimers({ now: 1_000_000 });
     const before = setup();
     await before.service.open(21, 'open-a');
-    await before.service.command({ type: 'timer_start' });
+    await before.service.command(target, { type: 'timer_start' });
     before.service.onModuleDestroy();
 
     // Khởi động lại sau 60 giây: còn 120 giây, đồng hồ vẫn chạy.
@@ -189,5 +205,23 @@ describe('LiveService đồng hồ', () => {
     await jest.advanceTimersByTimeAsync(1_000);
     expect(timerOf(after.redis).status).toBe('STOPPED');
     after.service.onModuleDestroy();
+  });
+
+  it('Redis mất kết nối đúng lúc hết giờ: thử lại tới khi ghi được, chốt hết giờ đúng một lần', async () => {
+    jest.useFakeTimers({ now: 1_000_000 });
+    const { redis, service } = setup();
+    await service.open(21, 'open-a');
+    await service.command(target, { type: 'timer_start' });
+    redis.status.down = true;
+    await jest.advanceTimersByTimeAsync(183_000);
+    expect(timerOf(redis).status).toBe('RUNNING');
+
+    redis.status.down = false;
+    await jest.advanceTimersByTimeAsync(1_000);
+    expect(timerOf(redis).status).toBe('STOPPED');
+    const { state } = await service.stateEvent();
+    const timeUps = state?.logs.filter((line) => line[3] === 'Hết giờ hiệp 1');
+    expect(timeUps).toHaveLength(1);
+    service.onModuleDestroy();
   });
 });

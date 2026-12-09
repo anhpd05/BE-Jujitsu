@@ -9,9 +9,10 @@ vào được bàn). Khuyến nghị cho giải thật: ghi danh tài khoản l�
 
 ## API
 
-| Method | Path                    | Ai gọi             |
-| ------ | ----------------------- | ------------------ |
-| POST   | `/api/venue/desk/login` | FE màn nhập mã bàn |
+| Method | Path                     | Ai gọi                                                                               |
+| ------ | ------------------------ | ------------------------------------------------------------------------------------ |
+| POST   | `/api/venue/desk/login`  | FE màn nhập mã bàn                                                                   |
+| POST   | `/api/venue/desk/logout` | FE nút "Rời bàn": xóa `venue:desk-session:<token>` (header `x-desk-token`), luôn 204 |
 
 `DeskGuard` (header `x-desk-token`) bảo vệ route chỉ bàn gọi được; sai hoặc hết hạn → 401 `DESK_TOKEN_INVALID`. Sai mã
 → 401 `DESK_CODE_INVALID`.

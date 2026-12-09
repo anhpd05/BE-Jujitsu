@@ -36,17 +36,19 @@ Socket: vai `desk` (bàn, Tablet) cần token bàn còn hạn, vai `display` kh�
 server phát `auth_error {code}` rồi ngắt. Server phát một sự kiện `state {state, serverNow, outbox {pending, error}}`
 khi tab nối vào và sau mỗi thay đổi (mở trận, lệnh, hết giờ).
 
-Lệnh đồng hồ (tên giống MMA, chỉ vai `desk`, token kiểm lại mỗi lệnh), trả ack `{ok: true}` hoặc `{ok: false, code}`:
+Lệnh đồng hồ (tên giống MMA, chỉ vai `desk`, token kiểm lại mỗi lệnh; lệnh tới trước khi kiểm xong handshake thì
+chờ kết quả kiểm). Payload luôn có đích `{matchId, round}` là trận và hiệp FE đang hiển thị; khác trận hoặc
+`timer_round` hiện hành → `STALE_COMMAND`. Trả ack `{ok: true}` hoặc `{ok: false, code}`:
 
-| Sự kiện              | Payload     | Nhận khi                                   |
-| -------------------- | ----------- | ------------------------------------------ |
-| `timer_start`        | —           | IDLE, PAUSED (đang chạy: bỏ qua)           |
-| `timer_pause`        | —           | RUNNING (khác: bỏ qua)                     |
-| `timer_reset`        | —           | IDLE, PAUSED; RUNNING → `CLOCK_RUNNING`    |
-| `timer_set_duration` | `{seconds}` | IDLE, PAUSED; 1–3600 giây                  |
-| `timer_adjust`       | `{seconds}` | IDLE, PAUSED, RUNNING; ±1–600 giây, khác 0 |
+| Sự kiện              | Payload    | Nhận khi                                   |
+| -------------------- | ---------- | ------------------------------------------ |
+| `timer_start`        | —          | IDLE, PAUSED (đang chạy: bỏ qua)           |
+| `timer_pause`        | —          | RUNNING (khác: bỏ qua)                     |
+| `timer_reset`        | —          | IDLE, PAUSED; RUNNING → `CLOCK_RUNNING`    |
+| `timer_set_duration` | `+seconds` | IDLE, PAUSED; 1–3600 giây                  |
+| `timer_adjust`       | `+seconds` | IDLE, PAUSED, RUNNING; ±1–600 giây, khác 0 |
 
-Mã lỗi: `NO_MATCH_OPEN`, `CLOCK_RUNNING`, `CLOCK_STOPPED` (đã hết giờ, mọi lệnh bị từ chối), `COMMAND_INVALID`,
+Mã lỗi: `NO_MATCH_OPEN`, `STALE_COMMAND`, `CLOCK_RUNNING`, `CLOCK_STOPPED` (đã hết giờ, mọi lệnh bị từ chối), `COMMAND_INVALID`,
 `DESK_TOKEN_INVALID`, `VENUE_ERROR`.
 
 ## Phụ thuộc
@@ -63,4 +65,5 @@ Mã lỗi: `NO_MATCH_OPEN`, `CLOCK_RUNNING`, `CLOCK_STOPPED` (đã hết giờ, 
 - Mọi lệnh ghi (mở trận, lệnh đồng hồ, hết giờ) chạy tuần tự bằng một promise trong RAM (một process duy nhất).
 - Hết giờ do venue quyết: `setTimeout` tới mốc `lastStartedAt + (durationSeconds − accumulated) * 1000`, tới mốc thì
   kiểm lại trong hàng rồi ghi STOPPED + dòng "Hết giờ hiệp N". Khởi động lại: quá hạn thì chốt ngay, chưa thì hẹn tiếp.
+  Redis lỗi lúc chốt thì thử lại mỗi `EXPIRY_RETRY_MS` tới khi ghi được.
   Kéo đồng hồ đang chạy về 0 bằng `timer_adjust` cũng là hết giờ. STOPPED chỉ thoát khi chuyển hiệp (lát sau).

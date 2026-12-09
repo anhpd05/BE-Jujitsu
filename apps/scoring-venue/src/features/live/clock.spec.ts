@@ -99,17 +99,27 @@ describe('expireIfDue', () => {
 });
 
 describe('parseTimerCommand', () => {
-  it('giây phải là số nguyên trong giới hạn', () => {
-    expect(parseTimerCommand('timer_adjust', { seconds: -10 })).toEqual({
-      type: 'timer_adjust',
-      seconds: -10,
+  const target = { matchId: 21, round: 1 };
+
+  it('cần đích {matchId, round}; giây phải là số nguyên trong giới hạn', () => {
+    expect(
+      parseTimerCommand('timer_adjust', { ...target, seconds: -10 }),
+    ).toEqual({ target, command: { type: 'timer_adjust', seconds: -10 } });
+    expect(parseTimerCommand('timer_start', target)).toEqual({
+      target,
+      command: { type: 'timer_start' },
     });
-    expect(parseTimerCommand('timer_adjust', { seconds: 0 })).toBeNull();
-    expect(parseTimerCommand('timer_adjust', { seconds: 1.5 })).toBeNull();
-    expect(parseTimerCommand('timer_set_duration', { seconds: 0 })).toBeNull();
+    expect(parseTimerCommand('timer_start', { matchId: 21 })).toBeNull();
+    expect(parseTimerCommand('timer_start', 'rác')).toBeNull();
+    expect(
+      parseTimerCommand('timer_adjust', { ...target, seconds: 0 }),
+    ).toBeNull();
+    expect(
+      parseTimerCommand('timer_adjust', { ...target, seconds: 1.5 }),
+    ).toBeNull();
+    expect(
+      parseTimerCommand('timer_set_duration', { ...target, seconds: 0 }),
+    ).toBeNull();
     expect(parseTimerCommand('timer_set_duration', null)).toBeNull();
-    expect(parseTimerCommand('timer_start', 'rác')).toEqual({
-      type: 'timer_start',
-    });
   });
 });

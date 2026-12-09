@@ -8,6 +8,7 @@ function setup() {
     set: async (key: string, value: string, options: { EX: number }) =>
       keys.set(key, { value, ttl: options.EX }),
     exists: async (key: string) => (keys.has(key) ? 1 : 0),
+    del: async (key: string) => keys.delete(key),
   } as unknown as RedisClient;
   const config = {
     getOrThrow: () => '123456',
@@ -28,6 +29,13 @@ describe('DeskService', () => {
     await expect(service.login('654321')).rejects.toThrow('DESK_CODE_INVALID');
     await expect(service.login('1')).rejects.toThrow('DESK_CODE_INVALID');
     expect(keys.size).toBe(0);
+  });
+
+  it('rời bàn: token bị thu hồi ngay, không chờ hết 24 giờ', async () => {
+    const { service } = setup();
+    const { token } = await service.login('123456');
+    await service.logout(token);
+    expect(await service.isValid(token)).toBe(false);
   });
 
   it('token lạ, rỗng hoặc không phải chuỗi → không hợp lệ', async () => {

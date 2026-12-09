@@ -31,6 +31,12 @@ export class DeskService {
     return { token };
   }
 
+  // Thu hồi phiên bàn; token rỗng hoặc không phải chuỗi thì bỏ qua.
+  async logout(token: unknown): Promise<void> {
+    if (typeof token === 'string' && token !== '')
+      await this.redis.del(deskSessionKey(token));
+  }
+
   // Token còn hạn không; token rỗng hoặc không phải chuỗi thì false.
   async isValid(token: unknown): Promise<boolean> {
     if (typeof token !== 'string' || token === '') return false;

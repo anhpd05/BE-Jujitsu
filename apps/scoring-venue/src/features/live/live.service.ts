@@ -13,6 +13,7 @@ import {
 } from '@org/configuration/redis.module';
 import {
   AUDIT_LIMIT,
+  EXPIRY_RETRY_MS,
   matchAuditKey,
   matchDetailKey,
   matchMedicalKey,
@@ -27,6 +28,7 @@ import {
   applyTimerCommand,
   deadlineOf,
   expireIfDue,
+  type ITimerTarget,
   type TimerCommand,
   type TimerRejectCode,
 } from './clock';
@@ -59,9 +61,13 @@ export interface IStateEvent {
   outbox: IOutboxStatus;
 }
 
-/** Trả lời (ack) một lệnh socket. */
+/** Trả lời (ack) một lệnh socket. STALE_COMMAND: nút nhắm trận hoặc hiệp khác với đồng hồ hiện hành. */
 export type CommandAck =
-  { ok: true } | { ok: false; code: TimerRejectCode | 'NO_MATCH_OPEN' };
+  | { ok: true }
+  | {
+      ok: false;
+      code: TimerRejectCode | 'NO_MATCH_OPEN' | 'STALE_COMMAND';
+    };
 
 // Trận đang chấm trên laptop: mở trận, lệnh đồng hồ, hẹn giờ hết hiệp, đọc trạng thái và outbox. Một process duy nhất
 // nên mọi lệnh ghi (kể cả hết giờ) xếp hàng tuần tự bằng một promise trong RAM.
@@ -71,6 +77,7 @@ export class LiveService implements OnApplicationBootstrap, OnModuleDestroy {
   private tail: Promise<unknown> = Promise.resolve();
   private expiryTimer: NodeJS.Timeout | undefined;
   private readonly listeners = new Set<() => void>();
+  private destroyed = false;
 
   constructor(
     @Inject(REDIS_CLIENT) private readonly redis: RedisClient,
@@ -80,10 +87,11 @@ export class LiveService implements OnApplicationBootstrap, OnModuleDestroy {
   // Venue khởi động lại giữa lúc đồng hồ chạy: quá hạn thì hết giờ ngay, chưa thì hẹn tiếp. Chạy sau onModuleInit của
   // mọi module (gói ngày đã nạp).
   async onApplicationBootstrap() {
-    await this.serial(() => this.checkExpiry());
+    await this.runExpiryCheck();
   }
 
   onModuleDestroy() {
+    this.destroyed = true;
     clearTimeout(this.expiryTimer);
   }
 
@@ -131,12 +139,18 @@ export class LiveService implements OnApplicationBootstrap, OnModuleDestroy {
     });
   }
 
-  // Lệnh đồng hồ từ bàn trọng tài chính, áp vào đồng hồ hiệp `timer_round` của trận đang chấm.
-  command(command: TimerCommand): Promise<CommandAck> {
+  // Lệnh đồng hồ từ bàn trọng tài chính, áp vào đồng hồ hiệp `timer_round` của trận đang chấm; `target` phải đúng
+  // trận và hiệp đó.
+  command(target: ITimerTarget, command: TimerCommand): Promise<CommandAck> {
     return this.serial(async () => {
       const current = await this.readCurrent();
       if (!current || current.detail.status !== 'LIVE')
         return { ok: false, code: 'NO_MATCH_OPEN' };
+      if (
+        target.matchId !== current.matchId ||
+        target.round !== current.detail.timer_round
+      )
+        return { ok: false, code: 'STALE_COMMAND' };
       const now = Date.now();
       // Hẹn giờ hết hiệp có thể chạy trễ vài ms: quá hạn thì chốt hết giờ trước, lệnh áp trên đồng hồ đã dừng.
       const expired = expireIfDue(current.timer, now);
@@ -186,15 +200,25 @@ export class LiveService implements OnApplicationBootstrap, OnModuleDestroy {
     const deadline = timer ? deadlineOf(timer) : null;
     if (deadline === null) return;
     this.expiryTimer = setTimeout(
-      () => {
-        this.serial(() => this.checkExpiry()).catch((err: unknown) =>
-          this.logger.error(
-            `Không chốt được hết giờ: ${err instanceof Error ? err.message : String(err)}`,
-          ),
-        );
-      },
+      () => void this.runExpiryCheck(),
       Math.max(0, deadline - Date.now()),
     );
+  }
+
+  // Kiểm hết giờ trong hàng; Redis lỗi thì thử lại sau EXPIRY_RETRY_MS, để đồng hồ không kẹt RUNNING ở 00:00 khi
+  // không ai bấm gì.
+  private runExpiryCheck(): Promise<void> {
+    return this.serial(() => this.checkExpiry()).catch((err: unknown) => {
+      this.logger.error(
+        `Không chốt được hết giờ, thử lại sau ${EXPIRY_RETRY_MS} ms: ${err instanceof Error ? err.message : String(err)}`,
+      );
+      if (this.destroyed) return;
+      clearTimeout(this.expiryTimer);
+      this.expiryTimer = setTimeout(
+        () => void this.runExpiryCheck(),
+        EXPIRY_RETRY_MS,
+      );
+    });
   }
 
   // Đọc trận đang chấm: quá hạn thì ghi hết giờ, chưa thì hẹn lại, không có trận thì huỷ hẹn. Chỉ gọi trong serial.

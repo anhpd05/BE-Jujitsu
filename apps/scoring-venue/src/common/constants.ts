@@ -58,6 +58,9 @@ export const MEDICAL_SECONDS = 180;
 export const TIMER_ADJUST_MAX_SECONDS = 600;
 export const ROUND_SECONDS_MAX = 3600;
 
+// Redis lỗi đúng lúc chốt hết giờ: thử lại sau khoảng này (ms) cho tới khi ghi được.
+export const EXPIRY_RETRY_MS = 1000;
+
 // Nhịp mỗi trận (phút) để vẽ khung giờ sàn và giờ dự kiến từng trận; giống MATCH_MINUTES của
 // scripts/competition-demo-schedule.mjs vì gói ngày không mang số phút mỗi trận của sàn.
 export const MATCH_MINUTES = 15;

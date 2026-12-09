@@ -16,6 +16,7 @@ import { type CommandAck, LiveService } from './live.service';
 // Vai của tab: desk = bàn trọng tài chính, Tablet (cần token bàn), display = màn trình chiếu (không cần đăng nhập vì
 // venue chỉ nghe 127.0.0.1).
 const ROLES = ['desk', 'display'] as const;
+type VenueRole = (typeof ROLES)[number];
 
 /** Ack của lệnh socket: lệnh của venue, hoặc lỗi chung (sai vai, payload sai, Redis lỗi). */
 type SocketAck =
@@ -45,7 +46,18 @@ export class LiveGateway implements OnGatewayConnection, OnGatewayInit {
   }
 
   // Kiểm vai trong handshake.auth {role, token}; sai vai hoặc bàn thiếu token còn hạn → báo `auth_error` rồi ngắt.
+  // Lệnh có thể tới trước khi kiểm xong (tab nối lại rồi bấm ngay), nên lệnh chờ chính promise này thay vì đọc vai.
   async handleConnection(client: Socket): Promise<void> {
+    const role: Promise<VenueRole | null> = this.authenticate(client);
+    client.data.role = role;
+    if (!(await role)) {
+      client.disconnect(true);
+      return;
+    }
+    client.emit('state', await this.liveService.stateEvent());
+  }
+
+  private async authenticate(client: Socket): Promise<VenueRole | null> {
     const auth = client.handshake.auth as { role?: unknown; token?: unknown };
     const role = ROLES.find((r) => r === auth.role);
     const allowed =
@@ -55,27 +67,34 @@ export class LiveGateway implements OnGatewayConnection, OnGatewayInit {
       client.emit('auth_error', {
         code: role ? 'DESK_TOKEN_INVALID' : 'ROLE_INVALID',
       });
-      client.disconnect(true);
-      return;
+      return null;
     }
-    client.data.role = role;
     client.data.token = auth.token;
-    client.emit('state', await this.liveService.stateEvent());
+    return role ?? null;
   }
 
   @SubscribeMessage('timer_start')
-  timerStart(@ConnectedSocket() client: Socket) {
-    return this.runTimer(client, 'timer_start', undefined);
+  timerStart(
+    @ConnectedSocket() client: Socket,
+    @MessageBody() payload: unknown,
+  ) {
+    return this.runTimer(client, 'timer_start', payload);
   }
 
   @SubscribeMessage('timer_pause')
-  timerPause(@ConnectedSocket() client: Socket) {
-    return this.runTimer(client, 'timer_pause', undefined);
+  timerPause(
+    @ConnectedSocket() client: Socket,
+    @MessageBody() payload: unknown,
+  ) {
+    return this.runTimer(client, 'timer_pause', payload);
   }
 
   @SubscribeMessage('timer_reset')
-  timerReset(@ConnectedSocket() client: Socket) {
-    return this.runTimer(client, 'timer_reset', undefined);
+  timerReset(
+    @ConnectedSocket() client: Socket,
+    @MessageBody() payload: unknown,
+  ) {
+    return this.runTimer(client, 'timer_reset', payload);
   }
 
   @SubscribeMessage('timer_adjust')
@@ -111,14 +130,15 @@ export class LiveGateway implements OnGatewayConnection, OnGatewayInit {
     payload: unknown,
   ): Promise<SocketAck> {
     try {
+      const role = await (client.data.role as Promise<VenueRole | null>);
       if (
-        client.data.role !== 'desk' ||
+        role !== 'desk' ||
         !(await this.deskService.isValid(client.data.token))
       )
         return { ok: false, code: 'DESK_TOKEN_INVALID' };
-      const command = parseTimerCommand(event, payload);
-      if (!command) return { ok: false, code: 'COMMAND_INVALID' };
-      return await this.liveService.command(command);
+      const parsed = parseTimerCommand(event, payload);
+      if (!parsed) return { ok: false, code: 'COMMAND_INVALID' };
+      return await this.liveService.command(parsed.target, parsed.command);
     } catch (err) {
       this.logger.error(`Lệnh ${event} lỗi: ${errorText(err)}`);
       return { ok: false, code: 'VENUE_ERROR' };

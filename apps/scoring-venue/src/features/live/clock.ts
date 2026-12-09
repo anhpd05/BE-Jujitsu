@@ -24,6 +24,15 @@ export type TimerCommand =
   | { type: 'timer_adjust'; seconds: number }
   | { type: 'timer_set_duration'; seconds: number };
 
+/**
+ * Đồng hồ mà nút trên màn hình đang nhắm: trận và hiệp FE đang hiển thị. Venue đối chiếu với trận, hiệp hiện hành
+ * trước khi ghi, để lệnh bấm cho hiệp 1 không rơi vào hiệp 2 khi đồng hồ vừa chuyển hiệp.
+ */
+export interface ITimerTarget {
+  matchId: number;
+  round: number;
+}
+
 /** Lý do từ chối lệnh, FE hiện câu báo theo mã. */
 export type TimerRejectCode = 'CLOCK_RUNNING' | 'CLOCK_STOPPED';
 
@@ -31,21 +40,33 @@ export type TimerRejectCode = 'CLOCK_RUNNING' | 'CLOCK_STOPPED';
 export type TimerResult =
   { timer: IRoundTimer; message: string } | null | { reject: TimerRejectCode };
 
-// Đọc lệnh từ sự kiện socket; payload sai (giây không phải số nguyên, quá giới hạn) → null.
+// Đọc lệnh từ sự kiện socket: payload {matchId, round} (+ seconds cho adjust, set_duration). Payload sai (thiếu đích,
+// giây không phải số nguyên, quá giới hạn) → null.
 export function parseTimerCommand(
   event: (typeof TIMER_EVENTS)[number],
   payload: unknown,
-): TimerCommand | null {
+): { target: ITimerTarget; command: TimerCommand } | null {
+  const body = (payload ?? {}) as {
+    matchId?: unknown;
+    round?: unknown;
+    seconds?: unknown;
+  };
+  if (!isPositiveInt(body.matchId) || !isPositiveInt(body.round)) return null;
+  const target = { matchId: body.matchId, round: body.round };
   if (event === 'timer_adjust' || event === 'timer_set_duration') {
-    const seconds = (payload as { seconds?: unknown } | null)?.seconds;
+    const { seconds } = body;
     if (typeof seconds !== 'number' || !Number.isInteger(seconds)) return null;
     const valid =
       event === 'timer_adjust'
         ? seconds !== 0 && Math.abs(seconds) <= TIMER_ADJUST_MAX_SECONDS
         : seconds >= 1 && seconds <= ROUND_SECONDS_MAX;
-    return valid ? { type: event, seconds } : null;
+    return valid ? { target, command: { type: event, seconds } } : null;
   }
-  return { type: event };
+  return { target, command: { type: event } };
+}
+
+function isPositiveInt(value: unknown): value is number {
+  return typeof value === 'number' && Number.isInteger(value) && value > 0;
 }
 
 // Số giây còn lại của đồng hồ (có thể âm khi đã quá hạn mà chưa xử lý hết giờ).
