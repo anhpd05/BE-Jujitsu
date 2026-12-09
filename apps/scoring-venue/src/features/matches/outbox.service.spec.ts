@@ -88,7 +88,10 @@ function setup(replies: Reply[] = [], send: 'on' | 'off' = 'on') {
       });
       const reply = replies.shift() ?? 200;
       if (reply instanceof Error) throw reply;
-      const body = reply >= 400 ? { code: 'MATCH_ALREADY_FINISHED' } : {};
+      // Writer thật: lỗi có `code`, xác nhận có `matchId` của trận trong đường dẫn.
+      const matchId = Number(String(url).split('/matches/')[1].split('/')[0]);
+      const body =
+        reply >= 400 ? { code: 'MATCH_ALREADY_FINISHED' } : { matchId };
       return new Response(JSON.stringify(body), { status: reply });
     });
   const service = new OutboxService(redis, matches, config);
@@ -205,6 +208,18 @@ describe('OutboxService', () => {
     expect(t.calls).toHaveLength(0);
     expect(t.list).toHaveLength(1);
   });
+
+  it('lệnh đã ghi vào Redis mà vòng gửi không được báo: nhịp tự kiểm vẫn gửi', async () => {
+    const t = setup();
+    service = t.service;
+    t.service.onApplicationBootstrap();
+    await settle();
+    t.enqueue(finish);
+    await jest.advanceTimersByTimeAsync(15_000);
+    await settle();
+    expect(t.calls).toHaveLength(1);
+    expect(t.list).toEqual([]);
+  });
 });
 
 describe('retryDelay, classifyResponse', () => {
@@ -215,11 +230,27 @@ describe('retryDelay, classifyResponse', () => {
   });
 
   it('408, 429 là lỗi tạm; 401 (sai khóa) dừng hàng', () => {
-    expect(classifyResponse(round, 408, null).kind).toBe('retry');
-    expect(classifyResponse(round, 429, null).kind).toBe('retry');
-    expect(classifyResponse(round, 401, 'UNAUTHORIZED')).toEqual({
+    expect(classifyResponse(round, 408, undefined).kind).toBe('retry');
+    expect(classifyResponse(round, 429, undefined).kind).toBe('retry');
+    expect(classifyResponse(round, 401, { code: 'UNAUTHORIZED' })).toEqual({
       kind: 'stop',
       message: 'Phiếu hiệp 1 trận 24 bị cloud từ chối (401 UNAUTHORIZED)',
+    });
+  });
+
+  it('2xx chỉ là đã gửi khi writer xác nhận đúng trận; trang lạ hay chuyển hướng thì dừng hàng, không bỏ lệnh', () => {
+    expect(classifyResponse(round, 200, { matchId: 24 })).toEqual({
+      kind: 'sent',
+    });
+    expect(classifyResponse(round, 200, undefined)).toEqual({
+      kind: 'stop',
+      message:
+        'Phiếu hiệp 1 trận 24: cloud trả 200 nhưng không phải xác nhận của writer',
+    });
+    expect(classifyResponse(round, 200, { matchId: 25 }).kind).toBe('stop');
+    expect(classifyResponse(open, 302, undefined)).toEqual({
+      kind: 'stop',
+      message: 'Lệnh mở trận 24 bị chuyển hướng (302), kiểm lại WRITER_URL',
     });
   });
 });

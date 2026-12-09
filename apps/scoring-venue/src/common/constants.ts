@@ -73,6 +73,8 @@ export const OUTBOX_ERROR_KEY = 'venue:outbox:error';
 export const OUTBOX_REQUEST_TIMEOUT_MS = 10_000;
 export const OUTBOX_RETRY_BASE_MS = 1000;
 export const OUTBOX_RETRY_MAX_MS = 15_000;
+// Nhịp tự kiểm hàng outbox khi không có thay đổi nào báo vòng gửi (ms).
+export const OUTBOX_IDLE_CHECK_MS = 15_000;
 
 // Header gửi khóa kênh V lên writer (VENUE_KEY_HEADER của apps/scoring).
 export const VENUE_KEY_HEADER = 'x-venue-key';

@@ -260,17 +260,23 @@ export function judgePos(position: number): JudgePos {
   return `J${position}` as JudgePos;
 }
 
+// Phiếu đang chấm mà từng nộp (giám định mở lại để sửa, `submitted_at` giữ như MMA): bàn duyệt hiệp thì venue tính bản
+// hiện tại của phiếu này, nên view đánh dấu `resubmit` để bàn thấy trước.
 function toViewSheet(sheet: ScoreSheet): ViewSheet {
-  return {
+  const state =
+    sheet.approved === 'true'
+      ? 'approved'
+      : sheet.submitted === 'true'
+        ? 'sent'
+        : 'scoring';
+  const view: ViewSheet = {
     red: cornerStats(sheet, 'red'),
     blue: cornerStats(sheet, 'blue'),
-    state:
-      sheet.approved === 'true'
-        ? 'approved'
-        : sheet.submitted === 'true'
-          ? 'sent'
-          : 'scoring',
+    state,
   };
+  if (state === 'scoring' && Number(sheet.submitted_at) > 0)
+    view.resubmit = true;
+  return view;
 }
 
 // Ghế trong score:live; ghế được duyệt mang điểm thắng đã chốt (bàn có thể đã sửa bằng score_edit).

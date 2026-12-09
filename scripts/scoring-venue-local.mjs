@@ -196,28 +196,49 @@ function describeItem(item) {
   return `Kết quả trận ${item.matchId}`;
 }
 
+// Lý do dừng hàng sau khi đã bỏ lệnh: venue vẫn dừng (tới khi bàn bấm "Gửi lại"), chạy skip lần nữa thì bị từ chối.
+const SKIPPED_PREFIX = 'Đã bỏ ';
+
 // In hàng lệnh chờ lên cloud (đầu hàng trước) và lỗi đang dừng hàng. `skip`: bỏ lệnh đầu hàng, dùng khi cloud từ chối
-// hẳn lệnh đó (ví dụ trận đã có kết quả trên cloud); lỗi vẫn giữ để bàn bấm "Gửi lại" cho venue gửi tiếp lệnh sau.
+// hẳn lệnh đó (ví dụ trận đã có kết quả trên cloud). Chỉ bỏ khi hàng đang dừng vì lệnh đầu bị từ chối (venue không gửi
+// lệnh nào lúc đó) và mỗi lần dừng chỉ bỏ một lệnh, để không bỏ nhầm lệnh kế; bàn bấm "Gửi lại" để venue gửi tiếp.
 async function outbox(skip) {
   const redis = await connectRedis();
   if (!redis) return;
   try {
     if (skip) {
-      // WATCH: venue gửi xong lệnh đầu giữa lúc đọc và lúc bỏ thì transaction bị hủy, không bỏ nhầm lệnh kế.
-      await redis.watch(OUTBOX_KEY);
-      const head = await redis.lIndex(OUTBOX_KEY, 0);
+      // WATCH: venue gửi lại (bàn bấm Gửi lại) giữa lúc đọc và lúc bỏ thì transaction bị hủy, không bỏ nhầm lệnh.
+      await redis.watch([OUTBOX_KEY, OUTBOX_ERROR_KEY]);
+      const [head, stopped] = await Promise.all([
+        redis.lIndex(OUTBOX_KEY, 0),
+        redis.get(OUTBOX_ERROR_KEY),
+      ]);
+      if (!stopped)
+        return fail(
+          'hàng không dừng vì lỗi; chỉ bỏ được lệnh cloud đã từ chối',
+        );
+      if (stopped.startsWith(SKIPPED_PREFIX))
+        return fail(
+          'đã bỏ lệnh bị từ chối; bấm "Gửi lại" trên bàn trước khi bỏ lệnh khác',
+        );
       if (head === null) return fail('outbox rỗng, không có lệnh để bỏ');
+      const name = describeItem(JSON.parse(head));
       let replies;
       try {
-        replies = await redis.multi().lPop(OUTBOX_KEY).exec();
+        replies = await redis
+          .multi()
+          .lPop(OUTBOX_KEY)
+          .set(
+            OUTBOX_ERROR_KEY,
+            `${SKIPPED_PREFIX}${name} (${stopped}); bấm Gửi lại để gửi tiếp`,
+          )
+          .exec();
       } catch (error) {
         if (error?.name !== 'WatchError') throw error;
       }
       if (!replies)
         return fail('outbox vừa thay đổi, chưa bỏ lệnh nào; chạy lại lệnh');
-      console.log(
-        `PASS bỏ ${describeItem(JSON.parse(head))}. Bấm "Gửi lại" trên bàn để venue gửi tiếp.`,
-      );
+      console.log(`PASS bỏ ${name}. Bấm "Gửi lại" trên bàn để venue gửi tiếp.`);
     }
     const items = await redis.lRange(OUTBOX_KEY, 0, -1);
     const error = await redis.get(OUTBOX_ERROR_KEY);

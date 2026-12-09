@@ -177,12 +177,16 @@ export type MedicalView = { used: number; on: boolean; t0: number | null };
 type LogLine = [time: string, actor: string, pos: string, message: string];
 type ViewSeat = { pos: JudgePos; name: string; online: boolean };
 type ViewPending = { pos: JudgePos; name: string; at: string; token: string };
-/** Phiếu một ghế trên màn hình; `win`: điểm thắng hiệp đã duyệt (bàn có thể đã sửa tay), chỉ có ở hiệp đã duyệt. */
+/**
+ * Phiếu một ghế trên màn hình; `win`: điểm thắng hiệp đã duyệt (bàn có thể đã sửa tay), chỉ có ở hiệp đã duyệt.
+ * `resubmit`: phiếu đang sửa lại sau khi đã nộp; bàn duyệt hiệp lúc này thì bản hiện tại được tính.
+ */
 export type ViewSheet = {
   red: ICornerStats;
   blue: ICornerStats;
   state: 'scoring' | 'sent' | 'approved' | 'skipped';
   win?: { red: number; blue: number };
+  resubmit?: true;
 };
 
 /** Một hiệp trên bảng: phiếu theo ghế, `display` = bàn đã bật hiện lên màn chiếu. */

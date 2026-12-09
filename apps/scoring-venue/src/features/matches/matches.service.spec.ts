@@ -519,6 +519,9 @@ describe('Duyệt hiệp, sửa điểm, màn chiếu, hiệp phụ, đặt lạ
     await score(scores, j1, 1, 'red_takedown', 1);
     await scores.reopen(j1, 1);
     await scores.scoreUpdate(j1, { round: 1, field: 'red_takedown', value: 4 });
+    // Bàn thấy trước phiếu này sẽ được tính khi duyệt hiệp.
+    const before = (await service.stateEvent()).state?.rounds[1].J1;
+    expect(before).toMatchObject({ state: 'scoring', resubmit: true });
     await scores.approve(21, 1);
     const { state } = await service.stateEvent();
     expect(state?.rounds[1].J1).toMatchObject({

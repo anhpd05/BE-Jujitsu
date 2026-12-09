@@ -15,6 +15,7 @@ import {
   OUTBOX_KEY,
   OUTBOX_REQUEST_TIMEOUT_MS,
   OUTBOX_RETRY_BASE_MS,
+  OUTBOX_IDLE_CHECK_MS,
   OUTBOX_RETRY_MAX_MS,
   VENUE_KEY_HEADER,
 } from '../../common/constants';
@@ -23,11 +24,14 @@ import type { IOutboxStatus, OutboxItem } from './types/matches.types';
 
 // Gửi hàng lệnh `venue:outbox` lên writer (kênh V của apps/scoring) khi OUTBOX_SEND=on. Một vòng gửi duy nhất, luôn gửi
 // lệnh đầu hàng trước nên writer nhận đúng thứ tự open → round… → finish của từng trận:
-//   - 2xx: bỏ lệnh khỏi hàng, gửi lệnh kế;
+//   - 2xx kèm xác nhận JSON của writer đúng trận: bỏ lệnh khỏi hàng, gửi lệnh kế;
 //   - mất mạng, quá giờ, 5xx, 408, 429: giữ lệnh, gửi lại sau 1, 2, 4, 8 rồi 15 giây (writer nhận lại cùng lệnh vô hại:
 //     open cùng openId không đổi gì, round ghi đè hiệp, finish y hệt coi như gửi lại);
-//   - 4xx khác: writer từ chối hẳn, ghi lý do vào `venue:outbox:error` và dừng hàng tới khi bàn bấm "Gửi lại".
-// Chỉ vòng này bỏ lệnh khỏi đầu hàng; nơi khác chỉ thêm vào cuối, nên lệnh vừa gửi luôn là lệnh đầu hàng.
+//   - 4xx khác, 3xx (WRITER_URL sai), 2xx không phải xác nhận của writer: ghi lý do vào `venue:outbox:error` và dừng
+//     hàng tới khi bàn bấm "Gửi lại".
+// Ngoài vòng này chỉ `outbox skip` của script bỏ lệnh đầu hàng, và chỉ khi hàng đang dừng (không có lệnh đang gửi).
+// Rủi ro đã biết: phiếu hiệp gửi lại sau khi quá giờ chờ có thể tới writer sau bản bàn vừa sửa của cùng hiệp; writer
+// ghi đè theo thứ tự tới, không theo phiên bản (sửa cần đổi writer, ngoài phạm vi đợt 4).
 @Injectable()
 export class OutboxService implements OnApplicationBootstrap, OnModuleDestroy {
   private readonly logger = new Logger(OutboxService.name);
@@ -38,6 +42,7 @@ export class OutboxService implements OnApplicationBootstrap, OnModuleDestroy {
   // Có thay đổi trong lúc vòng đang chạy: chạy thêm một lượt để không sót lệnh vừa xếp.
   private again = false;
   private retryTimer: NodeJS.Timeout | undefined;
+  private idleTimer: NodeJS.Timeout | undefined;
   private failures = 0;
   private destroyed = false;
   private unsubscribe: (() => void) | undefined;
@@ -53,9 +58,11 @@ export class OutboxService implements OnApplicationBootstrap, OnModuleDestroy {
   }
 
   // Khởi động: gửi các lệnh còn tồn từ lần chạy trước, rồi gửi mỗi khi trận đổi (lệnh mới được xếp trong cùng lần ghi).
+  // Thêm nhịp tự kiểm hàng: lệnh đã ghi vào Redis mà venue không kịp báo (Redis rớt ngay sau EXEC) vẫn được gửi.
   onApplicationBootstrap() {
     if (!this.enabled) return;
     this.unsubscribe = this.matchesService.onChange(() => this.kick());
+    this.idleTimer = setInterval(() => this.kick(), OUTBOX_IDLE_CHECK_MS);
     this.kick();
   }
 
@@ -63,6 +70,7 @@ export class OutboxService implements OnApplicationBootstrap, OnModuleDestroy {
     this.destroyed = true;
     this.unsubscribe?.();
     clearTimeout(this.retryTimer);
+    clearInterval(this.idleTimer);
   }
 
   // Bàn bấm "Gửi lại": bỏ lỗi đang dừng hàng, bỏ thời gian chờ và gửi lại lệnh đầu hàng ngay.
@@ -128,10 +136,12 @@ export class OutboxService implements OnApplicationBootstrap, OnModuleDestroy {
     }
   }
 
-  // Một lần gọi writer cho lệnh `item`.
+  // Một lần gọi writer cho lệnh `item`. Không đi theo chuyển hướng (khóa sân không được gửi tới host khác); đọc hết
+  // body trong cùng thời hạn, đọc dở (mất mạng giữa chừng) thì gửi lại.
   private async deliver(item: OutboxItem): Promise<SendOutcome> {
     const request = outboxRequest(item, this.writerUrl);
     let response: Response;
+    let body: WriterReply | undefined;
     try {
       response = await fetch(request.url, {
         method: request.method,
@@ -140,13 +150,14 @@ export class OutboxService implements OnApplicationBootstrap, OnModuleDestroy {
           [VENUE_KEY_HEADER]: this.venueKey,
         },
         body: JSON.stringify(item.body),
+        redirect: 'manual',
         signal: AbortSignal.timeout(OUTBOX_REQUEST_TIMEOUT_MS),
       });
+      body = parseWriterReply(await response.text());
     } catch (error) {
       return { kind: 'retry', reason: (error as Error).name };
     }
-    const code = response.ok ? null : await errorCode(response);
-    return classifyResponse(item, response.status, code);
+    return classifyResponse(item, response.status, body);
   }
 
   private scheduleRetry(reason: string) {
@@ -182,19 +193,37 @@ export function outboxRequest(
   }
 }
 
-// Phân loại trả lời của writer. 408, 429 và 5xx là lỗi tạm (writer quá tải, competition chưa trả lời, RabbitMQ chưa
-// xác nhận E1): gửi lại. 4xx khác là writer từ chối hẳn lệnh này (trận đã xong trên cloud, openId cũ, sai khóa…).
+/** Body JSON writer trả: xác nhận có `matchId`, lỗi có `code` (ServiceExceptionFilter). */
+export type WriterReply = { matchId?: unknown; code?: unknown };
+
+// Phân loại trả lời của writer (`body`: object JSON đã đọc, không phải thì undefined). 2xx chỉ tính là đã gửi khi là
+// xác nhận của writer nhắc đúng trận (cả ba route trả `matchId`): trang HTML của proxy hay đích sai không làm mất lệnh.
+// 408, 429 và 5xx là lỗi tạm (writer quá tải, competition chưa trả lời, RabbitMQ chưa xác nhận E1): gửi lại. 3xx là
+// WRITER_URL sai. 4xx khác là writer từ chối hẳn lệnh này (trận đã xong trên cloud, openId cũ, sai khóa…).
 export function classifyResponse(
   item: OutboxItem,
   status: number,
-  code: string | null,
+  body: WriterReply | undefined,
 ): SendOutcome {
-  if (status >= 200 && status < 300) return { kind: 'sent' };
+  const code = typeof body?.code === 'string' ? body.code : null;
+  const name = describeItem(item);
+  if (status >= 200 && status < 300)
+    return Number(body?.matchId) === item.matchId
+      ? { kind: 'sent' }
+      : {
+          kind: 'stop',
+          message: `${name}: cloud trả ${status} nhưng không phải xác nhận của writer`,
+        };
   if (status >= 500 || status === 408 || status === 429)
     return { kind: 'retry', reason: `HTTP ${status}${code ? ` ${code}` : ''}` };
+  if (status >= 300 && status < 400)
+    return {
+      kind: 'stop',
+      message: `${name} bị chuyển hướng (${status}), kiểm lại WRITER_URL`,
+    };
   return {
     kind: 'stop',
-    message: `${describeItem(item)} bị cloud từ chối (${status}${code ? ` ${code}` : ''})`,
+    message: `${name} bị cloud từ chối (${status}${code ? ` ${code}` : ''})`,
   };
 }
 
@@ -215,12 +244,14 @@ export function describeItem(item: OutboxItem): string {
   }
 }
 
-// Mã lỗi trong body lỗi của writer ({code, message…} của ServiceExceptionFilter); body lạ thì không có mã.
-async function errorCode(response: Response): Promise<string | null> {
+// Body writer là object JSON thì trả nó, còn lại (HTML, rỗng, JSON không phải object) là undefined.
+function parseWriterReply(text: string): WriterReply | undefined {
   try {
-    const body = (await response.json()) as { code?: unknown };
-    return typeof body.code === 'string' ? body.code : null;
+    const value: unknown = JSON.parse(text);
+    return typeof value === 'object' && value !== null
+      ? (value as WriterReply)
+      : undefined;
   } catch {
-    return null;
+    return undefined;
   }
 }
