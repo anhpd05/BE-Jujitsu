@@ -59,13 +59,13 @@ Mã lỗi: `NO_MATCH_OPEN`, `STALE_COMMAND`, `CLOCK_RUNNING`, `CLOCK_STOPPED` (�
 
 Ghép ghế và phiếu điểm (tên sự kiện của MMA, luật chép từ `mma-be` `on-update-score.js`, `on-submit-pin.js`):
 
-| Vai       | Sự kiện                         | Payload                                | Ghi chú                                                                                                                            |
-| --------- | ------------------------------- | -------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------- |
-| `pending` | `submit_pin`                    | `{pincode, position}` (1–3)            | PIN sai / đã dùng / hết hạn → `PIN_INVALID`; được duyệt → máy nhận `pin_approved {judgeId, position}`, bị từ chối → `pin_rejected` |
-| `desk`    | `approve_judge`, `reject_judge` | `{pendingToken}`                       | Duyệt: ghế nhận judgeId (người cũ của ghế bị thay, máy cũ nhận `judge_removed`), tạo phiên ghế và phiếu hiệp hiện hành             |
-| `desk`    | `remove_judge`                  | `{position}`                           | Xoá phiên ghế, máy nhận `judge_removed`; phiếu đã chấm giữ nguyên                                                                  |
-| `judge`   | `score_update`                  | `{round, <red_/blue_trường>: giá trị}` | Đúng một trường, giá trị tuyệt đối; `finish_type` KO/TKO/SUB/rỗng (venue đặt `finishes` 1/0, góc kia bỏ chọn)                      |
-| `judge`   | `score_submit`, `score_reopen`  | `{round}`                              | Nộp lần hai chỉ xác nhận lại; mở lại chỉ khi đã nộp, chưa duyệt                                                                    |
+| Vai       | Sự kiện                         | Payload                                | Ghi chú                                                                                                                                         |
+| --------- | ------------------------------- | -------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------- |
+| `pending` | `submit_pin`                    | `{pincode, position}` (1–3)            | PIN sai / đã dùng / hết hạn → `PIN_INVALID`; được duyệt → máy nhận `pin_approved {judgeId, position}`, bị từ chối → `pin_rejected`              |
+| `desk`    | `approve_judge`, `reject_judge` | `{pendingToken}`                       | Duyệt: ghế nhận judgeId (ghế đang có người → `SEAT_TAKEN`, gỡ người cũ trước), tạo phiên ghế và phiếu hiệp hiện hành                            |
+| `desk`    | `remove_judge`                  | `{position}`                           | Xoá phiên ghế, máy nhận `judge_removed`; phiếu đã chấm giữ nguyên                                                                               |
+| `judge`   | `score_update`                  | `{round, <red_/blue_trường>: giá trị}` | Đúng một trường, giá trị tuyệt đối; `finish_type` KO/TKO/SUB/rỗng (venue đặt `finishes` 1/0, góc kia bỏ chọn); `finishes` 0/1 ghi thẳng như MMA |
+| `judge`   | `score_submit`, `score_reopen`  | `{round}`                              | Nộp lần hai chỉ xác nhận lại; mở lại chỉ khi đã nộp, chưa duyệt                                                                                 |
 
 Giám định chỉ ghi phiếu của judgeId trong phiên socket (máy J2 không chạm được phiếu J1); `round` phải bằng
 `current_round` (`ROUND_STALE`); phiếu đã nộp / đã duyệt không sửa (`SHEET_SUBMITTED` / `SHEET_APPROVED`); máy không

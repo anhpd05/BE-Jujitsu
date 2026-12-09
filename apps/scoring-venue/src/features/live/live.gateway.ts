@@ -192,9 +192,8 @@ export class LiveGateway
       if (!token) return { ok: false, code: 'COMMAND_INVALID' };
       const result = await this.judgeService.approve(token);
       if (!result.ok || !('decision' in result)) return result;
-      const { socketId, judgeId, position, replacedJudgeId } = result.decision;
+      const { socketId, judgeId, position } = result.decision;
       this.server.to(socketId).emit('pin_approved', { judgeId, position });
-      if (replacedJudgeId) await this.kickJudge(replacedJudgeId);
       return { ok: true };
     });
   }

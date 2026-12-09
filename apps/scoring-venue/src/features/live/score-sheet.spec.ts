@@ -69,7 +69,7 @@ describe('parseScoreUpdate', () => {
     expect(parseScoreUpdate({ round: 1, red_finish_type: 'DQ' })).toBeNull();
     // Trường tính sẵn và trạng thái phiếu không ghi trực tiếp được.
     expect(parseScoreUpdate({ round: 1, red_winning_score: 10 })).toBeNull();
-    expect(parseScoreUpdate({ round: 1, red_finishes: 1 })).toBeNull();
+    expect(parseScoreUpdate({ round: 1, red_finishes: 2 })).toBeNull();
     expect(
       parseScoreUpdate({ round: 1, red_takedown: 1, red_striking: 1 }),
     ).toBeNull();
@@ -116,6 +116,16 @@ describe('applyScoreUpdate', () => {
         value: '',
       }),
     ).toMatchObject({ changes: { red_finish_type: '', red_finishes: '0' } });
+  });
+
+  it('ghi finishes 0 | 1 trực tiếp như MMA; finishes = 0 bỏ luôn loại kết thúc', () => {
+    expect(
+      applyScoreUpdate(sheet({ red_finish_type: 'KO', red_finishes: '1' }), {
+        round: 1,
+        field: 'red_finishes',
+        value: 0,
+      }),
+    ).toMatchObject({ changes: { red_finishes: '0', red_finish_type: '' } });
   });
 
   it('phiếu đã nộp hoặc đã duyệt không sửa được', () => {

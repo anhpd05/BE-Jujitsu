@@ -310,7 +310,8 @@ export function toLiveView(
     }),
     pending: records.pending.map((request) => ({
       pos: judgePos(request.position),
-      name: `Máy ${request.judgeId.slice(-4)}`,
+      // Nhãn không lấy từ judgeId: judgeId là token socket của giám định, snapshot thì mọi tab đều nhận.
+      name: `Máy chờ ghế ${judgePos(request.position)}`,
       at: clockText(new Date(request.requestedAt)).slice(0, 5),
       token: request.token,
     })),

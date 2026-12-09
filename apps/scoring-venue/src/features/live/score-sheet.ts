@@ -1,12 +1,13 @@
 // Phiếu điểm một ghế một hiệp, luật chép từ lõi chấm MMA (mma-be: config/constants/redis.js SCORE_DEFAULTS,
 // helpers/socket/on-update-score.js computeDerived). Hàm thuần trên HASH Redis (mọi giá trị là chuỗi), không đọc Redis.
 // Thêm so với MMA: red_/blue_finish_type (KO | TKO | SUB | rỗng) để bảng chấm hiện đúng nút giám định đã bấm;
-// red_/blue_finishes vẫn như MMA (1 = góc này thắng sớm), venue tự đặt theo finish_type.
+// red_/blue_finishes vẫn như MMA (1 = góc này thắng sớm): ghi trực tiếp 0 | 1 được như MMA, chọn finish_type thì venue
+// đặt theo.
 
 export const CORNERS = ['red', 'blue'] as const;
 export type Corner = (typeof CORNERS)[number];
 
-// Các trường đếm giám định ghi trực tiếp (MUTABLE_SCORE_FIELDS của MMA, trừ finishes do finish_type quyết).
+// Các trường đếm giám định ghi trực tiếp (MUTABLE_SCORE_FIELDS của MMA); finishes (0 | 1) và finish_type xử lý riêng.
 export const COUNTER_FIELDS = [
   'out_of_bound',
   'minus_point',
@@ -98,6 +99,9 @@ export function parseScoreUpdate(payload: unknown): IScoreUpdate | null {
     const valid = value === '' || FINISH_TYPES.includes(value as FinishType);
     return valid ? { round, field, value: value as string } : null;
   }
+  // finishes 0 | 1 ghi trực tiếp như MMA (máy chấm cũ); 0 thì bỏ luôn loại kết thúc.
+  if (name === 'finishes')
+    return value === 0 || value === 1 ? { round, field, value } : null;
   if (!COUNTER_FIELDS.includes(name as CounterField)) return null;
   if (typeof value !== 'number' || !Number.isInteger(value) || value < 0)
     return null;
@@ -132,6 +136,8 @@ export function applyScoreUpdate(
     }
   } else {
     changes[update.field] = String(update.value);
+    if (update.field.endsWith('_finishes') && update.value === 0)
+      changes[update.field.replace('_finishes', '_finish_type')] = '';
   }
   return {
     changes: { ...changes, ...computeDerived({ ...sheet, ...changes }) },

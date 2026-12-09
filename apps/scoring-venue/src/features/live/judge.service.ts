@@ -42,6 +42,7 @@ export type JudgeRejectCode =
   | 'PIN_INVALID'
   | 'PENDING_NOT_FOUND'
   | 'JUDGE_NOT_SEATED'
+  | 'SEAT_TAKEN'
   | 'ROUND_STALE';
 
 export type JudgeAck = { ok: true } | { ok: false; code: JudgeRejectCode };
@@ -53,12 +54,11 @@ export interface IJudgeSession {
   position: number;
 }
 
-/** Kết quả duyệt / từ chối: máy chờ (socketId) cần được báo; khi duyệt có thêm ghế và ghế cũ bị thay (nếu có). */
+/** Kết quả duyệt / từ chối: máy chờ (socketId) cần được báo, cùng ghế và judgeId của nó. */
 export interface IPendingDecision {
   socketId: string;
   judgeId: string;
   position: number;
-  replacedJudgeId: string | null;
 }
 
 // Ghép ghế và phiếu điểm của giám định, theo MMA: PIN một lần → yêu cầu chờ → bàn duyệt → phiên ghế (judgeId);
@@ -81,17 +81,16 @@ export class JudgeService {
         throw new ConflictException('NO_MATCH_OPEN');
       // judgeId như generateJudgeId của MMA: ju_<T = TTTTC>_<eventId>_<8 hex>.
       const judgeId = `ju_T_${dayPackage.event_id}_${randomBytes(4).toString('hex')}`;
-      // PIN 6 số chưa ai giữ (SET NX); trùng thì bốc lại.
+      // PIN 6 số chưa ai giữ; tạo và đặt hạn trong một MULTI (venue chết giữa chừng không để lại PIN vô hạn).
+      // Trùng PIN đang có thì hSetNX trả 0 và expire NX không đụng hạn của PIN kia; bốc lại.
       for (;;) {
         const pin = String(randomInt(0, 1_000_000)).padStart(6, '0');
-        const created = await this.redis.hSetNX(
-          pinKey(pin),
-          'judgeId',
-          judgeId,
-        );
-        if (!created) continue;
-        await this.redis.expire(pinKey(pin), PIN_TTL_SECONDS);
-        return { pin, judgeId };
+        const [created] = await this.redis
+          .multi()
+          .hSetNX(pinKey(pin), 'judgeId', judgeId)
+          .expire(pinKey(pin), PIN_TTL_SECONDS, 'NX')
+          .exec();
+        if (Number(created) === 1) return { pin, judgeId };
       }
     });
   }
@@ -106,9 +105,10 @@ export class JudgeService {
       const current = await this.liveService.readCurrent();
       if (!current || current.detail.status !== 'LIVE')
         return { ok: false, code: 'NO_MATCH_OPEN' };
+      // Đọc rồi chiếm PIN: DEL trả 0 nghĩa là PIN vừa hết hạn giữa hai lệnh → coi như sai.
       const { judgeId } = await this.redis.hGetAll(pinKey(pincode));
-      if (!judgeId) return { ok: false, code: 'PIN_INVALID' };
-      await this.redis.del(pinKey(pincode));
+      if (!judgeId || !(await this.redis.del(pinKey(pincode))))
+        return { ok: false, code: 'PIN_INVALID' };
       const pendingToken = randomBytes(16).toString('hex');
       await this.redis
         .multi()
@@ -126,7 +126,8 @@ export class JudgeService {
     });
   }
 
-  // Bàn duyệt: ghế nhận judgeId mới (ghế đang có người thì người cũ bị thay), tạo phiên ghế và phiếu hiệp hiện hành.
+  // Bàn duyệt: ghế nhận judgeId, tạo phiên ghế và phiếu hiệp hiện hành. Ghế đang có người → SEAT_TAKEN và giữ yêu
+  // cầu chờ (bàn gỡ người cũ rồi duyệt lại); không âm thầm thay máy, để phiếu đã chấm của ghế không biến mất.
   approve(
     pendingToken: string,
   ): Promise<{ ok: true; decision: IPendingDecision } | JudgeAck> {
@@ -134,14 +135,15 @@ export class JudgeService {
       const current = await this.liveService.readCurrent();
       if (!current || current.detail.status !== 'LIVE')
         return { ok: false, code: 'NO_MATCH_OPEN' };
+      const { matchId, detail } = current;
+      const waiting = await this.redis.hGetAll(pinPendingKey(pendingToken));
+      if (!waiting.judgeId) return { ok: false, code: 'PENDING_NOT_FOUND' };
+      if (detail.judges.some((s) => s.position === Number(waiting.position)))
+        return { ok: false, code: 'SEAT_TAKEN' };
       const request = await this.takePending(pendingToken);
       if (!request) return { ok: false, code: 'PENDING_NOT_FOUND' };
-      const { matchId, detail } = current;
-      const replaced = detail.judges.find(
-        (seat) => seat.position === request.position,
-      );
       const judges: IJudgeSeat[] = [
-        ...detail.judges.filter((seat) => seat.position !== request.position),
+        ...detail.judges,
         {
           judgeId: request.judgeId,
           position: request.position,
@@ -164,7 +166,6 @@ export class JudgeService {
         })
         .expire(judgeSessionKey(request.judgeId), JUDGE_SESSION_TTL_SECONDS)
         .hSet(sheetKey, defaultSheet());
-      if (replaced) tx.del(judgeSessionKey(replaced.judgeId));
       appendAudit(
         tx,
         matchId,
@@ -179,7 +180,6 @@ export class JudgeService {
           socketId: request.socketId,
           judgeId: request.judgeId,
           position: request.position,
-          replacedJudgeId: replaced?.judgeId ?? null,
         },
       };
     });
@@ -206,7 +206,11 @@ export class JudgeService {
       this.liveService.notify();
       return {
         ok: true,
-        decision: { ...request, replacedJudgeId: null },
+        decision: {
+          socketId: request.socketId,
+          judgeId: request.judgeId,
+          position: request.position,
+        },
       };
     });
   }

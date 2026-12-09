@@ -30,7 +30,12 @@ function fakeRedis() {
       lists.delete(key);
       return existed ? 1 : 0;
     },
-    expire: () => undefined,
+    expire: () => 1,
+    hSetNX: (key: string, field: string, value: string) => {
+      if (hashes.get(key)?.[field] !== undefined) return 0;
+      hashes.set(key, { ...hashes.get(key), [field]: value });
+      return 1;
+    },
     lPush: (key: string, value: string) =>
       lists.set(key, [value, ...listOf(key)]),
     rPush: (key: string, value: string) =>
@@ -49,11 +54,6 @@ function fakeRedis() {
       return strings.get(key) ?? null;
     },
     hGetAll: async (key: string) => ({ ...hashes.get(key) }),
-    hSetNX: async (key: string, field: string, value: string) => {
-      if (hashes.get(key)?.[field] !== undefined) return 0;
-      write.hSet(key, { [field]: value });
-      return 1;
-    },
     del: async (key: string) => write.del(key),
     expire: async () => 1,
     async *scanIterator({ MATCH }: { MATCH: string }) {
@@ -64,7 +64,7 @@ function fakeRedis() {
     lRange: async (key: string, start: number, stop: number) =>
       listOf(key).slice(start, stop === -1 ? undefined : stop + 1),
     multi() {
-      const ops: Array<() => void> = [];
+      const ops: Array<() => unknown> = [];
       const tx = Object.fromEntries(
         Object.entries(write).map(([name, op]) => [
           name,
@@ -74,9 +74,9 @@ function fakeRedis() {
           },
         ]),
       ) as Record<string, (...args: unknown[]) => unknown> & {
-        exec: () => Promise<void>;
+        exec: () => Promise<unknown[]>;
       };
-      tx.exec = async () => ops.forEach((op) => op());
+      tx.exec = async () => ops.map((op) => op());
       return tx;
     },
   };
@@ -274,6 +274,16 @@ describe('JudgeService (ghép ghế + phiếu điểm)', () => {
     });
     if (!('pendingToken' in submitted)) throw new Error('thiếu pendingToken');
     await judges.approve(submitted.pendingToken);
+
+    // Máy thứ hai xin ghế J2 đang có người: từ chối duyệt, yêu cầu vẫn chờ (bàn gỡ người cũ rồi duyệt lại).
+    const second = await judges.createPin();
+    const asked = await judges.submitPin('socket-c', second.pin, 2);
+    if (!('pendingToken' in asked)) throw new Error('thiếu pendingToken');
+    expect(await judges.approve(asked.pendingToken)).toEqual({
+      ok: false,
+      code: 'SEAT_TAKEN',
+    });
+    await judges.reject(asked.pendingToken);
     const { state } = await service.stateEvent();
     expect(state?.pending).toEqual([]);
     expect(state?.judges[1]).toMatchObject({
