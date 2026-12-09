@@ -23,6 +23,15 @@ describe('isServicePath', () => {
     ).toBe(true);
   });
 
+  it('nhận path kênh V của scoring', () => {
+    expect(
+      isServicePath(
+        findServiceRoute('scoring'),
+        '/api/scoring/venue/day-package',
+      ),
+    ).toBe(true);
+  });
+
   it('không nhận tên service dài hơn hay path của gateway', () => {
     expect(
       isServicePath(findServiceRoute('identity'), '/api/identityx/auth'),
@@ -38,6 +47,12 @@ describe('toUpstreamPath', () => {
     expect(
       toUpstreamPath(findServiceRoute('commerce'), '/api/commerce/docs-json'),
     ).toBe('/api/commerce/docs-json');
+  });
+
+  it('giữ nguyên path của scoring (prefix api/scoring)', () => {
+    expect(
+      toUpstreamPath(findServiceRoute('scoring'), '/api/scoring/health'),
+    ).toBe('/api/scoring/health');
   });
 
   it('bỏ /identity khi identity còn prefix api', () => {

@@ -1,6 +1,6 @@
 # Proxy
 
-Điểm vào duy nhất của API: chuyển `/api/<service>/**` sang identity, competition, commerce; chặn access token giả ở cửa.
+Điểm vào duy nhất của API: chuyển `/api/<service>/**` sang identity, competition, commerce, scoring; chặn access token giả ở cửa.
 Không có nghiệp vụ, không đọc body, không kiểm quyền (quyền do guard của từng service kiểm).
 
 ## Dữ liệu sở hữu
@@ -14,10 +14,11 @@ Không có nghiệp vụ, không đọc body, không kiểm quyền (quyền do 
 | \*     | `/api/identity/**`    | FE, CMS → identity (bỏ `/identity` khỏi path, `stripName`) |
 | \*     | `/api/competition/**` | FE, CMS → competition                                      |
 | \*     | `/api/commerce/**`    | FE, CMS → commerce                                         |
+| \*     | `/api/scoring/**`     | sân (kênh V), CMS → scoring                                |
 
 ## Phụ thuộc
 
-- Service khác: identity (`JWKS_URL`), competition, commerce (`*_URL` trong `config/env.validation.ts`).
+- Service khác: identity (`JWKS_URL`), competition, commerce, scoring (`*_URL` trong `config/env.validation.ts`).
 - Lib: `@org/guards/jwks.verifier`, `@org/middlewares/request-logger`, `@org/contracts/error-body`.
 
 ## Luật nghiệp vụ chính
