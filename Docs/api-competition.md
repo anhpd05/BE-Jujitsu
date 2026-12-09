@@ -548,6 +548,12 @@ cũ cùng Quân đội, Công an nhân dân, Huế, Quảng Ninh, Nghệ An, Kh�
 `node scripts/competition-demo-data.mjs` (cần BE chạy ở máy dev, xem mục 1); script chỉ gọi API admin, chạy lại không
 tạo trùng.
 
+Giải 9 cũng có lịch 3 ngày đã công bố kèm kết quả mọi trận: 23 nội dung cá nhân có sơ đồ loại trực tiếp (bốc thăm tách
+VĐV cùng đoàn, không tranh hạng 3; 3 nội dung Duo chưa có hồ sơ nên không có sơ đồ). Ngày 1 đánh tới hết tứ kết, ngày 2
+bán kết, ngày 3 chung kết, 2 sàn mỗi buổi, 15 phút mỗi trận; nội dung có chung VĐV xếp cùng sàn để không chồng giờ. Nạp
+bằng `node scripts/competition-demo-schedule.mjs` (chạy sau script trên, cũng chỉ gọi API admin, chạy lại không ghi
+đè).
+
 ## 11. Câu hỏi hay gặp
 
 - **Màn báo "không tìm thấy dữ liệu" / 404 ở mọi route `/api/...`:** server `npm run dev` chưa khởi động lại sau khi
