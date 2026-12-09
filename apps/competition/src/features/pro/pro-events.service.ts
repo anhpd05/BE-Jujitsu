@@ -146,7 +146,8 @@ export class ProEventsService {
   }
 
   // Ghi hoặc xóa kết quả trận. Hòa phải đi với hình thức DRAW (400 DRAW_MISMATCH); chỉ một trong hai là null thì 400
-  // RESULT_INCOMPLETE; xóa kết quả đã được tính vào bảng xếp hạng thì 409 RESULT_COUNTED.
+  // RESULT_INCOMPLETE; sửa hoặc xóa kết quả đã được tính vào bảng xếp hạng thì 409 RESULT_COUNTED (gửi lại đúng
+  // kết quả cũ vẫn được), vì "Tính lại điểm" bỏ qua trận đã tính nên điểm cũ sẽ không được trừ.
   async setBoutResult(
     eventId: number,
     boutId: number,
@@ -162,9 +163,12 @@ export class ProEventsService {
       throw new BadRequestException('DRAW_MISMATCH');
     }
     await this.withLockedEvent(eventId, async (manager) => {
-      const bout = await manager.findOneBy(ProBout, { id: boutId, eventId });
+      const bout = await manager.findOne(ProBout, {
+        where: { id: boutId, eventId },
+        lock: { mode: 'pessimistic_write' },
+      });
       if (!bout) throw new NotFoundException('PRO_BOUT_NOT_FOUND');
-      if (input.winner === null) {
+      if (resultChanged(bout, input)) {
         const counted = await manager
           .createQueryBuilder(ProRankTable, 'rank_table')
           .innerJoin('rank_table.countedBouts', 'bout', 'bout.id = :boutId', {
@@ -271,4 +275,12 @@ export function cardAfterMove(
   }));
   [next[from], next[to]] = [next[to], next[from]];
   return next;
+}
+
+// Kết quả gửi lên khác kết quả đang lưu (người thắng hoặc hình thức).
+export function resultChanged(
+  bout: Pick<ProBout, 'winner' | 'method'>,
+  input: Pick<SetProBoutResultDto, 'winner' | 'method'>,
+): boolean {
+  return bout.winner !== input.winner || bout.method !== input.method;
 }

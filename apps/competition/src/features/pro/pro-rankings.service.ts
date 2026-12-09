@@ -54,7 +54,6 @@ export class ProRankingsService {
     private readonly dataSource: DataSource,
     @InjectRepository(ProRankTable)
     private readonly tables: Repository<ProRankTable>,
-    @InjectRepository(ProBout) private readonly bouts: Repository<ProBout>,
   ) {}
 
   // Trả mọi bảng (cũ trước) kèm các dòng theo thứ tự hiển thị.
@@ -80,7 +79,8 @@ export class ProRankingsService {
     }
   }
 
-  // Cộng điểm các trận có kết quả chưa tính, sắp lại theo điểm, ghi số bậc đổi. Trả số trận vừa tính.
+  // Cộng điểm các trận có kết quả chưa tính, sắp lại theo điểm, ghi số bậc đổi. Trả số trận vừa tính. Đọc trận trong
+  // transaction và khóa chia sẻ (FOR SHARE) để không chen với lúc sửa kết quả (setBoutResult khóa dòng trận).
   async recalculate(id: number): Promise<{ counted: number }> {
     return this.withLockedTable(id, async (manager) => {
       const table = await manager.findOneOrFail(ProRankTable, {
@@ -89,7 +89,10 @@ export class ProRankingsService {
       });
       const counted = new Set(table.countedBouts.map((bout) => bout.id));
       const decided = (
-        await this.bouts.find({ where: { winner: Not(IsNull()) } })
+        await manager.find(ProBout, {
+          where: { winner: Not(IsNull()) },
+          lock: { mode: 'pessimistic_read' },
+        })
       ).filter((bout) => !counted.has(bout.id));
       const rows = await this.loadRows(manager, id);
       const result = recalculateRows(rows, decided.flatMap(toDecided));

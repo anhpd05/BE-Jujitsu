@@ -1,5 +1,9 @@
 import { fromVnLocal, toVnLocal } from '../../common/utils';
-import { cardAfterAdd, cardAfterMove } from './pro-events.service';
+import {
+  cardAfterAdd,
+  cardAfterMove,
+  resultChanged,
+} from './pro-events.service';
 
 const slot = (id: number, isMainEvent = false) => ({ id, isMainEvent });
 
@@ -49,6 +53,30 @@ describe('cardAfterMove', () => {
     expect(cardAfterMove([slot(1), slot(2)], 1, -1)).toBeNull();
     expect(cardAfterMove([slot(1), slot(2)], 2, 1)).toBeNull();
     expect(cardAfterMove([slot(1)], 9, 1)).toBeNull();
+  });
+});
+
+describe('resultChanged', () => {
+  const red = { winner: 'RED', method: 'SUBMISSION' } as const;
+
+  it('đổi người thắng, đổi hình thức hay xóa kết quả đều là thay đổi', () => {
+    expect(resultChanged(red, { winner: 'BLUE', method: 'SUBMISSION' })).toBe(
+      true,
+    );
+    expect(resultChanged(red, { winner: 'RED', method: 'DECISION' })).toBe(
+      true,
+    );
+    expect(resultChanged(red, { winner: null, method: null })).toBe(true);
+  });
+
+  it('gửi lại đúng kết quả cũ không phải thay đổi', () => {
+    expect(resultChanged(red, { ...red })).toBe(false);
+    expect(
+      resultChanged(
+        { winner: null, method: null },
+        { winner: null, method: null },
+      ),
+    ).toBe(false);
   });
 });
 
