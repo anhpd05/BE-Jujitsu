@@ -1,8 +1,18 @@
 // @Type của class-transformer cần Reflect.getMetadata; app có sẵn qua Nest, test chạy riêng file này thì không.
 import 'reflect-metadata';
 import { validateEnvClass } from '@org/configuration/env-validation';
-import { Type } from 'class-transformer';
-import { IsInt, IsUrl, Matches, Max, Min } from 'class-validator';
+import { Transform, Type } from 'class-transformer';
+import {
+  IsBoolean,
+  IsInt,
+  IsString,
+  IsUrl,
+  Matches,
+  Max,
+  Min,
+  MinLength,
+  ValidateIf,
+} from 'class-validator';
 
 // URL nội bộ như http://identity:3001 không có đuôi tên miền (.com) nên tắt require_tld.
 const SERVICE_URL_OPTIONS = {
@@ -32,6 +42,23 @@ class CompetitionEnv {
 
   // Địa chỉ JWKS của identity, ví dụ http://identity:3001/api/.well-known/jwks.json
   @IsUrl(SERVICE_URL_OPTIONS) JWKS_URL!: string;
+
+  // true = gửi thông báo đẩy thật qua Firebase; không đặt hoặc false = chỉ ghi log (máy dev chưa có khóa).
+  // Chỉ nhận đúng chữ true/false; giá trị khác giữ nguyên để @IsBoolean báo lỗi thay vì âm thầm thành false.
+  @Transform(({ value }: { value: unknown }) => {
+    if (value === undefined || value === '' || value === 'false') return false;
+    return value === 'true' ? true : value;
+  })
+  @IsBoolean()
+  PUSH_ENABLED = false;
+
+  // Đường dẫn file JSON service account của Firebase; chỉ bắt buộc khi PUSH_ENABLED=true.
+  @ValidateIf((env: CompetitionEnv) => env.PUSH_ENABLED)
+  @IsString()
+  @MinLength(1, {
+    message: 'FIREBASE_SERVICE_ACCOUNT_PATH bắt buộc khi PUSH_ENABLED=true',
+  })
+  FIREBASE_SERVICE_ACCOUNT_PATH?: string;
 }
 
 // Kiểm env của competition; trả env đã ép kiểu (PORT là số), sai thì ném lỗi liệt kê mọi biến sai.

@@ -139,3 +139,11 @@ export const YOUTUBE_URL_PATTERN =
 // Gọi YouTube oEmbed lấy tên video: quá thời gian này thì báo lỗi, không treo request.
 export const YOUTUBE_OEMBED_TIMEOUT_MS = 5000;
 export const YOUTUBE_OEMBED_URL = 'https://www.youtube.com/oembed';
+
+// Thông báo của giải: độ dài tiêu đề, nội dung; số ký tự nội dung đưa vào thông báo đẩy (màn khóa điện thoại cắt bớt).
+export const ANNOUNCEMENT_TITLE_MAX_LENGTH = 200;
+export const ANNOUNCEMENT_BODY_MAX_LENGTH = 5000;
+export const PUSH_BODY_MAX_LENGTH = 180;
+
+// Topic FCM của một giải: app gọi subscribeToTopic(`event_<id>`) khi fan theo dõi giải đó.
+export const eventPushTopic = (eventId: number) => `event_${eventId}`;

@@ -1038,15 +1038,65 @@ Response (ví dụ):
 `written` = số trận có số `bout` sau khi đánh số, `renumbered` = số trận đổi số so với trước. `warnings` gồm các dòng giữ
 nguyên ở trên rồi các cảnh báo của bảng nháp như ở `PUT`.
 
+### 4.10 Thông báo của giải + thông báo đẩy (`/admin/events/:eventId/announcements`, `/admin/announcements/:id`)
+
+| Route                                       | Quyền                  | Ghi chú                                                     |
+| ------------------------------------------- | ---------------------- | ----------------------------------------------------------- |
+| `GET /admin/events/:eventId/announcements`  | `ANNOUNCEMENTS_LIST`   | Mảng theo thứ tự hiển thị, cả tin đang ẩn                   |
+| `POST /admin/events/:eventId/announcements` | `ANNOUNCEMENTS_CREATE` | Body có `send_push` để gửi thông báo đẩy ngay sau khi lưu   |
+| `PATCH /admin/announcements/:id`            | `ANNOUNCEMENTS_UPDATE` | Sửa trường bất kỳ, gồm `is_visible`, `position` (tính từ 1) |
+| `DELETE /admin/announcements/:id`           | `ANNOUNCEMENTS_DELETE` | 204, xóa mềm, đánh lại thứ tự                               |
+| `POST /admin/announcements/:id/push`        | `ANNOUNCEMENTS_PUSH`   | Gửi đẩy cho tin chưa gửi được (`NONE` hoặc `FAILED`)        |
+
+Thông báo lưu ở Mongo `competition_content_db` (collection `announcements`), nên **`id` là chuỗi ObjectId 24 ký tự hex**,
+không phải số; `/:id` sai dạng → `400 INVALID_ID`.
+
+Body tạo: `{ type?: "SCHEDULE"|"RESULT"|"GENERAL"|"RULE", title, body?, image_url?, is_visible?, position?, send_push? }`.
+Response (admin):
+
+```json
+{
+  "id": "6b102561011e72bdd560b60e",
+  "event_id": 6,
+  "type": "SCHEDULE",
+  "title": "Lịch cân ngày 1",
+  "body": "Cân từ 7h00\nMang CCCD",
+  "image_url": null,
+  "created_at": "2026-12-02T13:48:26.000Z",
+  "display_order": 0,
+  "is_visible": true,
+  "push_status": "SENT",
+  "pushed_at": "2026-12-02T13:48:26.000Z",
+  "updated_at": "2026-12-02T13:48:26.000Z"
+}
+```
+
+Luật:
+
+- Cần nội dung chữ hoặc ảnh → `400 ANNOUNCEMENT_EMPTY`.
+- Gửi đẩy chỉ khi tin đang hiện **và** giải `is_public` → `409 PUSH_REQUIRES_PUBLIC` (kiểm trước khi lưu).
+- Gửi một lần: đã `SENT` thì `409 ANNOUNCEMENT_ALREADY_PUSHED`; sửa tin không tự gửi lại.
+- Firebase lỗi thì tin vẫn được lưu, `push_status = FAILED`; BTC bấm gửi lại.
+
+**Cho người làm app mobile** (Firebase Cloud Messaging, không cần đăng nhập):
+
+1. App đăng ký topic `event_<id>` khi fan theo dõi một giải (`FirebaseMessaging.instance.subscribeToTopic("event_6")`),
+   bỏ theo dõi thì `unsubscribeFromTopic`.
+2. Thông báo đến có `notification.title/body` (hệ điều hành tự hiện) và `data`:
+   `{ "type": "ANNOUNCEMENT", "event_id": "6", "announcement_id": "6b102561011e72bdd560b60e", "announcement_type": "SCHEDULE" }`.
+3. Fan bấm vào thông báo → đọc `data.event_id` → gọi `GET /api/competition/public/events/:eventId/announcements`
+   và mở tin có `id = data.announcement_id`.
+
 ## 5. Endpoint công khai (không cần token)
 
 Chỉ thấy giải có `is_public = true`. Giải ẩn hoặc không có đều trả `404 EVENT_NOT_FOUND` (không lộ giải ẩn có tồn tại).
 
-| Route                                    | Trả                                                             |
-| ---------------------------------------- | --------------------------------------------------------------- |
-| `GET /public/events`                     | Mảng giải đang hiện, bắt đầu muộn nhất trước (không phân trang) |
-| `GET /public/events/:id`                 | Một giải                                                        |
-| `GET /public/events/:eventId/categories` | Mảng hạng mục của giải, đã sắp (cùng dạng mục 4.5)              |
+| Route                                       | Trả                                                                                 |
+| ------------------------------------------- | ----------------------------------------------------------------------------------- |
+| `GET /public/events`                        | Mảng giải đang hiện, bắt đầu muộn nhất trước (không phân trang)                     |
+| `GET /public/events/:id`                    | Một giải                                                                            |
+| `GET /public/events/:eventId/categories`    | Mảng hạng mục của giải, đã sắp (cùng dạng mục 4.5)                                  |
+| `GET /public/events/:eventId/announcements` | Tin đang hiện của giải, theo thứ tự hiển thị (không có `push_status`, `is_visible`) |
 
 ```json
 {
@@ -1097,6 +1147,7 @@ FE đổi `message` (chữ hoa) sang câu tiếng Việt. Gợi ý nội dung:
 | `SLOT_DAY_INVALID`            | 400  | Sàn có `day` không nằm trong `days`                                                                | Ngày của sàn chưa được khai báo.                                         |
 | `MATCH_DUPLICATED_IN_BOARD`   | 400  | Một trận nằm trong hàng chờ nhiều lần                                                              | Một trận bị xếp trùng trong bảng xếp sàn.                                |
 | `MATCH_NOT_SCHEDULABLE`       | 400  | Trận trong hàng chờ không thuộc giải, là trận BYE hoặc hạng mục chưa công bố sơ đồ                 | Có trận chưa xếp sàn được (BYE hoặc sơ đồ chưa công bố).                 |
+| `ANNOUNCEMENT_EMPTY`          | 400  | Thông báo không có chữ lẫn ảnh                                                                     | Cần ít nhất nội dung chữ hoặc một ảnh.                                   |
 | `UNAUTHORIZED`                | 401  | Thiếu hoặc sai token                                                                               | (FE đã xử lý: refresh rồi gửi lại)                                       |
 | `FORBIDDEN`                   | 403  | Tài khoản fan vào route admin                                                                      | Bạn không có quyền vào khu này.                                          |
 | `PERMISSION_DENIED`           | 403  | Admin chưa được gán quyền của route                                                                | Tài khoản chưa được cấp quyền thao tác này.                              |
@@ -1109,6 +1160,7 @@ FE đổi `message` (chữ hoa) sang câu tiếng Việt. Gợi ý nội dung:
 | `BRACKET_NOT_FOUND`           | 404  | Bốc lại khi hạng mục chưa có sơ đồ                                                                 | Nội dung này chưa có sơ đồ.                                              |
 | `MATCH_NOT_FOUND`             | 404  |                                                                                                    | Không tìm thấy trận đấu.                                                 |
 | `SLOT_NOT_FOUND`              | 404  | `id` sàn không thuộc giải, hoặc gửi hai lần                                                        | Không tìm thấy sàn.                                                      |
+| `ANNOUNCEMENT_NOT_FOUND`      | 404  |                                                                                                    | Không tìm thấy thông báo.                                                |
 | `CLUB_SHORT_NAME_EXISTS`      | 409  | Tên viết tắt trùng CLB khác                                                                        | Tên viết tắt đã có CLB khác dùng.                                        |
 | `CLUB_IN_USE`                 | 409  | Xóa CLB còn VĐV                                                                                    | CLB còn hồ sơ VĐV nên không xóa được.                                    |
 | `DISCIPLINE_CODE_EXISTS`      | 409  | Mã loại hình trùng                                                                                 | Mã loại hình đã tồn tại.                                                 |
@@ -1136,6 +1188,8 @@ FE đổi `message` (chữ hoa) sang câu tiếng Việt. Gợi ý nội dung:
 | `SLOT_STARTED`                | 409  | Sửa sàn đã có trận đang đấu hoặc đã đấu ngoài việc đổi tên                                         | Sàn đã bắt đầu thi đấu, chỉ đổi được tên sàn.                            |
 | `SLOT_IN_USE`                 | 409  | Xóa sàn hoặc đổi ngày của sàn còn trận đã công bố                                                  | Sàn còn trận trong lịch đã công bố, không xóa hay đổi ngày được.         |
 | `QUEUE_POSITION_CONFLICT`     | 409  | Công bố làm hai trận trùng sàn và vị trí hàng chờ                                                  | Hai trận bị trùng vị trí trên cùng một sàn.                              |
+| `PUSH_REQUIRES_PUBLIC`        | 409  | Gửi đẩy khi tin đang ẩn hoặc giải đang ẩn                                                          | Chỉ gửi đẩy khi thông báo đang hiển thị và giải công khai.               |
+| `ANNOUNCEMENT_ALREADY_PUSHED` | 409  | Gửi đẩy tin đã gửi thành công                                                                      | Thông báo này đã được gửi đẩy rồi.                                       |
 
 ## 7. Đổi từ mock FE sang BE
 
