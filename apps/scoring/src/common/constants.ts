@@ -26,3 +26,17 @@ export const MAX_WARNINGS = 3; // cảnh cáo tối đa mỗi góc (luật TTTTC
 export const NAME_MAX_LENGTH = 255; // tên VĐV, CLB, hạng mục, giám định
 export const ROUND_LABEL_MAX_LENGTH = 100; // tên vòng ("Tứ kết", "Bảng A - lượt 2")
 export const MATCH_DESCRIPTION_MAX_LENGTH = 1000; // mô tả cách thắng, giống competition
+
+// S1 (TCP sang competition): chờ trả lời tối đa 3 giây (cau-truc-du-an.md mục 4).
+export const S1_TIMEOUT_MS = 3000;
+// E1 (RabbitMQ): chờ broker xác nhận đã nhận tin tối đa 5 giây, quá thì trả 503 cho sân gửi lại.
+export const E1_CONFIRM_TIMEOUT_MS = 5000;
+// Token Nest của hai client gọi competition.
+export const COMPETITION_TCP = 'COMPETITION_TCP';
+export const COMPETITION_RMQ = 'COMPETITION_RMQ';
+// Kết nối RabbitMQ của client: heartbeat 5 giây để phát hiện socket treo, thử nối lại sau 2 giây, nối quá 3 giây là lỗi.
+export const RMQ_CLIENT_SOCKET_OPTIONS = {
+  heartbeatIntervalInSeconds: 5,
+  reconnectTimeInSeconds: 2,
+  connectionOptions: { timeout: 3000 },
+};
