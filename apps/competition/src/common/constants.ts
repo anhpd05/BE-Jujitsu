@@ -94,6 +94,26 @@ export const MAX_FINISH_ROUND = 20; // hiệp kết thúc lớn nhất nhập đ
 
 // Múi giờ của giải: tính tuổi VĐV theo năm của ngày bắt đầu giải và giờ dự kiến của trận theo giờ Việt Nam.
 export const EVENT_TIME_ZONE = 'Asia/Ho_Chi_Minh';
+// Lệch giờ VN so với UTC (VN không đổi giờ mùa hè): đổi "YYYY-MM-DDTHH:mm" giờ VN của event PRO sang Date và ngược lại.
+export const VN_UTC_OFFSET_MS = 7 * 60 * 60 * 1000;
+
+// Nhánh PRO: độ dài cột, giới hạn số, điểm xếp hạng.
+export const PRO_SHORT_TEXT_MAX_LENGTH = 50; // mùa giải, hạng cân, đơn vị, biệt danh
+export const PRO_MAX_RECORD = 999; // số trận thắng/thua/hòa nhập tay
+export const PRO_MAX_RANK = 999; // hạng hiện tại của võ sĩ
+export const PRO_MAX_POINTS = 1_000_000; // điểm một dòng bảng xếp hạng
+export const PRO_RANK_POINTS_WIN = 40; // điểm cộng cho mỗi trận thắng trên thẻ đấu
+export const PRO_RANK_POINTS_SUBMISSION_BONUS = 20; // cộng thêm khi thắng khóa siết
+// Bảng luật điểm hiển thị ở CMS (nhãn, điểm); hai dòng cuối là luật "Tính lại điểm" thật sự dùng.
+export const PRO_POINT_RULES: readonly (readonly [string, string])[] = [
+  ['Vô địch', '400'],
+  ['Á quân', '280'],
+  ['Hạng 3', '180'],
+  ['Thắng mỗi trận', String(PRO_RANK_POINTS_WIN)],
+  ['Thắng khóa siết', `+${PRO_RANK_POINTS_SUBMISSION_BONUS}`],
+];
+export const PRO_POINT_FACTOR_NOTE =
+  'Hệ số giải: Quốc gia ×1,0 · Khu vực ×0,6 · Phong trào ×0,3';
 
 // Luật bốc thăm sơ đồ: chỉ cảnh báo, không chặn.
 export const BRACKET_MIN_CLUBS = 3; // hạng mục nên có ít nhất từng này CLB

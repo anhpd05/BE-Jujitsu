@@ -20,6 +20,12 @@ import { MergeDaysIntoSlots1796732050440 } from './1796732050440-MergeDaysIntoSl
 import { DropMatsAndCompetitionDays1796732050441 } from './1796732050441-DropMatsAndCompetitionDays';
 import { RemoveDrawAndNoContest1796745838094 } from './1796745838094-RemoveDrawAndNoContest';
 import { Referee } from '../../features/referees/entities/referee.entity';
+import { ProBout } from '../../features/pro/entities/pro-bout.entity';
+import { ProEvent } from '../../features/pro/entities/pro-event.entity';
+import { ProFighter } from '../../features/pro/entities/pro-fighter.entity';
+import { ProLeague } from '../../features/pro/entities/pro-league.entity';
+import { ProRankRow } from '../../features/pro/entities/pro-rank-row.entity';
+import { ProRankTable } from '../../features/pro/entities/pro-rank-table.entity';
 import { AddRefereesAndEventReferees1796752558975 } from './1796752558975-AddRefereesAndEventReferees';
 
 export const COMPETITION_ENTITIES = [
@@ -33,6 +39,12 @@ export const COMPETITION_ENTITIES = [
   Match,
   Referee,
   EventReferee,
+  ProLeague,
+  ProFighter,
+  ProEvent,
+  ProBout,
+  ProRankTable,
+  ProRankRow,
 ];
 
 // Theo thứ tự chạy; khai tường minh, không dùng glob vì webpack gộp code vào một file.
