@@ -1,9 +1,5 @@
-import {
-  cardAfterAdd,
-  cardAfterMove,
-  fromVnLocal,
-  toVnLocal,
-} from './pro-events.service';
+import { fromVnLocal, toVnLocal } from '../../common/utils';
+import { cardAfterAdd, cardAfterMove } from './pro-events.service';
 
 const slot = (id: number, isMainEvent = false) => ({ id, isMainEvent });
 

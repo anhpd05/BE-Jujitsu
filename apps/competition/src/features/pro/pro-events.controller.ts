@@ -17,7 +17,8 @@ import { SaveProEventDto } from './dto/save-pro-event.dto';
 import { SetProBoutResultDto } from './dto/set-pro-bout-result.dto';
 import type { ProBout } from './entities/pro-bout.entity';
 import type { ProEvent } from './entities/pro-event.entity';
-import { ProEventsService, toVnLocal } from './pro-events.service';
+import { toVnLocal } from '../../common/utils';
+import { ProEventsService } from './pro-events.service';
 
 // CMS quản lý event PRO và thẻ đấu.
 @Controller('admin/pro/events')

@@ -16,7 +16,7 @@ import { CreateProRankTableDto } from './dto/create-pro-rank-table.dto';
 import { PublishProRankTableDto } from './dto/publish-pro-rank-table.dto';
 import { SetProRankPointsDto } from './dto/set-pro-rank-points.dto';
 import type { ProRankTable } from './entities/pro-rank-table.entity';
-import { toVnLocal } from './pro-events.service';
+import { toVnLocal } from '../../common/utils';
 import { ProRankingsService } from './pro-rankings.service';
 
 // CMS quản lý bảng xếp hạng PRO và luật điểm.

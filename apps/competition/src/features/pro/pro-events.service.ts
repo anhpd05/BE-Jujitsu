@@ -13,7 +13,7 @@ import {
   Not,
   Repository,
 } from 'typeorm';
-import { VN_UTC_OFFSET_MS } from '../../common/constants';
+import { fromVnLocal } from '../../common/utils';
 import type { AddProBoutDto } from './dto/add-pro-bout.dto';
 import type { SaveProEventDto } from './dto/save-pro-event.dto';
 import type { SetProBoutResultDto } from './dto/set-pro-bout-result.dto';
@@ -235,18 +235,6 @@ function toEventColumns(input: SaveProEventDto) {
     venue: input.venue,
     status: input.status,
   };
-}
-
-// "YYYY-MM-DDTHH:mm" giờ VN → Date.
-export function fromVnLocal(value: string): Date {
-  return new Date(Date.parse(`${value}:00Z`) - VN_UTC_OFFSET_MS);
-}
-
-// Date → "YYYY-MM-DDTHH:mm" giờ VN.
-export function toVnLocal(value: Date): string {
-  return new Date(value.getTime() + VN_UTC_OFFSET_MS)
-    .toISOString()
-    .slice(0, 16);
 }
 
 // Thẻ đấu sau khi thêm trận `addedId` (đang nằm cuối `card` hoặc chưa có trong `card`). Main event mới đứng cuối và

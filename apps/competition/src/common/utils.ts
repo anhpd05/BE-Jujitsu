@@ -1,5 +1,5 @@
 import { QueryFailedError } from 'typeorm';
-import { POSTGRES_UNIQUE_VIOLATION } from './constants';
+import { POSTGRES_UNIQUE_VIOLATION, VN_UTC_OFFSET_MS } from './constants';
 
 // Kiểm lỗi có phải do trùng unique index của Postgres không.
 export function isUniqueViolation(err: unknown): boolean {
@@ -29,4 +29,16 @@ export function parseIsoDate(
 // Thoát ký tự đặc biệt của LIKE (% _ \) trong chuỗi tìm kiếm để tìm đúng chữ người dùng gõ.
 export function escapeLike(text: string): string {
   return text.replace(/[\\%_]/g, (char) => `\\${char}`);
+}
+
+// "YYYY-MM-DDTHH:mm" giờ VN → Date.
+export function fromVnLocal(value: string): Date {
+  return new Date(Date.parse(`${value}:00Z`) - VN_UTC_OFFSET_MS);
+}
+
+// Date → "YYYY-MM-DDTHH:mm" giờ VN.
+export function toVnLocal(value: Date): string {
+  return new Date(value.getTime() + VN_UTC_OFFSET_MS)
+    .toISOString()
+    .slice(0, 16);
 }

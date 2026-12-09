@@ -22,6 +22,7 @@ import { MatchesModule } from '../features/matches/matches.module';
 import { RegistrationsModule } from '../features/registrations/registrations.module';
 import { SchedulesModule } from '../features/schedules/schedules.module';
 import { RefereesModule } from '../features/referees/referees.module';
+import { AthleteProfilesModule } from '../features/athlete-profiles/athlete-profiles.module';
 import { ProModule } from '../features/pro/pro.module';
 import { VideosModule } from '../features/videos/videos.module';
 
@@ -64,6 +65,7 @@ import { VideosModule } from '../features/videos/videos.module';
     EventRefereesModule,
     VideosModule,
     ProModule,
+    AthleteProfilesModule,
   ],
   controllers: [HealthController],
   providers: [
