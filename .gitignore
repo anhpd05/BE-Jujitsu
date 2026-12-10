@@ -57,3 +57,6 @@ test-output
 # Khóa ký JWT của identity: tuyệt đối không commit (sinh bằng scripts/gen-jwt-keys.sh)
 /keys/
 *.pem
+
+# Gói ngày scoring-venue kéo từ writer về laptop sân (scripts/scoring-venue-local.mjs pull): dữ liệu thật, không commit
+apps/scoring-venue/data/

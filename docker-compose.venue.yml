@@ -1,0 +1,21 @@
+# Redis của scoring-venue. CHỈ chạy trên laptop đặt ở sân, không deploy lên VPS.
+# Ngoại lệ của quy tắc "test thẳng trên VPS" (AGENTS.md): venue phải chấm tiếp khi mất Internet, nên Redis nằm ngay trên
+# laptop. AOF (--appendonly yes) ghi mọi lệnh xuống đĩa: tắt Docker hay khởi động lại máy vẫn còn gói ngày, trận đang
+# chấm, outbox.
+# Bật:  docker compose -f docker-compose.venue.yml up -d
+# Tắt:  docker compose -f docker-compose.venue.yml down       (giữ dữ liệu trong volume)
+# Xóa sạch dữ liệu: docker compose -f docker-compose.venue.yml down -v
+name: vijj-venue
+
+services:
+  venue-redis:
+    image: redis:7-alpine # luôn ghi rõ version của image
+    command: redis-server --appendonly yes
+    restart: unless-stopped # máy khởi động lại thì tự bật; tắt hẳn bằng docker compose down
+    ports:
+      - '127.0.0.1:6390:6379' # chỉ máy này vào được (Redis không đặt mật khẩu); 6390 để không đụng Redis khác
+    volumes:
+      - venue-redis-data:/data # file AOF nằm trong volume, xóa container không mất dữ liệu
+
+volumes:
+  venue-redis-data:

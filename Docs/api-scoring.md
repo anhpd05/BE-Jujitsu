@@ -6,8 +6,9 @@ sang competition (S1), chốt kết quả bằng tin E1, và lưu phiếu thô �
 thẳng competition**. Ví dụ JSON trong file này dựng theo code (DTO, service), chưa lấy từ response thật, trừ khi ghi
 khác. Swagger để tra thêm: `http://localhost:3100/api/docs` → chọn **scoring**.
 
-Phạm vi đợt 3: **kênh V** (5 lệnh cho laptop sân) và **API tra phiếu** cho CMS. **Chưa có**: venue tại sân (Redis,
-Socket.IO, đồng hồ, PIN; đợt 4), vai live (cổng 3003), xuất lịch sử điểm, khóa cho cổng S1. Hợp đồng S1/E1 với
+Phạm vi đợt 3: **kênh V** (5 lệnh cho laptop sân) và **API tra phiếu** cho CMS. Venue tại sân (Redis, Socket.IO, đồng
+hồ, PIN; đợt 4) là app riêng `apps/scoring-venue`: [api-scoring-venue.md](api-scoring-venue.md). **Chưa có**: vai live
+(cổng 3003), xuất lịch sử điểm, khóa cho cổng S1. Hợp đồng S1/E1 với
 competition ở [api-competition.md](api-competition.md) mục 12; vị trí scoring trong hệ thống ở
 [cau-truc-du-an.md](cau-truc-du-an.md) mục 3 và 4. Code nằm ở `apps/scoring/src/features/matches/`
 (xem `context.md` trong thư mục đó).
