@@ -1443,9 +1443,11 @@ bằng `node scripts/competition-demo-schedule.mjs` (chạy sau script trên, c�
 
 Giải "Giải vô địch trẻ Jujitsu toàn quốc 2026" (id 15, công khai, ngày 12/12/2026, Nhà thi đấu Phú Thọ): loại hình
 `FIGHTING_YOUTH` (2 hiệp × 3 phút), 10 nội dung loại trực tiếp lứa 15–17 tuổi (Nam 50, 55, 60, 66, 73 kg; Nữ 44, 48, 52,
-57, 63 kg), 80 VĐV mới, mỗi nội dung 8 VĐV của 8 đoàn khác nhau, hồ sơ đã duyệt; 15 trọng tài, mỗi đoàn một người. Chưa có
-sơ đồ và lịch. Nạp bằng `node scripts/competition-youth-event.mjs` (gọi API deployed, đổi bằng `API_URL`; chạy lại không
-tạo trùng; nạp luôn 6 trọng tài của giải 9).
+57, 63 kg), 80 VĐV mới, mỗi nội dung 8 VĐV của 8 đoàn khác nhau, hồ sơ đã duyệt; 15 trọng tài, mỗi đoàn một người. Nạp
+bằng `node scripts/competition-youth-event.mjs` (gọi API deployed, đổi bằng `API_URL`; chạy lại không tạo trùng; nạp luôn
+6 trọng tài của giải 9). Sau đó `node scripts/competition-youth-schedule.mjs` bốc thăm, công bố sơ đồ 8 nội dung và lịch
+2 ngày (ngày 1 tứ kết 32 trận, ngày 2 bán kết rồi chung kết 24 trận; 2 sàn, 10 phút một trận, chưa có kết quả). Nam 73kg
+và Nữ 63kg để trống (chưa khóa, chưa bốc) để thử làm sơ đồ trên CMS.
 
 ## 11. Câu hỏi hay gặp
 
