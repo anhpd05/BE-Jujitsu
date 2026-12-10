@@ -1447,7 +1447,8 @@ Giải "Giải vô địch trẻ Jujitsu toàn quốc 2026" (id 15, công khai, 
 bằng `node scripts/competition-youth-event.mjs` (gọi API deployed, đổi bằng `API_URL`; chạy lại không tạo trùng; nạp luôn
 6 trọng tài của giải 9). Sau đó `node scripts/competition-youth-schedule.mjs` bốc thăm, công bố sơ đồ 8 nội dung và lịch
 2 ngày (ngày 1 tứ kết 32 trận, ngày 2 bán kết rồi chung kết 24 trận; 2 sàn, 10 phút một trận, chưa có kết quả). Nam 73kg
-và Nữ 63kg để trống (chưa khóa, chưa bốc) để thử làm sơ đồ trên CMS.
+và Nữ 63kg để trống (chưa khóa, chưa bốc) để thử làm sơ đồ trên CMS; hai nội dung này có sức chứa 16 và thêm 5 đơn chờ
+duyệt của VĐV mới (Nam 73kg: NAN, QNI, THO; Nữ 63kg: AGI, BNI) để thử duyệt, từ chối đơn.
 
 ## 11. Câu hỏi hay gặp
 
