@@ -20,7 +20,10 @@ import type {
   Corner,
   CounterField,
   IAuditEntry,
+  IBreakTimer,
   IClock,
+  IMedical,
+  IMedicalBoth,
   ICornerStats,
   IJudgeSeat,
   ILiveJudgeEntry,
@@ -73,11 +76,12 @@ export function newMatchRecords(
   };
 }
 
-// Quỹ y tế mỗi góc đầy, chưa chạy.
-export function newMedical() {
+// Quỹ y tế đỏ, xanh đầy; khối hai góc đủ giờ, chưa chạy.
+export function newMedical(): IMedical {
   return {
     medicalRed: stoppedSubClock(MEDICAL_SECONDS),
     medicalBlue: stoppedSubClock(MEDICAL_SECONDS),
+    medicalBoth: stoppedBothClock(),
   };
 }
 
@@ -92,8 +96,34 @@ export function newRoundTimer(round: number, seconds: number): IRoundTimer {
       isRunning: false,
       durationSeconds: BREAK_SECONDS,
       lastStartedAt: null,
+      visible: false,
+      frozenRemaining: null,
     },
   };
+}
+
+// Đọc JSON đồng hồ hiệp trong Redis; dữ liệu cũ thiếu `visible`, `frozenRemaining` của nghỉ giữa hiệp thì mặc định
+// (popup ẩn, không đứng số).
+export function parseRoundTimer(json: string): IRoundTimer {
+  const stored = JSON.parse(json) as Omit<IRoundTimer, 'breakTimer'> & {
+    breakTimer: Omit<IBreakTimer, 'visible' | 'frozenRemaining'> &
+      Partial<Pick<IBreakTimer, 'visible' | 'frozenRemaining'>>;
+  };
+  return {
+    ...stored,
+    breakTimer: {
+      ...stored.breakTimer,
+      visible: stored.breakTimer.visible ?? false,
+      frozenRemaining: stored.breakTimer.frozenRemaining ?? null,
+    },
+  };
+}
+
+// Đọc JSON y tế trong Redis; dữ liệu cũ chưa có khối hai góc thì dựng mặc định.
+export function parseMedical(json: string): IMedical {
+  const stored = JSON.parse(json) as Omit<IMedical, 'medicalBoth'> &
+    Partial<Pick<IMedical, 'medicalBoth'>>;
+  return { ...stored, medicalBoth: stored.medicalBoth ?? stoppedBothClock() };
 }
 
 // Đồng hồ đứng, chưa chạy giây nào.
@@ -104,6 +134,83 @@ function stoppedClock(seconds: number): IClock {
 // Đồng hồ phụ (ném ngã, y tế) có cờ isRunning như MMA.
 function stoppedSubClock(seconds: number): IClock & { isRunning: boolean } {
   return { ...stoppedClock(seconds), isRunning: false };
+}
+
+function stoppedBothClock(): IMedicalBoth {
+  return {
+    durationSeconds: MEDICAL_SECONDS,
+    lastStartedAt: null,
+    isRunning: false,
+  };
+}
+
+// Dừng đồng hồ phụ: dồn thời gian đã chạy vào accumulated, isRunning false.
+export function stopSubClock(
+  clock: IClock & { isRunning: boolean },
+  now: number,
+): IClock & { isRunning: boolean } {
+  return { ...foldElapsed(clock, now, null), isRunning: false };
+}
+
+// Takedown về 0 và đứng (đóng popup).
+export function resetTakedown(
+  takedown: IRoundTimer['takedown'],
+): IRoundTimer['takedown'] {
+  return { ...takedown, accumulated: 0, lastStartedAt: null, isRunning: false };
+}
+
+// Nghỉ giữa hiệp dừng và đóng popup (hết giờ, bắt đầu hiệp, kết thúc trận).
+export function closeBreak(breakTimer: IBreakTimer): IBreakTimer {
+  return {
+    ...breakTimer,
+    isRunning: false,
+    lastStartedAt: null,
+    visible: false,
+    frozenRemaining: null,
+  };
+}
+
+// Đồng hồ chính đang chạy → tạm dừng tại `now`; không chạy → null.
+export function pauseMainTimer(
+  timer: IRoundTimer,
+  now: number,
+): IRoundTimer | null {
+  if (timer.status !== 'RUNNING') return null;
+  return {
+    ...timer,
+    status: 'PAUSED',
+    mainTimer: foldElapsed(timer.mainTimer, now, null),
+  };
+}
+
+// Chốt đồng hồ hiệp khi rời hiệp (kết thúc trận, sang hiệp phụ): đồng hồ chính đang chạy thì dừng, takedown về 0,
+// nghỉ giữa hiệp dừng và đóng.
+export function settleRoundTimer(timer: IRoundTimer, now: number): IRoundTimer {
+  return {
+    ...(pauseMainTimer(timer, now) ?? timer),
+    takedown: resetTakedown(timer.takedown),
+    breakTimer: closeBreak(timer.breakTimer),
+  };
+}
+
+// Dừng mọi khối y tế đang chạy (kết thúc trận); không khối nào chạy → null.
+export function stopAllMedical(
+  medical: IMedical,
+  now: number,
+): IMedical | null {
+  const { medicalRed, medicalBlue, medicalBoth } = medical;
+  if (!medicalRed.isRunning && !medicalBlue.isRunning && !medicalBoth.isRunning)
+    return null;
+  // Chỉ gấp khối đang chạy: khối đã dừng giữ nguyên quỹ đã dùng (bàn có thể vừa giảm quỹ xuống dưới mức đã dùng).
+  return {
+    medicalRed: medicalRed.isRunning
+      ? stopSubClock(medicalRed, now)
+      : medicalRed,
+    medicalBlue: medicalBlue.isRunning
+      ? stopSubClock(medicalBlue, now)
+      : medicalBlue,
+    medicalBoth: { ...medicalBoth, isRunning: false, lastStartedAt: null },
+  };
 }
 
 // Dồn thời gian đã chạy vào accumulated, rồi đặt mốc bắt đầu mới (null = đứng).
@@ -208,21 +315,31 @@ export function toMatchView(
     timerRound: detail.timer_round,
     otUsed: detail.has_ot,
     ot: detail.ot_round !== null && detail.timer_round === detail.ot_round,
+    // t0 của nghỉ giữa hiệp có thể ở tương lai (5 giây chờ nghỉ tự chạy): FE chưa hiện khi now < t0.
     brk: {
       on: timer.breakTimer.isRunning,
       base: timer.breakTimer.durationSeconds,
-      t0: timer.breakTimer.lastStartedAt,
+      t0: timer.breakTimer.isRunning ? timer.breakTimer.lastStartedAt : null,
       rem: timer.breakTimer.durationSeconds,
+      shown: timer.breakTimer.visible,
+      frozen: timer.breakTimer.frozenRemaining,
     },
     td: {
       on: timer.takedown.isRunning,
       base: timer.takedown.durationSeconds,
-      t0: timer.takedown.lastStartedAt,
+      t0: timer.takedown.isRunning ? timer.takedown.lastStartedAt : null,
       rem: timer.takedown.durationSeconds - timer.takedown.accumulated,
     },
     med: {
       red: toMedical(medical.medicalRed),
       blue: toMedical(medical.medicalBlue),
+      both: {
+        base: medical.medicalBoth.durationSeconds,
+        on: medical.medicalBoth.isRunning,
+        t0: medical.medicalBoth.isRunning
+          ? medical.medicalBoth.lastStartedAt
+          : null,
+      },
     },
     judges: positions.map((position) => {
       const seat = seatAt(position);
@@ -332,11 +449,13 @@ export function parseLiveRounds(
   return live;
 }
 
+// Y tế đỏ / xanh: `used` = đã trừ vào quỹ trước lần chạy hiện tại; FE tự trừ thêm (now − t0) khi `on`.
 function toMedical(clock: IClock & { isRunning: boolean }): MedicalView {
   return {
+    base: clock.durationSeconds,
     used: clock.accumulated,
     on: clock.isRunning,
-    t0: clock.lastStartedAt,
+    t0: clock.isRunning ? clock.lastStartedAt : null,
   };
 }
 

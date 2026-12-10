@@ -63,7 +63,8 @@ export class MatsController {
     return match;
   }
 
-  // Trận chờ đấu kế sau trận :id trong cùng sàn, hết hàng thì JSON null. Trận :id không có → 404 như getMatch.
+  // Trận mở được (SCHEDULED, đủ hai góc) kế sau trận :id trong cùng sàn, đúng trận `next_match` sẽ mở; hết hàng thì
+  // JSON null. Trận :id không có → 404 như getMatch.
   @Get('matches/:id/next')
   async getNextMatch(
     @Param() params: MatchParamsDto,

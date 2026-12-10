@@ -37,6 +37,7 @@ import type {
   IRoundJudgeSheet,
   IScoreLiveRound,
   IScoreUpdate,
+  ISheetTarget,
   JudgeAck,
   RoundAck,
   RoundRejectCode,
@@ -76,31 +77,31 @@ export class ScoresService {
 
   // score_update: một trường, giá trị tuyệt đối, vào phiếu của chính judgeId ở hiệp hiện hành.
   scoreUpdate(judgeId: string, update: IScoreUpdate): Promise<JudgeAck> {
-    return this.onOwnSheet(judgeId, update.round, (sheet) =>
+    return this.onOwnSheet(judgeId, update, (sheet) =>
       applyScoreUpdate(sheet, update),
     );
   }
 
   // score_submit: nộp phiếu; đã nộp thì chỉ xác nhận lại.
-  submit(judgeId: string, round: number): Promise<JudgeAck> {
-    return this.onOwnSheet(judgeId, round, (sheet, pos) => {
+  submit(judgeId: string, target: ISheetTarget): Promise<JudgeAck> {
+    return this.onOwnSheet(judgeId, target, (sheet, pos) => {
       const result = submitSheet(sheet, Date.now());
       if ('reject' in result || !result.changes) return result;
       return {
         changes: result.changes,
-        audit: `${pos} gửi điểm hiệp ${round}`,
+        audit: `${pos} gửi điểm hiệp ${target.round}`,
       };
     });
   }
 
   // score_reopen: mở lại phiếu đã nộp, chưa duyệt.
-  reopen(judgeId: string, round: number): Promise<JudgeAck> {
-    return this.onOwnSheet(judgeId, round, (sheet, pos) => {
+  reopen(judgeId: string, target: ISheetTarget): Promise<JudgeAck> {
+    return this.onOwnSheet(judgeId, target, (sheet, pos) => {
       const result = reopenSheet(sheet);
       if ('reject' in result) return result;
       return {
         changes: result.changes,
-        audit: `${pos} mở lại phiếu hiệp ${round} để sửa`,
+        audit: `${pos} mở lại phiếu hiệp ${target.round} để sửa`,
       };
     });
   }
@@ -232,16 +233,20 @@ export class ScoresService {
     });
   }
 
-  // Khung chung của lệnh phiếu: trận đang chấm, judgeId còn ngồi ghế, round là hiệp đang chấm và chưa duyệt; đọc
-  // phiếu (chưa có thì phiếu mặc định), áp thay đổi, ghi và báo tab.
+  // Khung chung của lệnh phiếu: đúng trận đang chấm (kiểm trong hàng ghi, lệnh trễ của trận trước bị từ chối dù phiên
+  // ghế đã chuyển sang trận mới), judgeId còn ngồi ghế, round là hiệp đang chấm và chưa duyệt; đọc phiếu (chưa có thì
+  // phiếu mặc định), áp thay đổi, ghi và báo tab.
   private onOwnSheet(
     judgeId: string,
-    round: number,
+    target: ISheetTarget,
     change: (sheet: ScoreSheet, pos: string) => SheetChange,
   ): Promise<JudgeAck> {
+    const { round } = target;
     return this.matchesService.exclusive(async () => {
       const current = await this.matchesService.readCurrent();
       if (!current) return { ok: false, code: 'NO_MATCH_OPEN' };
+      if (target.matchId !== current.matchId)
+        return { ok: false, code: 'STALE_COMMAND' };
       if (current.detail.status === 'ENDED')
         return { ok: false, code: 'MATCH_ENDED' };
       const seat = current.detail.judges.find((s) => s.judgeId === judgeId);
@@ -295,32 +300,43 @@ export function computeDerived(sheet: ScoreSheet): ScoreSheet {
   };
 }
 
-// Đọc payload score_update {round, <trường>: giá trị} như MMA (trường đầu tiên ngoài round). Sai trường, sai giá
-// trị (số âm, không nguyên, cảnh cáo quá 3, finish_type lạ) → null.
+// Đọc payload score_update {matchId, round, <trường>: giá trị} như MMA (đúng một trường ngoài matchId, round). Sai
+// trường, sai giá trị (số âm, không nguyên, cảnh cáo quá 3, finish_type lạ) → null.
 export function parseScoreUpdate(payload: unknown): IScoreUpdate | null {
-  if (typeof payload !== 'object' || payload === null) return null;
-  const { round, ...fields } = payload as Record<string, unknown>;
-  const entries = Object.entries(fields);
-  if (!isPositiveInt(round) || entries.length !== 1) return null;
+  const target = parseSheetTarget(payload);
+  if (!target) return null;
+  const entries = Object.entries(payload as Record<string, unknown>).filter(
+    ([key]) => key !== 'matchId' && key !== 'round',
+  );
+  if (entries.length !== 1) return null;
   const [field, value] = entries[0];
   const [corner, ...rest] = field.split('_');
   const name = rest.join('_');
   if (!CORNERS.includes(corner as Corner)) return null;
   if (name === 'finish_type') {
     const valid = value === '' || FINISH_TYPES.includes(value as FinishType);
-    return valid ? { round, field, value: value as string } : null;
+    return valid ? { ...target, field, value: value as string } : null;
   }
   // finishes 0 | 1 ghi trực tiếp như MMA (máy chấm cũ); 0 thì bỏ luôn loại kết thúc.
   if (name === 'finishes')
-    return value === 0 || value === 1 ? { round, field, value } : null;
+    return value === 0 || value === 1 ? { ...target, field, value } : null;
   if (!COUNTER_FIELDS.includes(name as CounterField)) return null;
   if (typeof value !== 'number' || !Number.isInteger(value) || value < 0)
     return null;
   if (value > (name === 'warning' ? WARNING_MAX : COUNTER_MAX)) return null;
-  return { round, field, value };
+  return { ...target, field, value };
 }
 
-// Payload {round} của score_submit / score_reopen / score_approve.
+// Payload {matchId, round} của score_submit / score_reopen (lệnh phiếu của giám định).
+export function parseSheetTarget(payload: unknown): ISheetTarget | null {
+  if (typeof payload !== 'object' || payload === null) return null;
+  const { matchId, round } = payload as Record<string, unknown>;
+  return isPositiveInt(matchId) && isPositiveInt(round)
+    ? { matchId, round }
+    : null;
+}
+
+// Payload {round} của score_approve (bàn; matchId do khung lệnh bàn kiểm).
 export function parseRound(payload: unknown): number | null {
   const round = (payload as { round?: unknown } | null)?.round;
   return isPositiveInt(round) ? round : null;

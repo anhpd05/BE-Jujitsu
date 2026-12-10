@@ -34,5 +34,6 @@ file, rồi nạp vào Redis local mỗi lần venue khởi động. Không gọ
   `MATCH_MINUTES` (15 phút mỗi trận) vì gói ngày không mang số phút của sàn.
 - Thẻ sàn: trận laptop đang chấm (`venue:slot:match`, chưa ghi kết quả) hiện trước và `live: true`, không tính vào
   `waiting`; không có (hoặc trận đó đã có kết quả) thì trận `FIGHTING` đầu tiên (đấu dở trên cloud), rồi `SCHEDULED`
-  đầu tiên. `/matches/:id/next`: trận `SCHEDULED` đầu tiên đứng sau trận đó trong cùng sàn, hết hàng → `null`.
+  đầu tiên. `/matches/:id/next`: trận `SCHEDULED` đủ hai góc đầu tiên đứng sau trận đó trong cùng sàn (đúng trận
+  `next_match` sẽ mở), hết hàng → `null`.
 - Trận không có trong gói → 404 `MATCH_NOT_IN_DAY_PACKAGE`. Route trả `null` gửi JSON `null` (không để body rỗng).

@@ -18,12 +18,19 @@ import {
   parseRound,
   parseScoreEdit,
   parseScoreUpdate,
+  parseSheetTarget,
   ScoresService,
 } from './scores.service';
-import { parseTimerCommand, TimersService } from './timers.service';
+import {
+  parseMedicalCommand,
+  parseTimerCommand,
+  TimersService,
+} from './timers.service';
 import type {
   IStateEvent,
   JudgeAck,
+  MedicalEvent,
+  NextMatchAck,
   RoundAck,
   TimerAck,
   TimerEvent,
@@ -40,6 +47,7 @@ type SocketAck =
   | TimerAck
   | JudgeAck
   | RoundAck
+  | NextMatchAck
   | {
       ok: false;
       code:
@@ -165,6 +173,88 @@ export class MatchesGateway
     return this.runTimer(client, 'timer_set_duration', payload);
   }
 
+  // ── Đồng hồ phụ (bàn): ném ngã và nghỉ giữa hiệp theo hiệp, y tế theo trận ──
+
+  @SubscribeMessage('takedown_start')
+  takedownStart(
+    @ConnectedSocket() client: Socket,
+    @MessageBody() payload: unknown,
+  ) {
+    return this.runTimer(client, 'takedown_start', payload);
+  }
+
+  @SubscribeMessage('takedown_stop')
+  takedownStop(
+    @ConnectedSocket() client: Socket,
+    @MessageBody() payload: unknown,
+  ) {
+    return this.runTimer(client, 'takedown_stop', payload);
+  }
+
+  @SubscribeMessage('takedown_reset')
+  takedownReset(
+    @ConnectedSocket() client: Socket,
+    @MessageBody() payload: unknown,
+  ) {
+    return this.runTimer(client, 'takedown_reset', payload);
+  }
+
+  @SubscribeMessage('break_start')
+  breakStart(
+    @ConnectedSocket() client: Socket,
+    @MessageBody() payload: unknown,
+  ) {
+    return this.runTimer(client, 'break_start', payload);
+  }
+
+  @SubscribeMessage('break_stop')
+  breakStop(
+    @ConnectedSocket() client: Socket,
+    @MessageBody() payload: unknown,
+  ) {
+    return this.runTimer(client, 'break_stop', payload);
+  }
+
+  @SubscribeMessage('break_close')
+  breakClose(
+    @ConnectedSocket() client: Socket,
+    @MessageBody() payload: unknown,
+  ) {
+    return this.runTimer(client, 'break_close', payload);
+  }
+
+  @SubscribeMessage('break_adjust')
+  breakAdjust(
+    @ConnectedSocket() client: Socket,
+    @MessageBody() payload: unknown,
+  ) {
+    return this.runTimer(client, 'break_adjust', payload);
+  }
+
+  @SubscribeMessage('medical_start')
+  medicalStart(
+    @ConnectedSocket() client: Socket,
+    @MessageBody() payload: unknown,
+  ) {
+    return this.runMedical(client, 'medical_start', payload);
+  }
+
+  @SubscribeMessage('medical_stop')
+  medicalStop(
+    @ConnectedSocket() client: Socket,
+    @MessageBody() payload: unknown,
+  ) {
+    return this.runMedical(client, 'medical_stop', payload);
+  }
+
+  @SubscribeMessage('medical_adjust')
+  medicalAdjust(
+    @ConnectedSocket() client: Socket,
+    @MessageBody() payload: unknown,
+  ) {
+    return this.runMedical(client, 'medical_adjust', payload);
+  }
+
   // ── Ghép ghế ──
 
   // Máy giám định gửi PIN + ghế; gửi lại thì bỏ yêu cầu cũ của chính máy này.
@@ -266,9 +356,9 @@ export class MatchesGateway
     @MessageBody() payload: unknown,
   ) {
     return this.run(client, 'judge', 'score_submit', async () => {
-      const round = parseRound(payload);
-      if (!round) return { ok: false, code: 'COMMAND_INVALID' };
-      return this.scoresService.submit(client.data.judgeId, round);
+      const target = parseSheetTarget(payload);
+      if (!target) return { ok: false, code: 'COMMAND_INVALID' };
+      return this.scoresService.submit(client.data.judgeId, target);
     });
   }
 
@@ -278,9 +368,9 @@ export class MatchesGateway
     @MessageBody() payload: unknown,
   ) {
     return this.run(client, 'judge', 'score_reopen', async () => {
-      const round = parseRound(payload);
-      if (!round) return { ok: false, code: 'COMMAND_INVALID' };
-      return this.scoresService.reopen(client.data.judgeId, round);
+      const target = parseSheetTarget(payload);
+      if (!target) return { ok: false, code: 'COMMAND_INVALID' };
+      return this.scoresService.reopen(client.data.judgeId, target);
     });
   }
 
@@ -370,6 +460,17 @@ export class MatchesGateway
     );
   }
 
+  // Ack {ok: true, next}: next là id trận vừa mở, null khi sàn hết trận kế (sàn giữ trận cũ).
+  @SubscribeMessage('next_match')
+  nextMatch(
+    @ConnectedSocket() client: Socket,
+    @MessageBody() payload: unknown,
+  ) {
+    return this.runOnMatch(client, 'next_match', payload, (target) =>
+      this.matchesService.nextMatch(target),
+    );
+  }
+
   // Phát trạng thái mới nhất cho mọi tab đang nối.
   async broadcast(): Promise<void> {
     try {
@@ -414,6 +515,19 @@ export class MatchesGateway
       const parsed = parseTimerCommand(event, payload);
       if (!parsed) return { ok: false, code: 'COMMAND_INVALID' };
       return this.timersService.command(parsed.target, parsed.command);
+    });
+  }
+
+  // Lệnh y tế theo trận: payload {matchId, corner} (+ seconds cho adjust).
+  private runMedical(
+    client: Socket,
+    event: MedicalEvent,
+    payload: unknown,
+  ): Promise<SocketAck> {
+    return this.runOnMatch(client, event, payload, async (target) => {
+      const command = parseMedicalCommand(event, payload);
+      if (!command) return { ok: false, code: 'COMMAND_INVALID' };
+      return this.timersService.medicalCommand(target, command);
     });
   }
 

@@ -27,7 +27,7 @@ export const matchDetailKey = (matchId: number) =>
 export const roundTimerKey = (matchId: number, round: number) =>
   `venue:match:${matchId}:R:${round}:timer`;
 
-// STRING JSON y tế đỏ / xanh, dùng chung cả trận.
+// STRING JSON y tế đỏ / xanh / cả hai góc, dùng chung cả trận.
 export const matchMedicalKey = (matchId: number) =>
   `venue:match:${matchId}:medical`;
 
@@ -97,6 +97,11 @@ export const MEDICAL_SECONDS = 180;
 export const TIMER_ADJUST_MAX_SECONDS = 600;
 export const ROUND_SECONDS_MAX = 3600;
 
+// Đồng hồ phụ (ném ngã, nghỉ giữa hiệp, y tế): một lần chỉnh tối đa 10 phút; nghỉ giữa hiệp tự chạy sau khi hết hiệp
+// chính chưa cuối một khoảng chờ này (ms), giống nhịp chuông của MMA.
+export const SUB_CLOCK_ADJUST_MAX_SECONDS = 600;
+export const AUTO_BREAK_DELAY_MS = 5_000;
+
 // Redis lỗi đúng lúc chốt hết giờ: thử lại sau khoảng này (ms) cho tới khi ghi được.
 export const EXPIRY_RETRY_MS = 1000;
 
@@ -122,6 +127,26 @@ export const TIMER_EVENTS = [
   'timer_adjust',
   'timer_set_duration',
 ] as const;
+
+// Lệnh đồng hồ phụ của bàn, tên sự kiện socket giống MMA. Ném ngã và nghỉ giữa hiệp theo hiệp (payload {matchId,
+// round}); y tế theo trận (payload {matchId, corner}).
+export const TAKEDOWN_EVENTS = [
+  'takedown_start',
+  'takedown_stop',
+  'takedown_reset',
+] as const;
+export const BREAK_EVENTS = [
+  'break_start',
+  'break_stop',
+  'break_close',
+  'break_adjust',
+] as const;
+export const MEDICAL_EVENTS = [
+  'medical_start',
+  'medical_stop',
+  'medical_adjust',
+] as const;
+export const MEDICAL_CORNERS = ['red', 'blue', 'both'] as const;
 
 // Phiếu điểm theo MMA (mma-be config/constants/redis.js): hai góc, các trường đếm giám định ghi trực tiếp
 // (MUTABLE_SCORE_FIELDS; finishes 0 | 1 và finish_type xử lý riêng), loại kết thúc sớm venue thêm.

@@ -8,7 +8,13 @@ import {
   detailToHash,
   hashToDetail,
   newMatchRecords,
+  newMedical,
+  newRoundTimer,
   openCommand,
+  parseMedical,
+  parseRoundTimer,
+  settleRoundTimer,
+  stopAllMedical,
   toMatchView,
 } from './matches.utils';
 
@@ -221,5 +227,180 @@ describe('canOpen', () => {
     expect(
       canOpen({ ...match, red: { name: '', club: '', known: false } }),
     ).toBe(false);
+  });
+});
+
+describe('toMatchView: đồng hồ phụ', () => {
+  it('nghỉ giữa hiệp: t0 là mốc bắt đầu (có thể ở tương lai), shown theo visible, frozen theo frozenRemaining', () => {
+    const records = newMatchRecords(match, new Date(), 'open-a');
+    records.timer = {
+      ...records.timer,
+      breakTimer: {
+        isRunning: true,
+        durationSeconds: 60,
+        lastStartedAt: 2_000_000,
+        visible: true,
+        frozenRemaining: null,
+      },
+    };
+    expect(toMatchView(records, new Set()).brk).toEqual({
+      on: true,
+      base: 60,
+      t0: 2_000_000,
+      rem: 60,
+      shown: true,
+      frozen: null,
+    });
+    records.timer = {
+      ...records.timer,
+      breakTimer: {
+        isRunning: false,
+        durationSeconds: 60,
+        lastStartedAt: null,
+        visible: true,
+        frozenRemaining: 42,
+      },
+    };
+    expect(toMatchView(records, new Set()).brk).toMatchObject({
+      on: false,
+      t0: null,
+      shown: true,
+      frozen: 42,
+    });
+  });
+
+  it('takedown: rem = base − accumulated, t0 chỉ khi đang chạy; y tế đủ đỏ, xanh, cả hai kèm base', () => {
+    const records = newMatchRecords(match, new Date(), 'open-a');
+    records.timer = {
+      ...records.timer,
+      takedown: {
+        durationSeconds: 20,
+        accumulated: 7,
+        lastStartedAt: null,
+        isRunning: false,
+      },
+    };
+    records.medical = {
+      ...newMedical(),
+      medicalRed: {
+        durationSeconds: 180,
+        accumulated: 30,
+        lastStartedAt: 3_000_000,
+        isRunning: true,
+      },
+    };
+    const view = toMatchView(records, new Set());
+    expect(view.td).toEqual({ on: false, base: 20, t0: null, rem: 13 });
+    expect(view.med).toEqual({
+      red: { base: 180, used: 30, on: true, t0: 3_000_000 },
+      blue: { base: 180, used: 0, on: false, t0: null },
+      both: { base: 180, on: false, t0: null },
+    });
+  });
+});
+
+describe('parseRoundTimer / parseMedical (dữ liệu Redis cũ)', () => {
+  it('đồng hồ hiệp thiếu visible, frozenRemaining: mặc định ẩn, không đứng số; đủ field thì giữ nguyên', () => {
+    const { breakTimer, ...rest } = newRoundTimer(1, 180);
+    const legacy = {
+      ...rest,
+      breakTimer: {
+        isRunning: true,
+        durationSeconds: 60,
+        lastStartedAt: 5,
+      },
+    };
+    expect(parseRoundTimer(JSON.stringify(legacy)).breakTimer).toEqual({
+      isRunning: true,
+      durationSeconds: 60,
+      lastStartedAt: 5,
+      visible: false,
+      frozenRemaining: null,
+    });
+    const full = { ...breakTimer, visible: true, frozenRemaining: 12 };
+    expect(
+      parseRoundTimer(JSON.stringify({ ...rest, breakTimer: full })).breakTimer,
+    ).toEqual(full);
+  });
+
+  it('y tế thiếu medicalBoth: dựng khối cả hai 180 giây chưa chạy', () => {
+    const { medicalBoth, ...legacy } = newMedical();
+    expect(parseMedical(JSON.stringify(legacy)).medicalBoth).toEqual(
+      medicalBoth,
+    );
+    expect(medicalBoth).toEqual({
+      durationSeconds: 180,
+      lastStartedAt: null,
+      isRunning: false,
+    });
+  });
+});
+
+describe('settleRoundTimer / stopAllMedical', () => {
+  it('chốt hiệp: đồng hồ chính đang chạy thì tạm dừng, takedown về 0, nghỉ đóng', () => {
+    const timer = {
+      ...newRoundTimer(1, 180),
+      status: 'RUNNING' as const,
+      mainTimer: { durationSeconds: 180, lastStartedAt: 1_000, accumulated: 0 },
+      takedown: {
+        durationSeconds: 20,
+        accumulated: 0,
+        lastStartedAt: 1_000,
+        isRunning: true,
+      },
+      breakTimer: {
+        isRunning: true,
+        durationSeconds: 60,
+        lastStartedAt: 1_000,
+        visible: true,
+        frozenRemaining: null,
+      },
+    };
+    const settled = settleRoundTimer(timer, 11_000);
+    expect(settled.status).toBe('PAUSED');
+    expect(settled.mainTimer).toMatchObject({
+      lastStartedAt: null,
+      accumulated: 10,
+    });
+    expect(settled.takedown).toMatchObject({
+      isRunning: false,
+      accumulated: 0,
+    });
+    expect(settled.breakTimer).toMatchObject({
+      isRunning: false,
+      visible: false,
+    });
+  });
+
+  it('dừng mọi khối y tế đang chạy (đỏ, xanh gấp thời gian; cả hai chỉ dừng); không khối nào chạy → null', () => {
+    expect(stopAllMedical(newMedical(), 5_000)).toBeNull();
+    const medical = {
+      medicalRed: {
+        durationSeconds: 180,
+        accumulated: 0,
+        lastStartedAt: 1_000,
+        isRunning: true,
+      },
+      medicalBlue: newMedical().medicalBlue,
+      medicalBoth: {
+        durationSeconds: 180,
+        lastStartedAt: 2_000,
+        isRunning: true,
+      },
+    };
+    expect(stopAllMedical(medical, 6_000)).toEqual({
+      medicalRed: {
+        durationSeconds: 180,
+        accumulated: 5,
+        lastStartedAt: null,
+        isRunning: false,
+      },
+      medicalBlue: newMedical().medicalBlue,
+      medicalBoth: {
+        durationSeconds: 180,
+        lastStartedAt: null,
+        isRunning: false,
+      },
+    });
   });
 });

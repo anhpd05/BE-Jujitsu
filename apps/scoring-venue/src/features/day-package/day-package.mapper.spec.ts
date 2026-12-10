@@ -5,6 +5,7 @@ import type {
 } from '@org/messaging/scoring-competition.contract';
 import {
   findMatch,
+  findNextPackageMatch,
   findPackageMatch,
   markEnded,
   nextInQueue,
@@ -152,7 +153,18 @@ describe('findMatch', () => {
 describe('nextInQueue', () => {
   it('bỏ qua trận đã đấu, BYE và chính nó; lấy trận chờ đấu kế sau', () => {
     expect(nextInQueue(buildDayPackage(), 3)?.id).toBe('5');
-    expect(nextInQueue(buildDayPackage(), 5)?.id).toBe('7');
+  });
+
+  it('bỏ qua trận chưa rõ đủ hai góc (không mở được): sau trận 5 chỉ còn trận 7 chưa rõ đỏ → null', () => {
+    expect(nextInQueue(buildDayPackage(), 5)).toBeNull();
+    expect(findNextPackageMatch(buildDayPackage(), 5)).toBeNull();
+  });
+
+  it('findNextPackageMatch trả trận dạng gói, cùng bộ lọc với nextInQueue', () => {
+    expect(findNextPackageMatch(buildDayPackage(), 3)).toMatchObject({
+      id: 5,
+      round_seconds: 180,
+    });
   });
 
   it('trận chờ đấu chỉ trả trận đứng sau nó, không trả chính nó', () => {

@@ -1,10 +1,14 @@
 // Kiểu dữ liệu của feature matches (trận đang chấm trên laptop): khóa Redis đặt tên theo hệ MMA
 // (Docs/core-cham-diem.md mục 4.2, 6; mã nguồn mma-be), hình dạng màn hình FE nhận qua socket, lệnh và mã từ chối.
 import type {
+  BREAK_EVENTS,
   CORNERS,
   COUNTER_FIELDS,
   FINISH_TYPES,
+  MEDICAL_CORNERS,
+  MEDICAL_EVENTS,
   RESULT_TYPES,
+  TAKEDOWN_EVENTS,
   TIMER_EVENTS,
   WIN_CORNERS,
 } from '../../../common/constants';
@@ -62,6 +66,18 @@ export interface IClock {
   lastStartedAt: number | null;
   accumulated: number;
 }
+/**
+ * Nghỉ giữa hiệp như MMA: không có accumulated, mỗi lần bắt đầu đếm lại từ durationSeconds. lastStartedAt có thể ở
+ * tương lai (nghỉ tự chạy chờ AUTO_BREAK_DELAY_MS sau hết hiệp). Venue thêm: `visible` (popup đang hiện, `stop` giữ
+ * nguyên) và `frozenRemaining` (giây còn lại lúc bấm `stop`, để màn hình đứng số; null khi không dừng).
+ */
+export interface IBreakTimer {
+  isRunning: boolean;
+  durationSeconds: number;
+  lastStartedAt: number | null;
+  visible: boolean;
+  frozenRemaining: number | null;
+}
 
 /** `venue:match:<id>:R:<r>:timer` (STRING JSON): đồng hồ chính, ném ngã, nghỉ giữa hiệp của hiệp r. */
 export interface IRoundTimer {
@@ -69,18 +85,21 @@ export interface IRoundTimer {
   round: number;
   mainTimer: IClock;
   takedown: IClock & { isRunning: boolean };
-  /** Như MMA: nghỉ giữa hiệp không có accumulated, mỗi lần bắt đầu đếm lại từ durationSeconds. */
-  breakTimer: {
-    isRunning: boolean;
-    durationSeconds: number;
-    lastStartedAt: number | null;
-  };
+  breakTimer: IBreakTimer;
 }
 
-/** `venue:match:<id>:medical` (STRING JSON): quỹ y tế mỗi góc, dùng chung cả trận. */
+/** Y tế hai góc: mỗi lần bấm đếm lại từ durationSeconds, không cộng dồn (không có accumulated). */
+export interface IMedicalBoth {
+  durationSeconds: number;
+  lastStartedAt: number | null;
+  isRunning: boolean;
+}
+
+/** `venue:match:<id>:medical` (STRING JSON): quỹ y tế mỗi góc (cả trận) và khối hai góc. */
 export interface IMedical {
   medicalRed: IClock & { isRunning: boolean };
   medicalBlue: IClock & { isRunning: boolean };
+  medicalBoth: IMedicalBoth;
 }
 
 /** Một dòng `venue:match:<id>:audit` (LIST, mới nhất ở đầu). */
@@ -152,9 +171,17 @@ export type Corner = (typeof CORNERS)[number];
 export type CounterField = (typeof COUNTER_FIELDS)[number];
 export type FinishType = (typeof FINISH_TYPES)[number];
 
-/** Một lần bấm của giám định: đúng một trường, giá trị tuyệt đối. */
-export interface IScoreUpdate {
+/**
+ * Đích lệnh phiếu của giám định: trận và hiệp màn hình đang hiện. Venue từ chối lệnh nhắm trận khác (STALE_COMMAND):
+ * sau `next_match` ghế chép sang trận mới, lệnh trễ của trận cũ không được ghi vào phiếu trận mới.
+ */
+export interface ISheetTarget {
+  matchId: number;
   round: number;
+}
+
+/** Một lần bấm của giám định: đúng một trường, giá trị tuyệt đối. */
+export interface IScoreUpdate extends ISheetTarget {
   field: string;
   value: number | string;
 }
@@ -173,7 +200,21 @@ export interface ICornerStats {
 // ── Hình dạng FE nhận qua socket: phần dùng chung của LiveState (bỏ step, judge, pin, pinPos, pair của từng tab) ──
 
 type SubTimer = { on: boolean; base: number; t0: number | null; rem: number };
-export type MedicalView = { used: number; on: boolean; t0: number | null };
+/** Nghỉ giữa hiệp: `shown` popup đang hiện, `frozen` số giây đứng yên sau `break_stop` (null = không dừng). */
+export type BreakView = SubTimer & { shown: boolean; frozen: number | null };
+/** Y tế đỏ / xanh: quỹ `base` giây cả trận, đã dùng `used`. */
+export type MedicalView = {
+  base: number;
+  used: number;
+  on: boolean;
+  t0: number | null;
+};
+/** Y tế hai góc: mỗi lần bấm đếm lại `base` giây, còn lại = base − (now − t0). */
+export type MedicalBothView = {
+  base: number;
+  on: boolean;
+  t0: number | null;
+};
 type LogLine = [time: string, actor: string, pos: string, message: string];
 type ViewSeat = { pos: JudgePos; name: string; online: boolean };
 type ViewPending = { pos: JudgePos; name: string; at: string; token: string };
@@ -208,9 +249,9 @@ export interface IMatchView {
   timerRound: number;
   otUsed: boolean;
   ot: boolean;
-  brk: SubTimer;
+  brk: BreakView;
   td: SubTimer;
-  med: { red: MedicalView; blue: MedicalView };
+  med: { red: MedicalView; blue: MedicalView; both: MedicalBothView };
   judges: ViewSeat[];
   pending: ViewPending[];
   /** Theo hiệp: "1", "2"…; hiệp phụ có khóa "OT". */
@@ -302,14 +343,40 @@ export type OutboxItem = IOutboxOpen | IOutboxRound | IOutboxFinish;
 
 // ── Lệnh đồng hồ ──
 
-export type TimerEvent = (typeof TIMER_EVENTS)[number];
+export type TimerEvent =
+  | (typeof TIMER_EVENTS)[number]
+  | (typeof TAKEDOWN_EVENTS)[number]
+  | (typeof BREAK_EVENTS)[number];
 
+// Lệnh theo hiệp: đồng hồ chính, ném ngã (không có `takedown_resume`, popup MMA không có nút tiếp), nghỉ giữa hiệp.
 export type TimerCommand =
   | { type: 'timer_start' }
   | { type: 'timer_pause' }
   | { type: 'timer_reset' }
   | { type: 'timer_adjust'; seconds: number }
-  | { type: 'timer_set_duration'; seconds: number };
+  | { type: 'timer_set_duration'; seconds: number }
+  | { type: (typeof TAKEDOWN_EVENTS)[number] }
+  | { type: 'break_start' | 'break_stop' | 'break_close' }
+  | { type: 'break_adjust'; seconds: number };
+
+export type MedicalEvent = (typeof MEDICAL_EVENTS)[number];
+export type MedicalCorner = (typeof MEDICAL_CORNERS)[number];
+
+// Lệnh theo trận: y tế đỏ, xanh hoặc cả hai (adjust chỉ đỏ, xanh).
+export type MedicalCommand =
+  | { type: 'medical_start' | 'medical_stop'; corner: MedicalCorner }
+  | {
+      type: 'medical_adjust';
+      corner: Exclude<MedicalCorner, 'both'>;
+      seconds: number;
+    };
+
+/** Y tế mới + đồng hồ chính đã tạm dừng cùng lệnh (null nếu đồng hồ chính không chạy) + dòng nhật ký. */
+export interface IMedicalChange {
+  medical: IMedical;
+  timer: IRoundTimer | null;
+  message: string;
+}
 
 /**
  * Đồng hồ mà nút trên màn hình đang nhắm: trận và hiệp FE đang hiển thị. Venue đối chiếu với trận, hiệp hiện hành
@@ -320,10 +387,14 @@ export interface ITimerTarget {
   round: number;
 }
 
-/** Đồng hồ mới + dòng nhật ký sau một lệnh hoặc khi hết giờ. */
+/**
+ * Đồng hồ mới + dòng nhật ký sau một lệnh hoặc khi hết giờ. roundEndedAt (epoch ms) chỉ có khi đồng hồ chính của hiệp
+ * vừa hết giờ: mốc để hẹn nghỉ giữa hiệp tự chạy ở hiệp kế.
+ */
 export interface ITimerChange {
   timer: IRoundTimer;
   message: string;
+  roundEndedAt?: number;
 }
 
 // ── Mã từ chối, ack của lệnh socket ──
@@ -343,7 +414,8 @@ export type JudgeRejectCode =
   | 'PENDING_NOT_FOUND'
   | 'JUDGE_NOT_SEATED'
   | 'SEAT_TAKEN'
-  | 'ROUND_STALE';
+  | 'ROUND_STALE'
+  | 'STALE_COMMAND';
 
 /** Ack lệnh đồng hồ. STALE_COMMAND: nút nhắm trận hoặc hiệp khác với đồng hồ hiện hành. */
 export type TimerAck =
@@ -361,7 +433,8 @@ export type JudgeAck = { ok: true } | { ok: false; code: JudgeRejectCode };
  * ROUND_NOT_CURRENT duyệt hiệp không phải hiệp đang chấm; ROUND_APPROVED hiệp đã duyệt; ROUND_NOT_APPROVED sửa điểm
  * hay bật màn chiếu cho hiệp chưa duyệt; SEAT_NOT_APPROVED ghế không có điểm duyệt ở hiệp đó; NO_JUDGES chưa ghế nào;
  * OT_ALREADY_USED đã có hiệp phụ; ROUNDS_NOT_APPROVED tạo hiệp phụ khi hiệp chính cuối chưa duyệt; ROUNDS_APPROVED
- * đặt lại toàn trận khi đã duyệt hiệp nào đó (điểm đã xếp lên cloud).
+ * đặt lại toàn trận khi đã duyệt hiệp nào đó (điểm đã xếp lên cloud); MATCH_NOT_ENDED sang trận kế khi trận hiện tại
+ * chưa có kết quả.
  */
 export type RoundRejectCode =
   | MatchRejectCode
@@ -373,7 +446,8 @@ export type RoundRejectCode =
   | 'NO_JUDGES'
   | 'OT_ALREADY_USED'
   | 'ROUNDS_NOT_APPROVED'
-  | 'ROUNDS_APPROVED';
+  | 'ROUNDS_APPROVED'
+  | 'MATCH_NOT_ENDED';
 
 /** Phán quyết trận từ điểm đã duyệt (tallyVerdict của MMA): đa số tuyệt đối giám định, không ai đạt → DRAW. */
 export interface IVerdict {
@@ -388,6 +462,10 @@ export type RoundAck =
   | { ok: true }
   | { ok: false; code: RoundRejectCode }
   | ({ ok: false; code: 'OT_CONFIRM_REQUIRED' } & IVerdict);
+
+/** Ack next_match: `next` là id trận vừa mở, null khi sàn hết trận kế (sàn giữ trận cũ). */
+export type NextMatchAck =
+  { ok: true; next: number | null } | { ok: false; code: RoundRejectCode };
 
 /** Kết quả duyệt / từ chối: máy chờ (socketId) cần được báo, cùng ghế và judgeId của nó. */
 export interface IPendingDecision {

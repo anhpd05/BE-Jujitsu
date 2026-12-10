@@ -59,27 +59,54 @@ describe('computeDerived (luật MMA)', () => {
 
 describe('parseScoreUpdate', () => {
   it('đúng một trường điểm, số nguyên ≥ 0; cảnh cáo ≤ 3; finish_type KO | TKO | SUB | rỗng', () => {
-    expect(parseScoreUpdate({ round: 1, red_takedown: 3 })).toEqual({
+    expect(
+      parseScoreUpdate({ matchId: 21, round: 1, red_takedown: 3 }),
+    ).toEqual({
+      matchId: 21,
       round: 1,
       field: 'red_takedown',
       value: 3,
     });
-    expect(parseScoreUpdate({ round: 1, blue_finish_type: 'SUB' })).toEqual({
+    expect(
+      parseScoreUpdate({ matchId: 21, round: 1, blue_finish_type: 'SUB' }),
+    ).toEqual({
+      matchId: 21,
       round: 1,
       field: 'blue_finish_type',
       value: 'SUB',
     });
-    expect(parseScoreUpdate({ round: 1, red_warning: 4 })).toBeNull();
-    expect(parseScoreUpdate({ round: 1, red_takedown: -1 })).toBeNull();
-    // Số đếm tối đa 99 để điểm kỹ thuật gửi writer không vượt 999.
-    expect(parseScoreUpdate({ round: 1, red_plus_2point: 99 })).not.toBeNull();
-    expect(parseScoreUpdate({ round: 1, red_plus_2point: 100 })).toBeNull();
-    expect(parseScoreUpdate({ round: 1, red_finish_type: 'DQ' })).toBeNull();
-    // Trường tính sẵn và trạng thái phiếu không ghi trực tiếp được.
-    expect(parseScoreUpdate({ round: 1, red_winning_score: 10 })).toBeNull();
-    expect(parseScoreUpdate({ round: 1, red_finishes: 2 })).toBeNull();
+    // Thiếu trận: không biết phiếu thuộc trận nào thì không ghi.
+    expect(parseScoreUpdate({ round: 1, red_takedown: 3 })).toBeNull();
     expect(
-      parseScoreUpdate({ round: 1, red_takedown: 1, red_striking: 1 }),
+      parseScoreUpdate({ matchId: 21, round: 1, red_warning: 4 }),
+    ).toBeNull();
+    expect(
+      parseScoreUpdate({ matchId: 21, round: 1, red_takedown: -1 }),
+    ).toBeNull();
+    // Số đếm tối đa 99 để điểm kỹ thuật gửi writer không vượt 999.
+    expect(
+      parseScoreUpdate({ matchId: 21, round: 1, red_plus_2point: 99 }),
+    ).not.toBeNull();
+    expect(
+      parseScoreUpdate({ matchId: 21, round: 1, red_plus_2point: 100 }),
+    ).toBeNull();
+    expect(
+      parseScoreUpdate({ matchId: 21, round: 1, red_finish_type: 'DQ' }),
+    ).toBeNull();
+    // Trường tính sẵn và trạng thái phiếu không ghi trực tiếp được.
+    expect(
+      parseScoreUpdate({ matchId: 21, round: 1, red_winning_score: 10 }),
+    ).toBeNull();
+    expect(
+      parseScoreUpdate({ matchId: 21, round: 1, red_finishes: 2 }),
+    ).toBeNull();
+    expect(
+      parseScoreUpdate({
+        matchId: 21,
+        round: 1,
+        red_takedown: 1,
+        red_striking: 1,
+      }),
     ).toBeNull();
   });
 });
@@ -88,6 +115,7 @@ describe('applyScoreUpdate', () => {
   it('ghi trường và tính lại 4 trường tính sẵn', () => {
     expect(
       applyScoreUpdate(sheet(), {
+        matchId: 21,
         round: 1,
         field: 'red_striking',
         value: 2,
@@ -105,6 +133,7 @@ describe('applyScoreUpdate', () => {
 
   it('chọn kết thúc sớm một góc: finishes = 1, góc kia bỏ chọn; chọn rỗng thì finishes = 0', () => {
     const chosen = applyScoreUpdate(sheet({ blue_finish_type: 'KO' }), {
+      matchId: 21,
       round: 1,
       field: 'red_finish_type',
       value: 'TKO',
@@ -119,6 +148,7 @@ describe('applyScoreUpdate', () => {
     });
     expect(
       applyScoreUpdate(sheet({ red_finish_type: 'TKO', red_finishes: '1' }), {
+        matchId: 21,
         round: 1,
         field: 'red_finish_type',
         value: '',
@@ -129,6 +159,7 @@ describe('applyScoreUpdate', () => {
   it('ghi finishes 0 | 1 trực tiếp như MMA; finishes = 0 bỏ luôn loại kết thúc', () => {
     expect(
       applyScoreUpdate(sheet({ red_finish_type: 'KO', red_finishes: '1' }), {
+        matchId: 21,
         round: 1,
         field: 'red_finishes',
         value: 0,
@@ -137,7 +168,7 @@ describe('applyScoreUpdate', () => {
   });
 
   it('phiếu đã nộp hoặc đã duyệt không sửa được', () => {
-    const update = { round: 1, field: 'red_takedown', value: 1 };
+    const update = { matchId: 21, round: 1, field: 'red_takedown', value: 1 };
     expect(applyScoreUpdate(sheet({ submitted: 'true' }), update)).toEqual({
       reject: 'SHEET_SUBMITTED',
     });

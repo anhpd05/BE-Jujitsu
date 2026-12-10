@@ -6,6 +6,7 @@ import type {
   IDayPackageSlot,
 } from '@org/messaging/scoring-competition.contract';
 import { MATCH_MINUTES } from '../../common/constants';
+import { canOpen } from '../matches/matches.utils';
 import type {
   IMatCard,
   IMatCardNext,
@@ -16,7 +17,7 @@ import type {
 const MINUTES_PER_DAY = 24 * 60;
 
 // Mỗi sàn của gói ngày thành một thẻ ở màn chọn sàn, giữ thứ tự sàn trong gói. currentId: trận laptop đang chấm
-// (venue:mat:current), null nếu chưa mở trận nào.
+// (venue:slot:match), null nếu chưa mở trận nào.
 export function toMatCards(
   dayPackage: IDayPackage,
   currentId: number | null,
@@ -61,35 +62,54 @@ export function markEnded(
   };
 }
 
-// Trận chờ đấu đầu tiên đứng sau trận matchId trong cùng hàng sàn; hết hàng hoặc không có trận matchId thì null.
+// Trận chờ đấu mở được (SCHEDULED, đủ hai góc) đầu tiên đứng sau trận matchId trong cùng hàng sàn, dạng MatchDTO; hết
+// hàng hoặc không có trận matchId thì null. Cùng bộ lọc với `next_match`, để popup báo trận kế đúng trận sẽ mở.
 export function nextInQueue(
   dayPackage: IDayPackage,
   matchId: number,
 ): IVenueMatch | null {
+  const next = locateNextOpenable(dayPackage, matchId);
+  return next ? toVenueMatch(dayPackage, next.slot, next.queueIndex) : null;
+}
+
+// Như nextInQueue nhưng trả trận dạng gói (venue mở trận kế từ đây).
+export function findNextPackageMatch(
+  dayPackage: IDayPackage,
+  matchId: number,
+): IDayPackageMatch | null {
+  const next = locateNextOpenable(dayPackage, matchId);
+  return next ? next.slot.matches[next.queueIndex] : null;
+}
+
+// Chỉ xét trận đứng sau: trận đã đấu (FINISHED, BYE), trận chưa rõ hai góc và chính trận đó bị bỏ qua.
+function locateNextOpenable(
+  dayPackage: IDayPackage,
+  matchId: number,
+): { slot: IDayPackageSlot; queueIndex: number } | null {
   const located = locateMatch(dayPackage, matchId);
   if (!located) return null;
-  // Chỉ xét trận đứng sau: trận đã đấu (FINISHED, BYE) và chính trận đó bị bỏ qua.
-  const nextIndex = located.slot.matches.findIndex(
+  const queueIndex = located.slot.matches.findIndex(
     (match, index) =>
-      index > located.queueIndex && match.status === 'SCHEDULED',
+      index > located.queueIndex &&
+      match.status === 'SCHEDULED' &&
+      canOpen(match),
   );
-  return nextIndex === -1
-    ? null
-    : toVenueMatch(dayPackage, located.slot, nextIndex);
+  return queueIndex === -1 ? null : { slot: located.slot, queueIndex };
 }
 
 // Đổi một sàn thành thẻ sàn: đếm trận theo trạng thái, chọn trận hiện trên thẻ, tính khung giờ.
 function toMatCard(slot: IDayPackageSlot, currentId: number | null): IMatCard {
   const { matches } = slot;
   // Trận laptop đang chấm (chưa ghi kết quả) hiện trên thẻ trước; rồi trận đang đấu dở trên cloud (mở lại được); rồi
-  // trận chờ đấu đầu hàng (sàn đấu xong hết thì null).
+  // trận chờ đấu mở được (đủ hai góc) đầu hàng, cùng bộ lọc với next_match (sàn hết trận mở được thì null; trận thiếu
+  // góc vẫn đếm vào waiting).
   const liveMatch = matches.find(
     (match) => match.id === currentId && match.status !== 'FINISHED',
   );
   const shownMatch =
     liveMatch ??
     matches.find((match) => match.status === 'FIGHTING') ??
-    matches.find((match) => match.status === 'SCHEDULED');
+    matches.find((match) => match.status === 'SCHEDULED' && canOpen(match));
   // Trận đang chấm trên laptop vẫn là SCHEDULED trong gói (gói kéo trước khi mở) nhưng đã rời hàng chờ.
   const waiting =
     countByStatus(matches, 'SCHEDULED') -

@@ -8,10 +8,15 @@ import {
   REDIS_CLIENT,
   type RedisClient,
 } from '@org/configuration/redis.module';
+import type {
+  IDayPackage,
+  IDayPackageMatch,
+} from '@org/messaging/scoring-competition.contract';
 import {
   AUDIT_LIMIT,
   ENDED_MATCHES_KEY,
   judgeScoreKey,
+  judgeSessionKey,
   matchAuditKey,
   matchDetailKey,
   matchMedicalKey,
@@ -27,13 +32,16 @@ import {
   SLOT_MATCH_KEY,
   WIN_CORNERS,
 } from '../../common/constants';
-import { findPackageMatch } from '../day-package/day-package.mapper';
+import {
+  findNextPackageMatch,
+  findPackageMatch,
+} from '../day-package/day-package.mapper';
 import { DayPackageStore } from '../day-package/day-package.store';
 import {
   appendAudit,
   canOpen,
+  defaultSheet,
   detailToHash,
-  foldElapsed,
   hashToDetail,
   matchSnapshot,
   newMatchRecords,
@@ -41,16 +49,20 @@ import {
   newRoundTimer,
   openCommand,
   parseLiveRounds,
+  parseMedical,
+  parseRoundTimer,
+  settleRoundTimer,
+  stopAllMedical,
   toMatchView,
 } from './matches.utils';
 import type {
   IAuditEntry,
+  IJudgeSeat,
   IMatchDetail,
   IMatchRecords,
   IMatchResult,
   IMatchSnapshot,
   IMatchView,
-  IMedical,
   IOutboxFinish,
   IOutboxStatus,
   IPinPending,
@@ -58,6 +70,7 @@ import type {
   IScoreLiveRound,
   IStateEvent,
   IVerdict,
+  NextMatchAck,
   OutboxItem,
   ResultType,
   RoundAck,
@@ -104,27 +117,12 @@ export class MatchesService {
         throw new ConflictException('ANOTHER_MATCH_OPEN');
       if (!canOpen(match)) throw new ConflictException('MATCH_NOT_OPENABLE');
 
-      const records = newMatchRecords(match, new Date(), openId);
-      const command = openCommand(dayPackage, match, openId);
-      // Một transaction: venue chết giữa chừng thì không có trận mở mà thiếu lệnh open, hay ngược lại. Trận từng mở
-      // trên laptop thì xoá điểm đã duyệt và đồng hồ các hiệp cũ để lần mở này bắt đầu sạch.
-      const tx = this.redis
-        .multi()
-        .del(matchAuditKey(matchId))
-        .del(matchScoreLiveKey(matchId));
-      for (let round = 2; round <= match.round_count + 1; round++)
-        tx.del(roundTimerKey(matchId, round));
-      await tx
-        .hSet(matchDetailKey(matchId), detailToHash(records.detail))
-        .set(
-          roundTimerKey(matchId, records.detail.timer_round),
-          JSON.stringify(records.timer),
-        )
-        .set(matchMedicalKey(matchId), JSON.stringify(records.medical))
-        .lPush(matchAuditKey(matchId), JSON.stringify(records.audit[0]))
-        .set(SLOT_MATCH_KEY, String(matchId))
-        .rPush(OUTBOX_KEY, JSON.stringify(command))
-        .exec();
+      const records = await this.writeOpenedMatch(
+        dayPackage,
+        match,
+        openId,
+        [],
+      );
       this.notify();
       return this.view(records);
     });
@@ -152,9 +150,11 @@ export class MatchesService {
       }
       const otRound = detail.max_round + 1;
       const tx = this.redis.multi();
-      const paused = pausedTimer(current.timer, Date.now());
-      if (paused)
-        tx.set(roundTimerKey(matchId, paused.round), JSON.stringify(paused));
+      // Rời hiệp: đồng hồ chính tạm dừng, ném ngã về 0, nghỉ giữa hiệp đóng; y tế giữ nguyên.
+      tx.set(
+        roundTimerKey(matchId, current.timer.round),
+        JSON.stringify(settleRoundTimer(current.timer, Date.now())),
+      );
       tx.set(
         roundTimerKey(matchId, otRound),
         JSON.stringify(newRoundTimer(otRound, OT_ROUND_SECONDS)),
@@ -213,9 +213,9 @@ export class MatchesService {
     });
   }
 
-  // update_match_result như MMA: chốt kết quả, trận sang ENDED (mọi lệnh chấm, đồng hồ bị từ chối), đồng hồ đang
-  // chạy thì dừng, xếp lệnh `finish` (FinishMatchDto) vào outbox. Trận vẫn nằm trên sàn để xem kết quả tới khi bàn
-  // mở trận khác.
+  // update_match_result như MMA: chốt kết quả, trận sang ENDED (mọi lệnh chấm, đồng hồ bị từ chối), mọi đồng hồ đang
+  // chạy (chính, ném ngã, nghỉ, y tế) dừng, xếp lệnh `finish` (FinishMatchDto) vào outbox. Trận vẫn nằm trên sàn để
+  // xem kết quả tới khi bàn gọi `next_match` hoặc mở trận khác.
   updateResult(target: number, result: IMatchResult): Promise<RoundAck> {
     return this.exclusive(async () => {
       const current = await this.readCurrent();
@@ -227,10 +227,16 @@ export class MatchesService {
       const dayPackage = await this.dayPackageStore.get();
       const match = dayPackage && findPackageMatch(dayPackage, matchId);
       if (!match) throw new NotFoundException('MATCH_NOT_IN_DAY_PACKAGE');
+      const now = Date.now();
       const tx = this.redis.multi();
-      const paused = pausedTimer(current.timer, Date.now());
-      if (paused)
-        tx.set(roundTimerKey(matchId, paused.round), JSON.stringify(paused));
+      // Dừng mọi đồng hồ để màn chiếu không treo popup: đồng hồ chính tạm dừng, ném ngã về 0, nghỉ giữa hiệp đóng, y
+      // tế đang chạy thì dừng.
+      tx.set(
+        roundTimerKey(matchId, current.timer.round),
+        JSON.stringify(settleRoundTimer(current.timer, now)),
+      );
+      const medical = stopAllMedical(current.medical, now);
+      if (medical) tx.set(matchMedicalKey(matchId), JSON.stringify(medical));
       tx.hSet(matchDetailKey(matchId), {
         status: 'ENDED',
         result: JSON.stringify(result),
@@ -251,6 +257,40 @@ export class MatchesService {
       await tx.exec();
       this.notify();
       return { ok: true };
+    });
+  }
+
+  // next_match như end_match của MMA: trận hiện tại đã có kết quả thì mở trận kế của sàn (SCHEDULED đầu tiên đứng sau,
+  // đủ hai góc). Hết trận → next null, sàn giữ trận cũ. Ghế có phiên còn hạn chép sang trận mới (phiên ghế đổi
+  // matchId, giữ hạn cũ; phiếu hiệp 1 tạo sẵn) nên giám định chấm tiếp không phải ghép lại; ghế đã hết phiên không
+  // chép (phải ghép PIN lại).
+  nextMatch(target: number): Promise<NextMatchAck> {
+    return this.exclusive(async () => {
+      const current = await this.readCurrent();
+      if (!current) return { ok: false, code: 'NO_MATCH_OPEN' };
+      if (current.matchId !== target)
+        return { ok: false, code: 'STALE_COMMAND' };
+      if (current.detail.status !== 'ENDED')
+        return { ok: false, code: 'MATCH_NOT_ENDED' };
+      const dayPackage = await this.dayPackageStore.get();
+      const next = dayPackage && findNextPackageMatch(dayPackage, target);
+      if (!dayPackage || !next) return { ok: true, next: null };
+      const sessions = await Promise.all(
+        current.detail.judges.map((seat) =>
+          this.redis.hGetAll(judgeSessionKey(seat.judgeId)),
+        ),
+      );
+      const seats = current.detail.judges.filter(
+        (seat, index) => sessions[index].judgeId === seat.judgeId,
+      );
+      await this.writeOpenedMatch(
+        dayPackage,
+        next,
+        `next-${target}-${Date.now()}`,
+        seats,
+      );
+      this.notify();
+      return { ok: true, next: next.id };
     });
   }
 
@@ -301,6 +341,15 @@ export class MatchesService {
     return currentId === null ? null : this.readRecords(currentId);
   }
 
+  /** Đồng hồ của hiệp `round` (không nhất thiết hiệp hiện hành), chưa có thì null. */
+  async readRoundTimer(
+    matchId: number,
+    round: number,
+  ): Promise<IRoundTimer | null> {
+    const stored = await this.redis.get(roundTimerKey(matchId, round));
+    return stored === null ? null : parseRoundTimer(stored);
+  }
+
   /** Chạy task sau khi task trước xong (dù task trước lỗi); mọi lệnh ghi của venue dùng chung hàng này. */
   exclusive<T>(task: () => Promise<T>): Promise<T> {
     const run = this.tail.then(task, task);
@@ -310,6 +359,49 @@ export class MatchesService {
 
   private view(records: IMatchRecords): IMatchView {
     return toMatchView(records, new Set(this.onlineJudges.keys()));
+  }
+
+  // Ghi mọi khóa của lần mở trận trong một MULTI: venue chết giữa chừng thì không có trận mở mà thiếu lệnh open, hay
+  // ngược lại. Trận từng mở trên laptop thì xoá điểm đã duyệt và đồng hồ các hiệp cũ để lần mở này bắt đầu sạch.
+  // `seats`: ghế có phiên còn hạn chép từ trận trước (next_match), [] khi bàn mở tay; phiên ghế chỉ đổi matchId (HSET
+  // giữ hạn cũ, không gia hạn), mỗi ghế có phiếu hiệp 1 như lúc bàn duyệt ghép ghế.
+  private async writeOpenedMatch(
+    dayPackage: IDayPackage,
+    match: IDayPackageMatch,
+    openId: string,
+    seats: IJudgeSeat[],
+  ): Promise<IMatchRecords> {
+    const matchId = match.id;
+    const fresh = newMatchRecords(match, new Date(), openId);
+    const records: IMatchRecords = {
+      ...fresh,
+      detail: { ...fresh.detail, judges: seats },
+    };
+    const tx = this.redis
+      .multi()
+      .del(matchAuditKey(matchId))
+      .del(matchScoreLiveKey(matchId));
+    for (let round = 2; round <= match.round_count + 1; round++)
+      tx.del(roundTimerKey(matchId, round));
+    tx.hSet(matchDetailKey(matchId), detailToHash(records.detail))
+      .set(
+        roundTimerKey(matchId, records.detail.timer_round),
+        JSON.stringify(records.timer),
+      )
+      .set(matchMedicalKey(matchId), JSON.stringify(records.medical))
+      .lPush(matchAuditKey(matchId), JSON.stringify(records.audit[0]))
+      .set(SLOT_MATCH_KEY, String(matchId))
+      .rPush(
+        OUTBOX_KEY,
+        JSON.stringify(openCommand(dayPackage, match, openId)),
+      );
+    for (const seat of seats)
+      tx.hSet(judgeSessionKey(seat.judgeId), 'matchId', String(matchId)).hSet(
+        judgeScoreKey(matchId, records.detail.current_round, seat.judgeId),
+        defaultSheet(),
+      );
+    await tx.exec();
+    return records;
   }
 
   // Đọc đủ các khóa của trận; thiếu detail hoặc đồng hồ hiệp hiện hành → null.
@@ -331,8 +423,8 @@ export class MatchesService {
     return {
       matchId,
       detail,
-      timer: JSON.parse(timer) as IRoundTimer,
-      medical: JSON.parse(medical) as IMedical,
+      timer: parseRoundTimer(timer),
+      medical: parseMedical(medical),
       audit: audit.map((line) => JSON.parse(line) as IAuditEntry),
       sheets,
       live: parseLiveRounds(live),
@@ -416,16 +508,6 @@ export function matchVerdict(
   const verdict =
     redVotes > majority ? 'RED' : blueVotes > majority ? 'BLUE' : 'DRAW';
   return { verdict, redVotes, blueVotes, drawVotes };
-}
-
-// Đồng hồ đang chạy → tạm dừng tại `now` (kết thúc trận, sang hiệp phụ); không chạy → null.
-function pausedTimer(timer: IRoundTimer, now: number): IRoundTimer | null {
-  if (timer.status !== 'RUNNING') return null;
-  return {
-    ...timer,
-    status: 'PAUSED',
-    mainTimer: foldElapsed(timer.mainTimer, now, null),
-  };
 }
 
 // Payload update_match_result, tên trường như MMA: win_corner bắt buộc; result_type, finish_round, finish_time,
