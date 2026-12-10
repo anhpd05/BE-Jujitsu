@@ -33,6 +33,9 @@ Nhóm 3 người: Quân, Tú, anhpd. Code chung repo này (BE) và `BaseWeb-Juji
   (`redis-scoring`, `redis-commerce`, `redis-competition`, `redis-identity`). `redis-identity` có mật khẩu riêng của VPS
   (`REDIS_IDENTITY_PASSWORD` trong `/opt/vijj/.env`), cổng `<IP Tailscale>:16382`. Không test ở Redis local: chạy
   identity, smoke, test đều dùng Redis này (test ở database 14/15, app ở database 0).
+- Ngoại lệ duy nhất: `apps/scoring-venue` (laptop đặt ở sân) dùng Redis local bằng Docker
+  (`docker-compose.venue.yml`, AOF, `127.0.0.1:6390`) vì phải chấm tiếp khi mất Internet; venue không deploy lên VPS.
+  Dựng và vận hành: [Docs/api-scoring-venue.md](Docs/api-scoring-venue.md).
 
 ## Deploy tự động (CI/CD)
 
