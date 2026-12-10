@@ -122,6 +122,11 @@ services:
       PUSH_ENABLED: ${COMPETITION_PUSH_ENABLED:-false}
       # Đường dẫn trong container, không bí mật; chỉ đọc khi PUSH_ENABLED=true.
       FIREBASE_SERVICE_ACCOUNT_PATH: /run/keys/firebase-sa.json
+      # Cloudinary lưu ảnh CMS tải lên (poster giải, thông báo, VĐV, CCCD, sản phẩm). Không bắt buộc: để trống thì
+      # competition vẫn chạy, chỉ POST /admin/uploads/signature trả 503. Điền trong Coolify: cloudinary.com → Settings → API Keys.
+      CLOUDINARY_CLOUD_NAME: ${COMPETITION_CLOUDINARY_CLOUD_NAME:-}
+      CLOUDINARY_API_KEY: ${COMPETITION_CLOUDINARY_API_KEY:-}
+      CLOUDINARY_API_SECRET: ${COMPETITION_CLOUDINARY_API_SECRET:-}
     # Service account Firebase sinh riêng cho VPS (không nằm trong git/image); user node (uid 1000) phải đọc được.
     volumes:
       - /opt/vijj/keys/competition:/run/keys:ro

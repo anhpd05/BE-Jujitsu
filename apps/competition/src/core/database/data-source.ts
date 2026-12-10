@@ -36,6 +36,7 @@ import { AddMatchOpenId1796792801285 } from './1796792801285-AddMatchOpenId';
 import { AddWeighIns1796810295854 } from './1796810295854-AddWeighIns';
 import { AddRefereeAssignments1796832971718 } from './1796832971718-AddRefereeAssignments';
 import { RemoveRosterAndFixedRoles1796835033125 } from './1796835033125-RemoveRosterAndFixedRoles';
+import { AddProImages1796861292993 } from './1796861292993-AddProImages';
 
 export const COMPETITION_ENTITIES = [
   Club,
@@ -75,6 +76,7 @@ export const COMPETITION_MIGRATIONS = [
   AddWeighIns1796810295854,
   AddRefereeAssignments1796832971718,
   RemoveRosterAndFixedRoles1796835033125,
+  AddProImages1796861292993,
 ];
 
 // Tạo DataSource (kết nối TypeORM) tới `databaseUrl`, chỉ nạp entity và migration của competition.

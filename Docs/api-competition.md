@@ -1161,6 +1161,31 @@ Luật:
 3. Fan bấm vào thông báo → đọc `data.event_id` → gọi `GET /api/competition/public/events/:eventId/announcements`
    và mở tin có `id = data.announcement_id`.
 
+### 4.11 Tải ảnh lên Cloudinary (`/admin/uploads/signature`)
+
+BE không nhận file. FE xin chữ ký rồi tải thẳng lên Cloudinary, lấy `secure_url` điền vào trường ảnh của form
+(`poster_url`, `image_url`, `avatar_url`, `cccd_front_url`, `cccd_back_url`, `images`...).
+
+| Method | Path                       | Quyền       |
+| ------ | -------------------------- | ----------- |
+| POST   | `/admin/uploads/signature` | `ANY_ADMIN` |
+
+Body `{ "kind": "event_poster" | "announcement" | "athlete_avatar" | "athlete_cccd" | "product" | "pro_event_poster" | "pro_fighter_photo" }` (kind quyết định thư mục
+`vimma/...` ở Cloudinary). Trả 200:
+
+```json
+{
+  "upload_url": "https://api.cloudinary.com/v1_1/<cloud>/image/upload",
+  "api_key": "...", "timestamp": 1700000000, "folder": "vimma/events",
+  "allowed_formats": "jpg,jpeg,png,webp", "signature": "<sha1 hex>", "max_bytes": 4194304
+}
+```
+
+FE gửi `multipart/form-data` tới `upload_url` gồm `file`, `api_key`, `timestamp`, `folder`, `allowed_formats`, `signature`;
+Cloudinary trả `secure_url`. Chữ ký ký `allowed_formats`, `folder`, `timestamp` nên không đổi được thư mục hay đuôi file.
+Lỗi: `400` kind sai; `503 UPLOAD_NOT_CONFIGURED` khi chưa đặt `CLOUDINARY_CLOUD_NAME`, `CLOUDINARY_API_KEY`,
+`CLOUDINARY_API_SECRET` cho competition.
+
 ## 5. Endpoint công khai (không cần token)
 
 Chỉ thấy giải có `is_public = true`. Giải ẩn hoặc không có đều trả `404 EVENT_NOT_FOUND` (không lộ giải ẩn có tồn tại).
