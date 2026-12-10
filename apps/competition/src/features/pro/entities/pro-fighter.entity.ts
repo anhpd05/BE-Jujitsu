@@ -1,6 +1,7 @@
 import { TimestampedEntity } from '@org/configuration/timestamped.entity';
 import { Column, Entity, PrimaryGeneratedColumn } from 'typeorm';
 import {
+  IMAGE_URL_MAX_LENGTH,
   NAME_MAX_LENGTH,
   PRO_SHORT_TEXT_MAX_LENGTH,
 } from '../../../common/constants';
@@ -29,6 +30,15 @@ export class ProFighter extends TimestampedEntity {
   // Đơn vị viết tắt (HN, HCM...), chữ tự do, không nối bảng clubs.
   @Column({ length: PRO_SHORT_TEXT_MAX_LENGTH })
   unit!: string;
+
+  // Ảnh võ sĩ (URL Cloudinary do CMS tải lên); null = chưa có.
+  @Column({
+    name: 'photo_url',
+    type: 'varchar',
+    length: IMAGE_URL_MAX_LENGTH,
+    nullable: true,
+  })
+  photoUrl!: string | null;
 
   @Column({ type: 'enum', enum: [...FIGHTER_CORNERS], default: 'RED' })
   corner!: FighterCorner;

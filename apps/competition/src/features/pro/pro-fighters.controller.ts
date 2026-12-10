@@ -67,5 +67,6 @@ function toFighterResponse({ fighter, record }: IProFighterWithRecord) {
     loss: record.loss,
     draw: record.draw,
     is_active: fighter.isActive,
+    photo_url: fighter.photoUrl,
   };
 }
