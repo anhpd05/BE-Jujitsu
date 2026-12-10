@@ -8,6 +8,7 @@ import { Transform } from 'class-transformer';
 import {
   IsIn,
   IsInt,
+  IsIP,
   IsNotEmpty,
   IsString,
   IsUrl,
@@ -35,6 +36,12 @@ class VenueEnv {
   @Min(1)
   @Max(65535)
   PORT = 3006; // không đặt PORT thì dùng 3006
+
+  // Địa chỉ venue nghe: 127.0.0.1 chỉ chính laptop gọi được; 0.0.0.0 để điện thoại, tablet cùng mạng LAN nối vào.
+  @IsIP(4, {
+    message: 'HOST phải là địa chỉ IPv4, ví dụ 127.0.0.1 hoặc 0.0.0.0',
+  })
+  HOST = '127.0.0.1';
 
   // Redis local trên laptop (docker-compose.venue.yml), ví dụ redis://localhost:6390
   @Matches(/^rediss?:\/\/./, {

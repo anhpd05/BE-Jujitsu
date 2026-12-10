@@ -21,7 +21,7 @@ Venue **không deploy lên VPS**. Hợp đồng đầy đủ (khóa Redis, sự 
 
 2. Chép `apps/scoring-venue/.env.example` thành `apps/scoring-venue/.env`, điền theo chú thích trong file:
    `VENUE_API_KEY` (khóa kênh V, không in, không đưa xuống FE), `VENUE_DESK_CODE` (mã bàn), `EVENT_ID`,
-   `DAY_PACKAGE_FILE`, `OUTBOX_SEND`, `CORS_ORIGIN`.
+   `DAY_PACKAGE_FILE`, `OUTBOX_SEND`, `CORS_ORIGIN`, `HOST`.
 3. Kéo gói ngày từ writer production (cần Internet, làm trước giờ thi đấu; BTC công bố lại lịch thì kéo lại):
 
    ```bash
@@ -32,6 +32,18 @@ Venue **không deploy lên VPS**. Hợp đồng đầy đủ (khóa Redis, sự 
 5. FE (`BaseWeb-Jujitsu`): `NEXT_PUBLIC_VENUE_URL=http://localhost:3006/api/venue` và thêm `venue` vào
    `NEXT_PUBLIC_REAL_SERVICES` (xem `.env.example` của FE). Màn bàn: `/headjudge/scoreSystem`; giám định:
    `/judge/login`; màn chiếu: `/headjudge/display1..3`, `/headjudge/observer`; Tablet: `/headjudge/tablet`.
+6. Chấm qua LAN (điện thoại, tablet giám định cùng Wi-Fi với laptop): mặc định venue chỉ nghe `127.0.0.1`, máy khác
+   không nối được. Lấy IP LAN của laptop (`ipconfig`, ví dụ `192.168.50.10`) rồi đặt:
+
+   | File                                        | Dòng                                                        |
+   | ------------------------------------------- | ----------------------------------------------------------- |
+   | `apps/scoring-venue/.env`                   | `HOST=0.0.0.0`, `CORS_ORIGIN=http://192.168.50.10:3010`     |
+   | FE `BaseWeb-Jujitsu/.env.development.local` | `NEXT_PUBLIC_VENUE_URL=http://192.168.50.10:3006/api/venue` |
+
+   Chạy lại venue và FE. Mọi máy, kể cả bàn trên laptop, mở `http://192.168.50.10:3010/...`: `CORS_ORIGIN` chỉ nhận
+   một origin nên mở bằng `localhost` sẽ không nối được venue. FE dev tự cho phép host của `NEXT_PUBLIC_VENUE_URL`
+   (`allowedDevOrigins` trong `next.config.ts`). Firewall Windows phải cho `node.exe` nhận kết nối vào (Windows hỏi
+   lần đầu chạy); đổi mạng Wi-Fi thì IP đổi, phải sửa lại hai file trên.
 
 ## 2. Công tắc `OUTBOX_SEND`
 

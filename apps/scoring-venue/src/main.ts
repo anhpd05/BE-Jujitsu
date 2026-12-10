@@ -44,8 +44,8 @@ async function bootstrap() {
 
   app.setGlobalPrefix(API_GLOBAL_PREFIX);
   const port = config.getOrThrow<number>('PORT');
-  // Chỉ nghe trên chính laptop (FE gọi localhost); máy khác cùng mạng Wi-Fi không gọi được venue.
-  await app.listen(port, '127.0.0.1');
+  // Mặc định 127.0.0.1 (chỉ laptop); chấm qua LAN thì đặt HOST=0.0.0.0 trong .env.
+  await app.listen(port, config.getOrThrow<string>('HOST'));
 
   // Báo cho Nx biết server đã sẵn sàng khi chạy `nx serve` (code do generator của Nx sinh).
   if (process.env.NX_READY_SIGNAL_SOCKET) {

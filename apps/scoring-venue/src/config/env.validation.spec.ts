@@ -16,6 +16,7 @@ describe('validateEnv', () => {
     expect(env.EVENT_ID).toBe(10);
     expect(env.OUTBOX_SEND).toBe('off');
     expect(env.CORS_ORIGIN).toBe('http://localhost:3010');
+    expect(env.HOST).toBe('127.0.0.1');
     expect(validateEnv({ ...VALID, PORT: '3106' }).PORT).toBe(3106);
   });
 
@@ -29,5 +30,16 @@ describe('validateEnv', () => {
     expect(() => validateEnv({ ...VALID, OUTBOX_SEND: 'maybe' })).toThrow(
       'OUTBOX_SEND',
     );
+  });
+
+  it('chấm qua LAN: HOST=0.0.0.0 và CORS_ORIGIN là IP LAN thì qua; HOST không phải IPv4 → lỗi', () => {
+    const lan = validateEnv({
+      ...VALID,
+      HOST: '0.0.0.0',
+      CORS_ORIGIN: 'http://192.168.50.10:3010',
+    });
+    expect(lan.HOST).toBe('0.0.0.0');
+    expect(lan.CORS_ORIGIN).toBe('http://192.168.50.10:3010');
+    expect(() => validateEnv({ ...VALID, HOST: 'laptop-san' })).toThrow('HOST');
   });
 });
