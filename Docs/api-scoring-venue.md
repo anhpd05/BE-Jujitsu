@@ -88,6 +88,8 @@ ghế giám định còn phiên chép sang; hết trận thì ack `next: null`.
 
 ## 5. Nghiệm thu đã chạy
 
+Giải 10 và 14 dưới đây là giải thử, đã xoá khi dọn dữ liệu ngày 10/12/2026.
+
 - 10/12/2026, `OUTBOX_SEND=on`, giải 14 "Giải Cúp CLB Jujitsu 2026" (loại hình 2 hiệp × 30 giây, 3 trận vòng tròn):
   trận 279 chấm 2 hiệp × 3 phiếu, duyệt, kết quả Đỏ thắng điểm, tự mở trận 278; outbox về 0. Mongo `match_scores`
   trận 279 đủ 2 hiệp × 3 phiếu và kết quả; `competition` trận 279 `FINISHED`, trận 278 `FIGHTING`.
