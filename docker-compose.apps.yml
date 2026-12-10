@@ -9,7 +9,7 @@
 # Mạng:
 #   default  ← mạng Coolify tạo cho resource này; Traefik gọi gateway qua mạng này
 #   vijj-nw  ← mạng của stack DB ở /opt/vijj (docker-compose.infra.yml); vào mạng này thì gọi DB bằng tên service
-#              (postgresdb:5432, redis-identity:6379...), xem rules/ha-tang-docker.md
+#              (postgresdb:5432, redis-identity:6379...)
 #   gateway KHÔNG vào vijj-nw: nó nhận request từ Internet và không cần DB; ở một mạng thì Traefik không chọn nhầm mạng
 # Rollback: đổi :latest của service thành :<mã commit cũ> (tag do ci.yml đẩy lên) rồi Deploy.
 

@@ -76,7 +76,6 @@ BE-Jujitsu/
 ├── apps/                    5 service NestJS: gateway, identity, competition, commerce, scoring
 ├── libs/                    9 thư viện dùng chung giữa các service
 ├── packages/                trống (khai trong workspaces, chưa dùng)
-├── rules/                   quy ước phát triển của repo (đọc trước khi làm việc tương ứng)
 ├── Docs/                    tài liệu: bai-1.md, bai-2.md (Nx), archive/ (thiết kế chi tiết), images/
 ├── docker/                  script khởi tạo DB (chạy khi volume còn trống)
 │   ├── postgres/init/       01-create-dbs.sh  tạo database + user riêng từng service
@@ -93,7 +92,6 @@ BE-Jujitsu/
 ├── tsconfig.base.json, tsconfig.json
 ├── eslint.config.mjs, .prettierrc, jest.config.ts, jest.preset.js
 ├── package.json             workspaces: apps/*, packages/*, libs/*; mọi thư viện npm cài ở đây
-├── AGENTS.md                quy tắc chung cho mọi agent/người (CLAUDE.md chỉ nạp lại file này)
 ├── README.md                tổng quan, kiến trúc, cách bắt đầu
 ├── .agents/skills/          skill Nx cho agent (nx-generate, nx-run-tasks...)
 ├── .claude/settings.json    cấu hình Claude Code
@@ -149,7 +147,7 @@ Mô tả ngắn từng service:
   Chưa có: venue tại sân (Redis, Socket.IO; đợt 4), vai live. API chi tiết: [api-scoring.md](api-scoring.md); luật chi
   tiết cho người sửa code: `apps/scoring/src/features/matches/context.md`.
 
-Gợi ý chia feature cho service chưa viết (chưa chốt, xem `rules/cau-truc-app.md` mục 8):
+Gợi ý chia feature cho service chưa viết (chưa chốt):
 
 | Service       | Feature gợi ý                                                                                                                                                                                                                                                                                                                                                                                                |
 | ------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
@@ -183,8 +181,8 @@ Mọi thứ hai service nói với nhau qua TCP/RabbitMQ (tên lệnh, tên queu
 service**: `libs/messaging/src/lib/<bên-gọi>-<bên-nhận>.contract.ts` (ví dụ `scoring-competition.contract.ts`). Cách
 gửi nhận dùng chung (quorum queue + DLQ, ack/nack, đổi lỗi TCP thành `{ code, status }`, kiểm payload) ở
 `libs/messaging/src/lib/rabbitmq-tcp.transport.ts`. `libs/constants` chỉ giữ hằng số nhiều service dùng không phải tên
-message; `libs/contracts` giữ `error-body`, `permissions`. Cách xử lý RabbitMQ (quorum queue, DLQ; lỗi hạ tầng
-`reject(msg, true)`, lỗi nghiệp vụ `nack(msg, false, false)`, cấm `nack` có requeue) ở `rules/ha-tang-docker.md`.
+message; `libs/contracts` giữ `error-body`, `permissions`. Cách xử lý RabbitMQ: quorum queue, DLQ; lỗi hạ tầng
+`reject(msg, true)`, lỗi nghiệp vụ `nack(msg, false, false)`, cấm `nack` có requeue.
 
 Từ đợt 2, competition nghe:
 
@@ -338,7 +336,7 @@ lại tối đa 30 giây một lần khi gặp `kid` lạ. Gateway cũng dùng �
 
 ## 7. Cấu trúc bên trong một app
 
-Mọi app trong `apps/` theo cùng một cây (mẫu: `apps/identity`). Chi tiết ở `rules/cau-truc-app.md`.
+Mọi app trong `apps/` theo cùng một cây (mẫu: `apps/identity`).
 
 ```text
 apps/<app>/
@@ -526,13 +524,11 @@ Không tạo lib chứa entity TypeORM hay schema Mongoose dùng chung (trái ng
 
 Chọn generator theo việc lib có dùng decorator của Nest hay không: `constants`, `contracts`, `utils` dùng
 `@nx/js:library`; còn lại (`guards`, `configuration`, ...) dùng `@nx/nest:library`. Sau khi generate phải xóa
-`src/index.ts`, sửa `exports` như trên, khai `@nestjs/common` (nếu là lib Nest). Chi tiết: `rules/tao-lib.md`.
+`src/index.ts`, sửa `exports` như trên, khai `@nestjs/common` (nếu là lib Nest).
 
 ---
 
 ## 9. Quy ước viết code
-
-Nguồn: `AGENTS.md`, `rules/kien-truc-code.md`.
 
 ### 9.1 Kiến trúc
 
@@ -548,7 +544,6 @@ Nguồn: `AGENTS.md`, `rules/kien-truc-code.md`.
 
 Cột chỉ nhận vài giá trị cố định của bảng **mới** dùng `@Column({ type: 'enum', enum: [...] })`, không dùng `@Check`;
 bảng đã có dữ liệu thì giữ `varchar` (đổi kiểu cột làm TypeORM xóa rồi tạo lại cột), chặn giá trị ở code bằng kiểu union.
-Chi tiết và mẫu: `rules/kien-truc-code.md`.
 
 Ngoại lệ đã biết: identity còn dùng Lua cho phiên và khóa đăng nhập sai. Đang chạy đúng nên giữ nguyên.
 
@@ -576,9 +571,8 @@ hoặc cuối dòng code nó nói tới: dòng này để làm gì, ý nghĩa ra
 
 ### 9.4 Test
 
-`AGENTS.md` nói hạn chế tạo `.spec.ts`: chỉ viết khi được yêu cầu hoặc logic dễ sai. `rules/truoc-commit.md` lại ghi code
-mới (provider, guard, service nghiệp vụ) cần có spec kiểm hành vi. Hai chỗ này hơi lệch nhau; thực tế code hiện có test ở
-những chỗ logic nhạy cảm (guard, session, login-attempts, proxy). Chưa chắc thì hỏi nhóm.
+`.spec.ts` đặt cạnh file và kiểm hành vi, ưu tiên chỗ logic dễ sai. Code hiện có test ở những chỗ logic nhạy cảm
+(guard, session, login-attempts, proxy).
 
 ---
 
@@ -637,7 +631,7 @@ Mọi khóa đều có TTL vì `redis-identity` dùng `volatile-ttl`. Hàm ghép
 
 - `synchronize: false` ở mọi nơi (`libs/configuration/src/lib/typeorm.options.ts`). Bật lên thì app của người đang chạy
   entity cũ có thể **xóa cột trên DB chung**.
-- **Entity là chuẩn của schema** (`rules/doi-schema-db.md`): sửa entity → `npx nx run <app>:migration-generate --name=TenThayDoi`
+- **Entity là chuẩn của schema**: sửa entity → `npx nx run <app>:migration-generate --name=TenThayDoi`
   (TypeORM sinh file migration, đọc lại: chỉ có lệnh đúng thay đổi của mình) → thêm class vào `<APP>_MIGRATIONS` trong
   `core/database/data-source.ts` → báo nhóm → `npx nx run <app>:migrate`. **Không** sửa tay trên DB chung, **không** viết
   SQL migration tay (ngoại lệ: thứ decorator không tả được, như unique index trên `lower(...)`).
@@ -711,7 +705,7 @@ Hai người chạy test cùng lúc có thể làm đỏ test của nhau: chạy
 
 Plugin trong `nx.json` tự sinh `build`, `serve`, `test`, `lint`, `typecheck`. Task `test` có `dependsOn: ["^build"]`
 (build lib trước). Chỉ thêm task riêng khi có việc riêng (như `migrate`, `seed`, `prune` của identity). Khi ghi đè
-`dependsOn` mà muốn giữ phần đang có thì dùng `"..."`. Sự cố hay gặp: `rules/xu-ly-su-co.md`.
+`dependsOn` mà muốn giữ phần đang có thì dùng `"..."`.
 
 ---
 
@@ -788,8 +782,7 @@ Image nền `node:24-bookworm-slim` (Debian, không dùng alpine vì `bcrypt` l�
 
 Ví dụ: thêm feature `tickets` vào `commerce`.
 
-1. **Đọc luật** liên quan: `AGENTS.md`, `rules/cau-truc-app.md`, `rules/kien-truc-code.md`. Xem feature mẫu
-   (`apps/identity/src/features/auth/`, `session/`) và `context.md` của chúng.
+1. **Xem feature mẫu** (`apps/identity/src/features/auth/`, `session/`) và `context.md` của chúng.
 2. **Xác định feature** có thật sự mới không (có bảng/khóa riêng hoặc API riêng?) hay thuộc feature đã có.
 3. **Dọn khung** (lần đầu của service): xóa `app/app.controller.ts`, `app.service.ts` mẫu; tạo `src/config/env.validation.ts`,
    `src/common/constants.ts`, `src/core/health/` theo mẫu identity.
@@ -823,7 +816,7 @@ Ví dụ: thêm feature `tickets` vào `commerce`.
 13. **Commit** theo Conventional Commits, tách code (`feat`, `fix`, `refactor`) riêng với tài liệu (`docs`); file do
     generator sinh riêng với phần sửa tay. Nhớ: merge vào `main` là deploy.
 
-Tạo app hoặc lib mới bằng generator: `rules/tao-app.md` (chạy `--dry-run` trước, không tạo e2e), `rules/tao-lib.md`.
+Tạo app hoặc lib mới bằng generator (chạy `--dry-run` trước, không tạo e2e).
 
 ---
 
@@ -831,7 +824,6 @@ Tạo app hoặc lib mới bằng generator: `rules/tao-app.md` (chạy `--dry-r
 
 **Nên**
 
-- Đọc file `rules/` tương ứng trước khi làm việc thuộc danh mục đó (bảng ở mục 15).
 - Chạy `npx nx sync:check` và `npx nx run-many -t lint test build typecheck` trước mỗi commit.
 - Báo nhóm khi sửa schema trên DB chung, rồi sửa entity cho khớp.
 - Đặt hằng số vào `common/constants.ts`; tên biến, hàm đầy đủ nghĩa; comment đầu hàm bằng tiếng Việt.
@@ -857,18 +849,7 @@ Tạo app hoặc lib mới bằng generator: `rules/tao-app.md` (chạy `--dry-r
 | Khi nào                                                                                                             | Đọc file                                       |
 | ------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------- |
 | Tổng quan, kiến trúc, cách chạy, Swagger, gateway                                                                   | `README.md`                                    |
-| Quy tắc chung, đặt tên, comment, DB chung, deploy                                                                   | `AGENTS.md`                                    |
-| Viết entity, service, controller; hợp đồng app ↔ lib                                                                | `rules/kien-truc-code.md`                      |
-| Thêm, sửa bảng, cột, index; sinh và chạy migration                                                                  | `rules/doi-schema-db.md`                       |
 | Nối FE với API competition (route, body, lỗi, đổi từ mock)                                                          | `Docs/api-competition.md`                      |
-| Tạo feature, đặt file vào app                                                                                       | `rules/cau-truc-app.md`                        |
-| `nx g @nx/nest:application`, thêm service                                                                           | `rules/tao-app.md`                             |
-| `nx g @nx/js:library` / `@nx/nest:library`, sửa `package.json` của lib                                              | `rules/tao-lib.md`                             |
-| Import `@org/*`, thêm/bỏ dependency                                                                                 | `rules/import-phu-thuoc.md`                    |
-| Sửa `targets`, `targetDefaults`, `dependsOn`                                                                        | `rules/task.md`                                |
-| `.env`, chuỗi kết nối, RabbitMQ, deploy Coolify, lỗi hạ tầng hay gặp                                                | `rules/ha-tang-docker.md`                      |
-| Trước **mọi** commit                                                                                                | `rules/truoc-commit.md`                        |
-| Nx chạy sai, cache, import lỗi                                                                                      | `rules/xu-ly-su-co.md`                         |
 | Hiểu workspace, project, webpack, liên kết lib                                                                      | `Docs/bai-1.md`                                |
 | Hiểu import theo từng file, `exports`, `dist` vs `src`                                                              | `Docs/bai-2.md`                                |
 | Thiết kế chi tiết (yêu cầu, dữ liệu từng service, giao tiếp, saga, xác thực, cấu trúc mã nguồn, Docker, quyết định) | `Docs/archive/00..08-*.md`                     |
@@ -882,23 +863,16 @@ Tạo app hoặc lib mới bằng generator: `rules/tao-app.md` (chạy `--dry-r
 1. **Phần lớn nghiệp vụ chưa viết.** `gateway`, `identity` có code thật; `competition` đã có CLB, VĐV, loại hình, giải, hạng mục, đăng ký, sơ đồ, trận, lịch theo sàn và hợp đồng S1/E1 với scoring (chưa có cân, chấm điểm); `commerce` mới có cửa hàng,
    `scoring` mới có vai writer (chưa có venue, live); `libs/constants`, `utils`, `decorators`, `interceptors` còn rỗng. Khi viết các phần này bạn là
    người đặt khuôn mẫu đầu tiên, nên bám sát identity và hỏi nhóm khi chưa rõ.
-2. **Tham chiếu ngoài repo.** `rules/kien-truc-code.md` và `rules/cau-truc-app.md` lấy mẫu từ dự án MMA của anhpd (đường
-   dẫn `G:\Other computers\...` trên máy anhpd); `rules/ha-tang-docker.md` nhắc tài liệu `Insigh/05-...` ở thư mục
-   `BTL-vijj`. Hai nguồn này **không có trong repo**; đọc mô tả "khác MMA" trong rules là đủ, cần mẫu thì xin anhpd.
-3. **Mâu thuẫn nhỏ trong rules.**
-   - Test: `AGENTS.md` (hạn chế `.spec.ts`) so với `rules/truoc-commit.md` (code mới có spec) — xem mục 9.4.
-   - Vị trí entity: `rules/tao-lib.md` nhắc `apps/<app>/src/modules/<module>/entities/`, còn `rules/cau-truc-app.md` và code
-     thật dùng `src/features/<feature>/entities/`. **Theo `features/`.**
-4. **Prefix API không đồng nhất.** Identity còn prefix `api` (gateway bỏ `/identity` bằng cờ `stripName`); competition và
+2. **Prefix API không đồng nhất.** Identity còn prefix `api` (gateway bỏ `/identity` bằng cờ `stripName`); competition và
    commerce đã dùng `api/<service>`. Service mới dùng `api/<service>`.
-5. **Tên miền.** Tài liệu ghi cả `api.aixstar.bond` và `api.anhpddev.com` (chuyển dần sang `anhpddev.com`); README còn ghi
+3. **Tên miền.** Tài liệu ghi cả `api.aixstar.bond` và `api.anhpddev.com` (chuyển dần sang `anhpddev.com`); README còn ghi
    cổng 3000/3100 tùy môi trường. Hỏi nhóm miền nào là chính khi cần cấu hình FE.
-6. **Identity vẫn dùng Lua** cho phiên và khóa đăng nhập, trái luật 8 (Redis lệnh tường minh). Đây là ngoại lệ đã ghi nhận,
-   đừng "sửa cho đúng luật" mà không đọc `rules/kien-truc-code.md` mục "Ngoại lệ đã biết" (đổi refresh token phải giữ
-   Lua hoặc WATCH vì hai tab làm mới cùng lúc cần đúng 1 `ROTATED` + 1 `GRACE`).
-7. **Một số file chưa được tài liệu này mô tả vì chưa đọc**: `.github/agents`, `.github/prompts`, `.github/skills` (cấu hình
+4. **Identity vẫn dùng Lua** cho phiên và khóa đăng nhập, trái luật Redis lệnh tường minh. Đây là ngoại lệ đã ghi nhận,
+   đừng "sửa cho đúng luật": đổi refresh token phải giữ Lua hoặc WATCH vì hai tab làm mới cùng lúc cần đúng 1 `ROTATED`
+   + 1 `GRACE`.
+5. **Một số file chưa được tài liệu này mô tả vì chưa đọc**: `.github/agents`, `.github/prompts`, `.github/skills` (cấu hình
    cho agent), nội dung `Docs/archive/*`, và code của `docker-compose.infra.yml` ngoài phần Postgres/Mongo. Cần thì mở
    trực tiếp.
-8. **README mô tả đích đến, không phải hiện trạng.** Các con số năng lực (800.000 tài khoản, 16.000 người đồng thời), mô
+6. **README mô tả đích đến, không phải hiện trạng.** Các con số năng lực (800.000 tài khoản, 16.000 người đồng thời), mô
    hình N+1 (12 instance), nginx, Google Cloud là **thiết kế**; môi trường hiện tại là VPS + Coolify + Traefik, mỗi service
    một container.

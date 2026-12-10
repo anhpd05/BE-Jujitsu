@@ -1,5 +1,5 @@
 // Danh sách entity và migration của competition, dùng chung cho cli.ts (migrate), TypeORM CLI (migration-generate).
-// Thêm migration mới: thêm class vào cuối COMPETITION_MIGRATIONS. Xem rules/doi-schema-db.md.
+// Thêm migration mới: thêm class vào cuối COMPETITION_MIGRATIONS.
 import 'reflect-metadata';
 import { buildTypeOrmOptions } from '@org/configuration/typeorm.options';
 import { DataSource } from 'typeorm';

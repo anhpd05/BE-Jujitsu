@@ -1,5 +1,5 @@
 // Đường truyền RabbitMQ + TCP dùng chung: CÁCH gửi nhận, không chứa nghiệp vụ.
-// - RabbitMQ: quorum queue + queue tin lỗi .dlq, xác nhận tin (ack/nack) theo rules/ha-tang-docker.md.
+// - RabbitMQ: quorum queue + queue tin lỗi .dlq, xác nhận tin (ack/nack).
 // - TCP: đổi lỗi thành { code, status } cho bên gọi; kiểm payload.
 // Nội dung tin (tên lệnh, khuôn dữ liệu) ở scoring-competition.contract.ts.
 import {
@@ -20,7 +20,7 @@ import type { Channel, ConsumeMessage } from 'amqplib';
 import { type Observable, throwError } from 'rxjs';
 import type { IRpcError } from './scoring-competition.contract';
 
-// Tham số khai queue chính theo rules/ha-tang-docker.md.
+// Tham số khai queue chính.
 export const quorumQueueOptions = (queue: string) => ({
   durable: true, // queue còn sau khi RabbitMQ khởi động lại
   arguments: {

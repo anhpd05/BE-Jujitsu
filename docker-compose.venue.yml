@@ -1,5 +1,5 @@
 # Redis của scoring-venue. CHỈ chạy trên laptop đặt ở sân, không deploy lên VPS.
-# Ngoại lệ của quy tắc "test thẳng trên VPS" (AGENTS.md): venue phải chấm tiếp khi mất Internet, nên Redis nằm ngay trên
+# Ngoại lệ của quy tắc "test thẳng trên VPS": venue phải chấm tiếp khi mất Internet, nên Redis nằm ngay trên
 # laptop. AOF (--appendonly yes) ghi mọi lệnh xuống đĩa: tắt Docker hay khởi động lại máy vẫn còn gói ngày, trận đang
 # chấm, outbox.
 # Bật:  docker compose -f docker-compose.venue.yml up -d

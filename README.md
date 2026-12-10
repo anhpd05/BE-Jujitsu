@@ -2,6 +2,8 @@
 
 Backend microservice của **ViJJ**: nền tảng quản lý, chấm điểm giải đấu Jujitsu và hệ sinh thái người hâm mộ.
 
+**Bài tập lớn cuối kỳ — Lập trình Web nâng cao:** [Báo cáo BTL](https://github.com/anhpd05/BaseWeb-Jujitsu/blob/master/docs/bao-cao-btl.md) · [Yêu cầu kỹ thuật](https://github.com/anhpd05/BaseWeb-Jujitsu/blob/master/docs/yeu-cau-ky-thuat.md) · [Kiểm thử và hiệu năng](https://github.com/anhpd05/BaseWeb-Jujitsu/blob/master/docs/kiem-thu-va-hieu-nang.md)
+
 ![Kiến trúc tổng thể ViJJ](Docs/images/kien-truc-tong-the.png)
 
 _Sơ đồ container của kiến trúc production. Nét liền: gọi đồng bộ; nét đứt: sự kiện bất đồng bộ; nét đậm: sao lưu._
@@ -110,11 +112,9 @@ Chạy ở thư mục cha `BTL-vijj/` sẽ báo `The current directory isn't par
 
 Máy dev không chạy DB, Redis local: chạy service, smoke và test đều nối thẳng tới hạ tầng trên VPS qua Tailscale
 (`docker-compose.infra.yml` chạy trên VPS). Dữ liệu test để lại cho cả nhóm xem; tài khoản test `user@gmail.com`,
-`user1@gmail.com`… mật khẩu `12345678`. Chuỗi kết nối và luật dữ liệu test ở
-[rules/ha-tang-docker.md](rules/ha-tang-docker.md).
+`user1@gmail.com`… mật khẩu `12345678`.
 
-Đổi schema DB (thêm bảng, cột): sửa entity rồi để TypeORM sinh migration, không sửa tay trên DB. Các bước ở
-[rules/doi-schema-db.md](rules/doi-schema-db.md):
+Đổi schema DB (thêm bảng, cột): sửa entity rồi để TypeORM sinh migration, không sửa tay trên DB. Các bước:
 
 ```bash
 npx nx run identity:migrate                                      # pull xong chạy trước, DB chung có đủ migration
@@ -179,7 +179,7 @@ service kiểm). Mỗi request đi qua các bước theo thứ tự (`apps/gatew
   `/api/health`, `OPTIONS`, body, query.
 - Biến môi trường: `apps/gateway/.env.example` (chép thành `apps/gateway/.env` khi chạy máy dev, cổng 3100 vì FE dùng
   3000). Thiếu biến nào thì gateway không khởi động và log ghi tên biến. Trên VPS ghi thẳng trong `docker-compose.apps.yml`.
-- `TRUST_PROXY_HOPS` (gateway và identity): số proxy đứng trước app, xem [rules/ha-tang-docker.md](rules/ha-tang-docker.md).
+- `TRUST_PROXY_HOPS` (gateway và identity): số proxy đứng trước app.
 
 ## Cấu trúc repository
 
@@ -188,7 +188,6 @@ BE-Jujitsu/
 ├── apps/      service NestJS (identity, gateway; competition, scoring, commerce đang phát triển)
 ├── libs/      thư viện dùng chung: constants, contracts, configuration, guards, decorators,
 │              interceptors, middlewares, utils, messaging
-├── rules/     quy ước phát triển (tạo app/lib, import, task, hạ tầng Docker, kiểm tra trước commit)
 ├── docker/    script khởi tạo MongoDB, PostgreSQL (chạy khi volume còn trống)
 └── Docs/      tài liệu kỹ thuật về Nx workspace, hình ảnh
 ```
@@ -202,8 +201,7 @@ competition, commerce và có trang Swagger chung `/api/docs`. Nghiệp vụ c�
 
 ## Đóng góp
 
-Đọc [AGENTS.md](AGENTS.md) và các quy ước trong [rules/](rules/) trước khi tạo service, thư viện hoặc commit. Commit
-theo [Conventional Commits](https://www.conventionalcommits.org/).
+Commit theo [Conventional Commits](https://www.conventionalcommits.org/).
 
 Tài liệu kỹ thuật bổ sung: [Docs/bai-1.md](Docs/bai-1.md) (workspace và project),
 [Docs/bai-2.md](Docs/bai-2.md) (liên kết thư viện và quy ước import).
