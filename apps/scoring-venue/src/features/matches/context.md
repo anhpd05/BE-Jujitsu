@@ -90,13 +90,13 @@ khung và `STALE_COMMAND` như lệnh đồng hồ chính. Y tế theo trận: `
 
 Ghép ghế và phiếu điểm (tên sự kiện của MMA, luật chép từ `mma-be` `on-update-score.js`, `on-submit-pin.js`):
 
-| Vai       | Sự kiện                         | Payload                                | Ghi chú                                                                                                                                         |
-| --------- | ------------------------------- | -------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------- |
-| `pending` | `submit_pin`                    | `{pincode, position}` (1–3)            | PIN sai / đã dùng / hết hạn → `PIN_INVALID`; được duyệt → máy nhận `pin_approved {judgeId, position}`, bị từ chối → `pin_rejected`              |
-| `desk`    | `approve_judge`, `reject_judge` | `{pendingToken}`                       | Duyệt: ghế nhận judgeId (ghế đang có người → `SEAT_TAKEN`, gỡ người cũ trước), tạo phiên ghế và phiếu hiệp hiện hành                            |
-| `desk`    | `remove_judge`                  | `{position}`                           | Xoá phiên ghế, máy nhận `judge_removed`; phiếu đã chấm giữ nguyên                                                                               |
+| Vai       | Sự kiện                         | Payload                                         | Ghi chú                                                                                                                                         |
+| --------- | ------------------------------- | ----------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------- |
+| `pending` | `submit_pin`                    | `{pincode, position}` (1–3)                     | PIN sai / đã dùng / hết hạn → `PIN_INVALID`; được duyệt → máy nhận `pin_approved {judgeId, position}`, bị từ chối → `pin_rejected`              |
+| `desk`    | `approve_judge`, `reject_judge` | `{pendingToken}`                                | Duyệt: ghế nhận judgeId (ghế đang có người → `SEAT_TAKEN`, gỡ người cũ trước), tạo phiên ghế và phiếu hiệp hiện hành                            |
+| `desk`    | `remove_judge`                  | `{position}`                                    | Xoá phiên ghế, máy nhận `judge_removed`; phiếu đã chấm giữ nguyên                                                                               |
 | `judge`   | `score_update`                  | `{matchId, round, <red_/blue_trường>: giá trị}` | Đúng một trường, giá trị tuyệt đối; `finish_type` KO/TKO/SUB/rỗng (venue đặt `finishes` 1/0, góc kia bỏ chọn); `finishes` 0/1 ghi thẳng như MMA |
-| `judge`   | `score_submit`, `score_reopen`  | `{matchId, round}`                     | Nộp lần hai chỉ xác nhận lại; mở lại chỉ khi đã nộp, chưa duyệt                                                                                 |
+| `judge`   | `score_submit`, `score_reopen`  | `{matchId, round}`                              | Nộp lần hai chỉ xác nhận lại; mở lại chỉ khi đã nộp, chưa duyệt                                                                                 |
 
 `matchId` là trận màn giám định đang hiện, kiểm trong hàng ghi: khác trận đang chấm → `STALE_COMMAND` (sau `next_match`
 phiên ghế đã chuyển trận mới, lệnh trễ của trận cũ không được ghi vào phiếu trận mới).
