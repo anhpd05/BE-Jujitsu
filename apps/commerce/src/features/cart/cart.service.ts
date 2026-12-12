@@ -39,7 +39,7 @@ export interface ICart {
 
 // Giỏ hàng của fan, lưu trong Redis (redis-commerce): hash `commerce:cart:<userId>` { id biến thể → số lượng }, hết hạn
 // sau CART_TTL_SECONDS không ai đụng tới. Chỉ kiểm tồn kho khi thêm, không giữ hàng: hàng bị trừ khi đặt đơn.
-// redis-commerce không ghi xuống đĩa (rules/ha-tang-docker.md) nên giỏ mất khi Redis khởi động lại.
+// redis-commerce không ghi xuống đĩa nên giỏ mất khi Redis khởi động lại.
 @Injectable()
 export class CartService {
   constructor(

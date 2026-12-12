@@ -6,7 +6,14 @@ giám định J1–J3 và màn chiếu Display 1–3 nối vào laptop qua LAN; 
 ([api-scoring.md](api-scoring.md) mục 2, kênh V); writer lưu phiếu vào Mongo `match_scores` và phát E1 để
 `competition` chốt trận.
 
-Venue **không deploy lên VPS**. Hợp đồng đầy đủ (khóa Redis, sự kiện socket, payload, mã lỗi, luật đồng hồ và phiếu):
+Có hai cách chạy, cùng code, khác biến môi trường:
+
+| Cách               | Dùng khi                                        | Máy chấm nối vào                              | Gói ngày                                   |
+| ------------------ | ----------------------------------------------- | --------------------------------------------- | ------------------------------------------ |
+| Laptop sân (mục 1) | Thi đấu thật, phải chấm tiếp khi mất Internet   | Wi-Fi/router chung với laptop                 | File do `pull` kéo về (`DAY_PACKAGE_FILE`) |
+| VPS (mục 7)        | Demo, test tay: chỉ cần Internet (4G cũng được) | `https://anhpddev.com` → `venue.anhpddev.com` | Venue tự kéo lúc khởi động (`EVENT_DAY`)   |
+
+Hợp đồng đầy đủ (khóa Redis, sự kiện socket, payload, mã lỗi, luật đồng hồ và phiếu):
 [apps/scoring-venue/src/features/matches/context.md](../apps/scoring-venue/src/features/matches/context.md); gói ngày:
 [day-package/context.md](../apps/scoring-venue/src/features/day-package/context.md); phiên bàn:
 [desk/context.md](../apps/scoring-venue/src/features/desk/context.md).
@@ -21,7 +28,7 @@ Venue **không deploy lên VPS**. Hợp đồng đầy đủ (khóa Redis, sự 
 
 2. Chép `apps/scoring-venue/.env.example` thành `apps/scoring-venue/.env`, điền theo chú thích trong file:
    `VENUE_API_KEY` (khóa kênh V, không in, không đưa xuống FE), `VENUE_DESK_CODE` (mã bàn), `EVENT_ID`,
-   `DAY_PACKAGE_FILE`, `OUTBOX_SEND`, `CORS_ORIGIN`.
+   `DAY_PACKAGE_FILE`, `OUTBOX_SEND`, `CORS_ORIGIN` (một hoặc nhiều origin cách nhau dấu phẩy), `HOST`.
 3. Kéo gói ngày từ writer production (cần Internet, làm trước giờ thi đấu; BTC công bố lại lịch thì kéo lại):
 
    ```bash
@@ -32,6 +39,18 @@ Venue **không deploy lên VPS**. Hợp đồng đầy đủ (khóa Redis, sự 
 5. FE (`BaseWeb-Jujitsu`): `NEXT_PUBLIC_VENUE_URL=http://localhost:3006/api/venue` và thêm `venue` vào
    `NEXT_PUBLIC_REAL_SERVICES` (xem `.env.example` của FE). Màn bàn: `/headjudge/scoreSystem`; giám định:
    `/judge/login`; màn chiếu: `/headjudge/display1..3`, `/headjudge/observer`; Tablet: `/headjudge/tablet`.
+6. Chấm qua LAN (điện thoại, tablet giám định cùng Wi-Fi với laptop): mặc định venue chỉ nghe `127.0.0.1`, máy khác
+   không nối được. Lấy IP LAN của laptop (`ipconfig`, ví dụ `192.168.50.10`) rồi đặt:
+
+   | File                                        | Dòng                                                        |
+   | ------------------------------------------- | ----------------------------------------------------------- |
+   | `apps/scoring-venue/.env`                   | `HOST=0.0.0.0`, `CORS_ORIGIN=http://192.168.50.10:3010`     |
+   | FE `BaseWeb-Jujitsu/.env.development.local` | `NEXT_PUBLIC_VENUE_URL=http://192.168.50.10:3006/api/venue` |
+
+   Chạy lại venue và FE. Mọi máy, kể cả bàn trên laptop, mở `http://192.168.50.10:3010/...`: mở bằng `localhost` thì
+   phải thêm `http://localhost:3010` vào `CORS_ORIGIN` (cách nhau dấu phẩy). FE dev tự cho phép host của `NEXT_PUBLIC_VENUE_URL`
+   (`allowedDevOrigins` trong `next.config.ts`). Firewall Windows phải cho `node.exe` nhận kết nối vào (Windows hỏi
+   lần đầu chạy); đổi mạng Wi-Fi thì IP đổi, phải sửa lại hai file trên.
 
 ## 2. Công tắc `OUTBOX_SEND`
 
@@ -76,6 +95,8 @@ ghế giám định còn phiên chép sang; hết trận thì ack `next: null`.
 
 ## 5. Nghiệm thu đã chạy
 
+Giải 10 và 14 dưới đây là giải thử, đã xoá khi dọn dữ liệu ngày 10/12/2026.
+
 - 10/12/2026, `OUTBOX_SEND=on`, giải 14 "Giải Cúp CLB Jujitsu 2026" (loại hình 2 hiệp × 30 giây, 3 trận vòng tròn):
   trận 279 chấm 2 hiệp × 3 phiếu, duyệt, kết quả Đỏ thắng điểm, tự mở trận 278; outbox về 0. Mongo `match_scores`
   trận 279 đủ 2 hiệp × 3 phiếu và kết quả; `competition` trận 279 `FINISHED`, trận 278 `FIGHTING`.
@@ -86,4 +107,55 @@ ghế giám định còn phiên chép sang; hết trận thì ack `next: null`.
 
 - Writer ghi theo thứ tự lệnh đến, không theo phiên bản: phiếu hiệp gửi lại sau khi quá giờ chờ có thể tới writer sau
   bản bàn vừa sửa cùng hiệp và đè lên. Sửa cần số phiên bản phía writer.
-- Một laptop một sàn, một process (hàng ghi tuần tự trong RAM).
+- Một laptop một sàn, một process (hàng ghi tuần tự trong RAM). Venue trên VPS cũng chỉ một container, một giải, một
+  ngày.
+- Venue trên VPS mở ra Internet; `/desk/login` chưa giới hạn số lần thử, nên `VENUE_DESK_CODE` trên VPS phải là chuỗi
+  ngẫu nhiên dài (≥ 16 ký tự).
+
+## 7. Venue trên VPS (demo không cần router)
+
+Service `scoring-venue` và `venue-redis` (AOF, volume `venue-redis-data`) trong `docker-compose.apps.yml`, deploy cùng
+5 service kia khi push `main` (image `ghcr.io/anhpd05/be-jujitsu-scoring-venue`). Venue gọi writer trong mạng nội bộ
+(`http://scoring:3005/api/scoring/venue`), `OUTBOX_SEND=on`: phiếu và kết quả lên writer thật.
+
+**Làm một lần:**
+
+1. Hostinger hPanel → Domains → `anhpddev.com` → DNS: thêm bản ghi `A`, tên `venue`, trỏ IP công khai của VPS (cùng IP
+   của bản ghi `api`).
+2. Coolify → resource `be-jujitsu` → Environment Variables, điền **trước khi** push `main` (thiếu thì deploy báo
+   `required variable ... is missing a value`):
+
+   | Biến              | Giá trị                                                      |
+   | ----------------- | ------------------------------------------------------------ |
+   | `VENUE_DESK_CODE` | Mã bàn, chuỗi ngẫu nhiên ≥ 16 ký tự (`openssl rand -hex 8`)  |
+   | `VENUE_EVENT_ID`  | Id giải đang demo                                            |
+   | `VENUE_EVENT_DAY` | Ngày thi đấu thứ mấy của giải (lịch ngày đó phải đã công bố) |
+
+   `VENUE_API_KEY` dùng lại `SCORING_VENUE_API_KEY` đã có.
+
+3. Coolify → service `scoring-venue` → Domains: `https://venue.anhpddev.com:3006` (`:3006` là cổng trong container,
+   người dùng vẫn vào cổng 443; giao diện có ô Protocol riêng thì ô Domain chỉ ghi `venue.anhpddev.com:3006`). Lưu rồi
+   Deploy. Kiểm `https://venue.anhpddev.com/api/venue/health`.
+4. FE trên Hostinger: đặt `NEXT_PUBLIC_VENUE_URL=https://venue.anhpddev.com/api/venue`, thêm `venue,scoring` vào
+   `NEXT_PUBLIC_REAL_SERVICES`, build lại (xem `BaseWeb-Jujitsu/docs/hosting.md`).
+
+**Đổi giải hoặc ngày demo:** sửa `VENUE_EVENT_ID`, `VENUE_EVENT_DAY` trong Coolify rồi Restart service
+`scoring-venue`; venue kéo lại gói ngày lúc khởi động. Writer từ chối (ngày chưa công bố, sai giải) thì venue dừng và
+Docker chạy lại liên tục; xem lý do ở Logs của `scoring-venue` (`Writer trả HTTP 404 ... code=...`).
+
+**Lúc demo:** mọi máy mở `https://anhpddev.com`: bàn `/headjudge/scoreSystem` (nhập `VENUE_DESK_CODE`), giám định
+`/judge/login`, màn chiếu `/headjudge/display1..3`, `/headjudge/observer`, Tablet `/headjudge/tablet`.
+
+**Xóa trận đang chấm** (bỏ trận dở để mở trận khác, hoặc đổi giải khi còn trận dở làm bàn báo `ANOTHER_MATCH_OPEN`):
+`venue-redis` không mở cổng nên `scoring-venue-local.mjs reset` không chạy từ máy dev. Làm bằng Coolify → service
+`venue-redis` → Terminal, cùng việc như `reset`:
+
+```sh
+redis-cli llen venue:outbox   # phải là 0: còn lệnh thì chờ gửi xong, xóa là mất kết quả cần lên writer
+for p in 'venue:match:*' 'venue:pin:*' 'venue:pin-pending:*' 'venue:judge-session:*'; do
+  redis-cli --scan --pattern "$p" | xargs -r redis-cli del
+done
+redis-cli del venue:slot:match venue:outbox:error
+```
+
+Rồi F5 các tab. Trận đã có kết quả trên writer không chấm lại được (`RESULT_ALREADY_RECORDED`); chọn trận khác.

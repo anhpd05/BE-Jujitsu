@@ -1,8 +1,7 @@
 import { MigrationInterface, QueryRunner } from 'typeorm';
 
-// Viết tay vì TypeORM không sinh lệnh xóa bảng khi bỏ entity (ngoại lệ "decorator không tả được" của
-// rules/doi-schema-db.md). Sàn đổi tên thành slots và mang luôn ngày thi đấu (day_number, date) ở
-// MergeDaysIntoSlots1796732050440, nên mats và competition_days (đều trống) không còn dùng.
+// Viết tay vì TypeORM không sinh lệnh xóa bảng khi bỏ entity. Sàn đổi tên thành slots và mang luôn ngày thi đấu
+// (day_number, date) ở MergeDaysIntoSlots1796732050440, nên mats và competition_days (đều trống) không còn dùng.
 export class DropMatsAndCompetitionDays1796732050441 implements MigrationInterface {
   name = 'DropMatsAndCompetitionDays1796732050441';
 

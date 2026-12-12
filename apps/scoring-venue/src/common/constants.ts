@@ -76,6 +76,9 @@ export const OUTBOX_RETRY_MAX_MS = 15_000;
 // Nhịp tự kiểm hàng outbox khi không có thay đổi nào báo vòng gửi (ms).
 export const OUTBOX_IDLE_CHECK_MS = 15_000;
 
+// Venue trên VPS kéo gói ngày từ writer lúc khởi động: chờ tối đa 15 giây (bằng script pull của laptop).
+export const DAY_PACKAGE_PULL_TIMEOUT_MS = 15_000;
+
 // Header gửi khóa kênh V lên writer (VENUE_KEY_HEADER của apps/scoring).
 export const VENUE_KEY_HEADER = 'x-venue-key';
 

@@ -157,6 +157,9 @@ FE chỉ ẩn/hiện nút theo quyền là việc của FE; BE luôn kiểm lạ
 
 ## 4. Endpoint admin
 
+Các ví dụ response trong mục này lấy từ giải 10, 11 (giải thử, đã xoá ngày 10/12/2026, xem mục 10): chỉ để xem dạng dữ
+liệu, id và tên trong ví dụ không còn trên DB.
+
 ### 4.1 CLB (`/admin/clubs`)
 
 FE mock gọi CLB là "unit" (`/units`); BE gọi là **club**.
@@ -1515,12 +1518,14 @@ curl -s -X POST http://localhost:3100/api/competition/admin/clubs \
   -d '{"name":"CLB Demo","short_name":"DEMO","city":"Hà Nội"}'
 ```
 
-## 10. Dữ liệu test đang có trên DB chung
+## 10. Dữ liệu đang có trên DB chung
 
-Để lại cho cả nhóm xem (tên bịa, không dọn): CLB và VĐV "Thử Nghiệm", loại hình `NE_WAZA_<số>` và `FIGHTING_<số>`, giải
-"Giải Thử Nghiệm <số>" với 3 hạng mục. Role `COMP_VIEW_<số>` (chỉ có `CLUBS_LIST`, `EVENTS_LIST`) cùng tài khoản admin
-`comp.viewer.<số>@gmail.com` (mật khẩu `12345678`) để thử phân quyền: tài khoản này xem được CLB, giải nhưng thêm, sửa,
-xóa đều bị `403 PERMISSION_DENIED`.
+Ngày 10/12/2026 đã dọn dữ liệu thử: xoá mềm các giải 10–14 ("Thử nghiệm đợt 1 – sơ đồ", giải smoke "Thử Nghiệm Đợt 1 …",
+hai giải "Thử phân công TT …", "Giải Cúp CLB Jujitsu 2026") cùng hồ sơ, nội dung, sàn, trận, ghế trọng tài của chúng;
+xoá 3 đơn vị "Thử Nghiệm … CLB" và 13 VĐV của họ, 12 hồ sơ trọng tài cũ, loại hình thử và `FIGHTING_SHORT`, phiếu Mongo
+của các giải đó. Tên người trên DB là tên bịa nhưng giống thật; dữ liệu mới không đặt chữ "thử". Role `COMP_VIEW_<số>`
+(chỉ có `CLUBS_LIST`, `EVENTS_LIST`) cùng tài khoản admin `comp.viewer.<số>@gmail.com` (mật khẩu `12345678`) vẫn để thử
+phân quyền: tài khoản này xem được CLB, giải nhưng thêm, sửa, xóa đều bị `403 PERMISSION_DENIED`.
 
 Giải "Đại hội Thể thao toàn quốc lần thứ X năm 2026 - Môn Jujitsu" (id 9) có dữ liệu như đang vận hành: 15 đoàn (6 đoàn
 cũ cùng Quân đội, Công an nhân dân, Huế, Quảng Ninh, Nghệ An, Khánh Hòa, Đồng Nai, Bắc Ninh, Thanh Hóa), khoảng 130 VĐV;
@@ -1532,14 +1537,16 @@ Giải 9 cũng có lịch 3 ngày đã công bố kèm kết quả mọi trận:
 VĐV cùng đoàn, không tranh hạng 3; 3 nội dung Duo chưa có hồ sơ nên không có sơ đồ). Ngày 1 đánh tới hết tứ kết, ngày 2
 bán kết, ngày 3 chung kết, 2 sàn mỗi buổi, 15 phút mỗi trận; nội dung có chung VĐV xếp cùng sàn để không chồng giờ. Nạp
 bằng `node scripts/competition-demo-schedule.mjs` (chạy sau script trên, cũng chỉ gọi API admin, chạy lại không ghi
-đè).
+đè). Giải có 6 trọng tài (HNO, HCM, DNA, QDO, CAN, HUE).
 
-Hai giải thử cho đợt đăng ký, sơ đồ, lịch (cũng để lại trên DB chung): giải 10 "Thử nghiệm đợt 1 – sơ đồ" (đang ẩn,
-`is_public = false`) là giải test bảng xếp sàn, có sàn nháp, sàn chưa đấu, các sàn đã có trận xong (đã bắt đầu thi đấu, như
-"Sàn 3 (đã đấu)") và lịch đã công bố; giải 11 "Thử Nghiệm Đợt 1 … Giải" là giải của lần chạy smoke (hạng mục KO và vòng
-tròn, lịch đã công bố trên 2 sàn, một trận đã ghi kết quả). Script smoke
-`plans/261201-1808-competition-dot-1-dang-ky-so-do-lich/tools/smoke-dot-1.mjs` (nằm ngoài repo này) tạo một giải mới như giải
-11 mỗi lần chạy: `SMOKE_BASE_URL=https://api.anhpddev.com node <đường dẫn script>`.
+Giải "Giải vô địch trẻ Jujitsu toàn quốc 2026" (id 15, công khai, ngày 12/12/2026, Nhà thi đấu Phú Thọ): loại hình
+`FIGHTING_YOUTH` (2 hiệp × 3 phút), 10 nội dung loại trực tiếp lứa 15–17 tuổi (Nam 50, 55, 60, 66, 73 kg; Nữ 44, 48, 52,
+57, 63 kg), 80 VĐV mới, mỗi nội dung 8 VĐV của 8 đoàn khác nhau, hồ sơ đã duyệt; 15 trọng tài, mỗi đoàn một người. Nạp
+bằng `node scripts/competition-youth-event.mjs` (gọi API deployed, đổi bằng `API_URL`; chạy lại không tạo trùng; nạp luôn
+6 trọng tài của giải 9). Sau đó `node scripts/competition-youth-schedule.mjs` bốc thăm, công bố sơ đồ 8 nội dung và lịch
+2 ngày (ngày 1 tứ kết 32 trận, ngày 2 bán kết rồi chung kết 24 trận; 2 sàn, 10 phút một trận, chưa có kết quả). Nam 73kg
+và Nữ 63kg để trống (chưa khóa, chưa bốc) để thử làm sơ đồ trên CMS; hai nội dung này có sức chứa 16 và thêm 5 đơn chờ
+duyệt của VĐV mới (Nam 73kg: NAN, QNI, THO; Nữ 63kg: AGI, BNI) để thử duyệt, từ chối đơn.
 
 ## 11. Câu hỏi hay gặp
 
@@ -1662,11 +1669,11 @@ Bật `npx nx run-many -t serve -p identity gateway competition --watch=false`, 
 
 ```bash
 node scripts/competition-messaging-smoke.mjs check              # cổng TCP, hai queue, đúng 1 consumer
-node scripts/competition-messaging-smoke.mjs find 11 1          # trận chờ đấu dùng được của giải 11 ngày 1
-node scripts/competition-messaging-smoke.mjs package 11 1       # gói ngày
+node scripts/competition-messaging-smoke.mjs find <eventId> 1   # trận chờ đấu dùng được của giải đã công bố lịch, ngày 1
+node scripts/competition-messaging-smoke.mjs package <eventId> 1 # gói ngày
 node scripts/competition-messaging-smoke.mjs start <matchId> <openId>
 node scripts/competition-messaging-smoke.mjs finish <matchId> <openId> RED
-node scripts/competition-messaging-smoke.mjs demo 11 1          # cả happy case; mỗi lần chốt kết quả thật một trận
+node scripts/competition-messaging-smoke.mjs demo <eventId> 1   # cả happy case; mỗi lần chốt kết quả thật một trận
 ```
 
 Tin lỗi xem ở trang quản trị RabbitMQ `http://<IP Tailscale của VPS>:15672`, queue `competition.match-finished.dlq`.

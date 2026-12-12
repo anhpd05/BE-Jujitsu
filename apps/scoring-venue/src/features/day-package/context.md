@@ -1,8 +1,11 @@
 # Day package
 
 Giữ gói ngày (lịch đã công bố của một ngày thi đấu) trên laptop sân và trả cho FE màn chọn sàn, thông tin trận, trận kế.
-Gói được kéo từ writer một lần lúc còn Internet (`node scripts/scoring-venue-local.mjs pull <eventId> <day>`), lưu
-file, rồi nạp vào Redis local mỗi lần venue khởi động. Không gọi mạng.
+Mỗi lần venue khởi động, gói được nạp vào Redis theo một trong hai nguồn:
+
+- Laptop sân (`DAY_PACKAGE_FILE`): file kéo từ writer lúc còn Internet
+  (`node scripts/scoring-venue-local.mjs pull <eventId> <day>`); không gọi mạng.
+- Venue trên VPS (`EVENT_DAY`): gọi writer `GET {WRITER_URL}/day-package?eventId=&day=` kèm `x-venue-key`.
 
 ## Dữ liệu sở hữu
 
@@ -24,12 +27,15 @@ file, rồi nạp vào Redis local mỗi lần venue khởi động. Không gọ
 ## Phụ thuộc
 
 - Lib: `@org/configuration/redis.module` (`REDIS_CLIENT`), `@org/messaging/scoring-competition.contract` (kiểu gói ngày).
-- Biến môi trường: `DAY_PACKAGE_FILE`, `EVENT_ID` (ngày lấy theo gói trong file; gói khác giải thì app dừng).
+- Biến môi trường: `EVENT_ID`, và một trong `DAY_PACKAGE_FILE` (ngày lấy theo gói trong file) hoặc `EVENT_DAY` (kèm
+  `WRITER_URL`, `VENUE_API_KEY`). Đặt cả hai hoặc không đặt cái nào thì app không khởi động.
 
 ## Luật nghiệp vụ chính
 
-- Khởi động: có file thì ghi đè `venue:day-package`; không có file thì cảnh báo và giữ gói cũ trong Redis (nếu có); file
-  không phải JSON hoặc thiếu `event_id`, `day`, `slots` thì app dừng.
+- Khởi động bằng file: có file thì ghi đè `venue:day-package`; không có file thì cảnh báo và giữ gói cũ trong Redis
+  (nếu có); file không phải JSON hoặc thiếu `event_id`, `day`, `slots` thì app dừng.
+- Khởi động bằng `EVENT_DAY`: writer trả 200 với gói đúng `EVENT_ID`, `EVENT_DAY` thì ghi đè `venue:day-package`; HTTP
+  khác 200, gói khác giải/ngày, thiếu `event_id`, `day`, `slots`, hoặc quá 15 giây thì app dừng (Docker chạy lại).
 - `GET /mats`: gói đang giữ khác `eventId`/`day` được hỏi hoặc chưa có gói → `[]`. Khung giờ và giờ dự kiến tính theo
   `MATCH_MINUTES` (15 phút mỗi trận) vì gói ngày không mang số phút của sàn.
 - Thẻ sàn: trận laptop đang chấm (`venue:slot:match`, chưa ghi kết quả) hiện trước và `live: true`, không tính vào

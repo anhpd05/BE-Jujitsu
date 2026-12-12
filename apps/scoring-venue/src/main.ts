@@ -21,11 +21,12 @@ async function bootstrap() {
   app.enableShutdownHooks();
 
   const config = app.get(ConfigService);
-  // FE (tab bàn, giám định, display) chạy ở origin khác cổng venue nên trình duyệt cần CORS; chỉ mở cho đúng CORS_ORIGIN.
-  const corsOrigin = config.getOrThrow<string>('CORS_ORIGIN');
-  app.enableCors({ origin: corsOrigin });
-  // Socket.IO (gateway MatchesGateway) dùng chung cổng HTTP, cùng CORS_ORIGIN.
-  app.useWebSocketAdapter(new VenueIoAdapter(app, corsOrigin));
+  // FE (tab bàn, giám định, display) chạy ở origin khác venue nên trình duyệt cần CORS; chỉ mở cho các origin trong
+  // CORS_ORIGIN.
+  const corsOrigins = config.getOrThrow<string[]>('CORS_ORIGIN');
+  app.enableCors({ origin: corsOrigins });
+  // Socket.IO (gateway MatchesGateway) dùng chung cổng HTTP, cùng danh sách origin.
+  app.useWebSocketAdapter(new VenueIoAdapter(app, corsOrigins));
 
   // Không có ValidationPipe thì client gửi được cả trường không có trong DTO.
   // Mọi lỗi về một dạng IErrorBody (có code, requestId, service) và request quá 15 giây thì trả 408.
@@ -44,8 +45,8 @@ async function bootstrap() {
 
   app.setGlobalPrefix(API_GLOBAL_PREFIX);
   const port = config.getOrThrow<number>('PORT');
-  // Chỉ nghe trên chính laptop (FE gọi localhost); máy khác cùng mạng Wi-Fi không gọi được venue.
-  await app.listen(port, '127.0.0.1');
+  // Mặc định 127.0.0.1 (chỉ laptop); chấm qua LAN thì đặt HOST=0.0.0.0 trong .env.
+  await app.listen(port, config.getOrThrow<string>('HOST'));
 
   // Báo cho Nx biết server đã sẵn sàng khi chạy `nx serve` (code do generator của Nx sinh).
   if (process.env.NX_READY_SIGNAL_SOCKET) {
