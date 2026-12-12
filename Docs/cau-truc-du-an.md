@@ -73,7 +73,7 @@ Tech stack:
 
 ```text
 BE-Jujitsu/
-├── apps/                    5 service NestJS: gateway, identity, competition, commerce, scoring
+├── apps/                    6 service NestJS: gateway, identity, competition, commerce, scoring, scoring-venue
 ├── libs/                    9 thư viện dùng chung giữa các service
 ├── packages/                trống (khai trong workspaces, chưa dùng)
 ├── Docs/                    tài liệu: bai-1.md, bai-2.md (Nx), archive/ (thiết kế chi tiết), images/
@@ -85,8 +85,8 @@ BE-Jujitsu/
 │   ├── gen-jwt-keys.sh      sinh cặp khóa RSA ký JWT cho máy dev
 │   └── identity-smoke.sh    kiểm nhanh toàn bộ API identity đang chạy
 ├── .github/workflows/ci.yml lint, test, build, build image, gọi Coolify deploy
-├── Dockerfile               một file cho cả 5 service (--build-arg APP=<service>)
-├── docker-compose.apps.yml  5 service chạy trên VPS (Coolify đọc file này)
+├── Dockerfile               một file cho cả 6 service (--build-arg APP=<service>)
+├── docker-compose.apps.yml  6 service + Redis của venue chạy trên VPS (Coolify đọc file này)
 ├── docker-compose.infra.yml hạ tầng DB trên VPS (Postgres, Mongo, 4 Redis, RabbitMQ, pgAdmin, RedisInsight)
 ├── nx.json                  cấu hình Nx: plugin tự sinh task build/serve/test/lint/typecheck
 ├── tsconfig.base.json, tsconfig.json
@@ -723,7 +723,7 @@ push main
 job "main"    format:check, lint, test, build, typecheck, e2e        (.github/workflows/ci.yml)
   │  đỏ → hai job sau bị bỏ qua, VPS giữ bản cũ
   ▼
-job "images"  build 5 image (matrix: gateway, identity, competition, commerce, scoring)
+job "images"  build 6 image (matrix: gateway, identity, competition, commerce, scoring, scoring-venue)
   │           đẩy lên ghcr.io/anhpd05/be-jujitsu-<service>:latest và :<mã commit>
   ▼
 job "deploy"  POST webhook Coolify (secrets COOLIFY_WEBHOOK, COOLIFY_TOKEN)
@@ -733,11 +733,12 @@ Coolify       đọc docker-compose.apps.yml từ GitHub, kéo image :latest, th
   │
   ▼
 Traefik       https://api... → gateway:3000 → các service trong mạng Docker
+              https://venue.anhpddev.com → scoring-venue:3006 (REST + Socket.IO)
 ```
 
 PR chỉ chạy job `main`, không build image, không deploy.
 
-### 12.2 Dockerfile (một file cho cả 5 service)
+### 12.2 Dockerfile (một file cho cả 6 service)
 
 Hai tầng:
 
@@ -869,7 +870,7 @@ Tạo app hoặc lib mới bằng generator (chạy `--dry-run` trước, không
    cổng 3000/3100 tùy môi trường. Hỏi nhóm miền nào là chính khi cần cấu hình FE.
 4. **Identity vẫn dùng Lua** cho phiên và khóa đăng nhập, trái luật Redis lệnh tường minh. Đây là ngoại lệ đã ghi nhận,
    đừng "sửa cho đúng luật": đổi refresh token phải giữ Lua hoặc WATCH vì hai tab làm mới cùng lúc cần đúng 1 `ROTATED`
-   + 1 `GRACE`.
+   - 1 `GRACE`.
 5. **Một số file chưa được tài liệu này mô tả vì chưa đọc**: `.github/agents`, `.github/prompts`, `.github/skills` (cấu hình
    cho agent), nội dung `Docs/archive/*`, và code của `docker-compose.infra.yml` ngoài phần Postgres/Mongo. Cần thì mở
    trực tiếp.

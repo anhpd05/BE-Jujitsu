@@ -15,7 +15,7 @@ describe('validateEnv', () => {
     expect(env.PORT).toBe(3006);
     expect(env.EVENT_ID).toBe(10);
     expect(env.OUTBOX_SEND).toBe('off');
-    expect(env.CORS_ORIGIN).toBe('http://localhost:3010');
+    expect(env.CORS_ORIGIN).toEqual(['http://localhost:3010']);
     expect(env.HOST).toBe('127.0.0.1');
     expect(validateEnv({ ...VALID, PORT: '3106' }).PORT).toBe(3106);
   });
@@ -39,7 +39,40 @@ describe('validateEnv', () => {
       CORS_ORIGIN: 'http://192.168.50.10:3010',
     });
     expect(lan.HOST).toBe('0.0.0.0');
-    expect(lan.CORS_ORIGIN).toBe('http://192.168.50.10:3010');
+    expect(lan.CORS_ORIGIN).toEqual(['http://192.168.50.10:3010']);
     expect(() => validateEnv({ ...VALID, HOST: 'laptop-san' })).toThrow('HOST');
+  });
+
+  it('venue trên VPS: EVENT_DAY thay DAY_PACKAGE_FILE, CORS_ORIGIN nhiều origin', () => {
+    const vps: Record<string, string> = {
+      ...VALID,
+      EVENT_DAY: '2',
+      CORS_ORIGIN: 'https://anhpddev.com, http://localhost:3010',
+    };
+    delete vps.DAY_PACKAGE_FILE;
+    const env = validateEnv(vps);
+    expect(env.EVENT_DAY).toBe(2);
+    expect(env.CORS_ORIGIN).toEqual([
+      'https://anhpddev.com',
+      'http://localhost:3010',
+    ]);
+  });
+
+  it('thiếu cả DAY_PACKAGE_FILE lẫn EVENT_DAY (kể cả EVENT_DAY rỗng) → lỗi nêu cả hai', () => {
+    const neither: Record<string, string> = { ...VALID, EVENT_DAY: '' };
+    delete neither.DAY_PACKAGE_FILE;
+    expect(() => validateEnv(neither)).toThrow(/DAY_PACKAGE_FILE.*EVENT_DAY/);
+  });
+
+  it('đặt cả DAY_PACKAGE_FILE lẫn EVENT_DAY → lỗi', () => {
+    expect(() => validateEnv({ ...VALID, EVENT_DAY: '2' })).toThrow(
+      'Chỉ đặt một trong',
+    );
+  });
+
+  it('CORS_ORIGIN có / ở cuối → lỗi', () => {
+    expect(() =>
+      validateEnv({ ...VALID, CORS_ORIGIN: 'https://anhpddev.com/' }),
+    ).toThrow('CORS_ORIGIN');
   });
 });

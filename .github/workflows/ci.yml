@@ -39,7 +39,7 @@ jobs:
       - run: npx nx fix-ci
         if: always()
 
-  # CD bước 1: build 5 image và đẩy lên GHCR (ghcr.io/anhpd05/be-jujitsu-<service>).
+  # CD bước 1: build 6 image và đẩy lên GHCR (ghcr.io/anhpd05/be-jujitsu-<service>).
   #   needs: main ← job "main" (lint, test, build...) đỏ thì job này bị bỏ qua, không image nào lên
   #   if         ← chỉ push lên main mới build image; PR chỉ chạy kiểm tra
   images:
@@ -50,9 +50,9 @@ jobs:
       contents: read
       packages: write # ← cho GITHUB_TOKEN đẩy image lên GHCR
     strategy:
-      fail-fast: true # ← một service build lỗi thì dừng cả 5, không để VPS nhận bản thiếu
+      fail-fast: true # ← một service build lỗi thì dừng cả 6, không để VPS nhận bản thiếu
       matrix:
-        app: [gateway, identity, competition, commerce, scoring]
+        app: [gateway, identity, competition, commerce, scoring, scoring-venue]
     steps:
       - uses: actions/checkout@v5
       - uses: docker/login-action@v3
@@ -76,8 +76,8 @@ jobs:
           cache-from: type=gha,scope=${{ matrix.app }}
           cache-to: type=gha,mode=max,scope=${{ matrix.app }}
 
-  # CD bước 2: cả 5 image đã lên GHCR mới bảo Coolify deploy (Coolify kéo :latest về chạy).
-  #   needs: images ← 1 trong 5 image lỗi, hoặc job "images" bị bỏ qua (CI đỏ, PR) thì job này cũng bỏ qua
+  # CD bước 2: cả 6 image đã lên GHCR mới bảo Coolify deploy (Coolify kéo :latest về chạy).
+  #   needs: images ← 1 trong 6 image lỗi, hoặc job "images" bị bỏ qua (CI đỏ, PR) thì job này cũng bỏ qua
   #   COOLIFY_WEBHOOK ← Coolify → resource be-jujitsu → Webhooks → Deploy webhook URL
   #   COOLIFY_TOKEN   ← Coolify → Keys & Tokens → API Tokens, chỉ quyền deploy, có hạn: hết hạn thì job này báo 401
   # Cách gọi theo tài liệu Coolify: https://coolify.io/docs/applications/sources/github/actions

@@ -1,16 +1,17 @@
-# 5 service BE chạy trên VPS qua Coolify. File này Coolify đọc từ GitHub (Deploy Key), không copy tay lên VPS.
+# 6 service BE (và Redis riêng của venue) chạy trên VPS qua Coolify. File này Coolify đọc từ GitHub (Deploy Key), không
+# copy tay lên VPS.
 #
-#   ① push lên main → GitHub Actions build 5 image, đẩy lên GHCR (job "images" trong ci.yml)
-#   ② Coolify đọc file này → kéo image :latest từ GHCR → chạy 5 container
-#   ③ Traefik (coolify-proxy) nhận https://api.anhpddev.com (và api.aixstar.bond tới khi FE chuyển xong) → gateway:3000
-#        domain của gateway điền trong giao diện Coolify, không ghi ở đây
+#   ① push lên main → GitHub Actions build 6 image, đẩy lên GHCR (job "images" trong ci.yml)
+#   ② Coolify đọc file này → kéo image :latest từ GHCR → chạy các container
+#   ③ Traefik (coolify-proxy) nhận https://api.anhpddev.com (và api.aixstar.bond tới khi FE chuyển xong) → gateway:3000,
+#      https://venue.anhpddev.com → scoring-venue:3006; domain điền trong giao diện Coolify, không ghi ở đây
 #
 # Giá trị ${...} điền trong Coolify → Environment Variables. KHÔNG ghi mật khẩu, chuỗi kết nối thật vào file này.
 # Mạng:
 #   default  ← mạng Coolify tạo cho resource này; Traefik gọi gateway qua mạng này
 #   vijj-nw  ← mạng của stack DB ở /opt/vijj (docker-compose.infra.yml); vào mạng này thì gọi DB bằng tên service
 #              (postgresdb:5432, redis-identity:6379...)
-#   gateway KHÔNG vào vijj-nw: nó nhận request từ Internet và không cần DB; ở một mạng thì Traefik không chọn nhầm mạng
+#   gateway, scoring-venue KHÔNG vào vijj-nw: nhận request từ Internet; ở một mạng thì Traefik không chọn nhầm mạng
 # Rollback: đổi :latest của service thành :<mã commit cũ> (tag do ci.yml đẩy lên) rồi Deploy.
 
 # init: true ← tini làm tiến trình số 1, chuyển tín hiệu tắt cho node: deploy gỡ container cũ trong ~1 giây thay vì chờ 30 giây
@@ -22,7 +23,7 @@ x-healthcheck: &hc
   retries: 5
   start_period: 20s
 
-# Biến chung cho cả 5 service: log hiện giờ Việt Nam (mặc định container là UTC) và NestJS không chèn mã màu
+# Biến chung cho mọi service: log hiện giờ Việt Nam (mặc định container là UTC) và NestJS không chèn mã màu
 # (trang log của Coolify không hiểu mã màu, in ra rác ";5;3m"). Thời gian lưu DB/Redis không phụ thuộc TZ.
 x-common-env: &common-env
   TZ: Asia/Ho_Chi_Minh
@@ -191,6 +192,65 @@ services:
           '-e',
           "fetch('http://localhost:3005/api/scoring/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))",
         ]
+
+  # Venue chấm điểm trên VPS cho demo: bàn, giám định, màn chiếu chỉ cần Internet, không cần chung Wi-Fi với laptop.
+  # Laptop sân (chấm khi mất mạng) vẫn chạy theo Docs/api-scoring-venue.md mục 1; cùng code, khác biến môi trường.
+  scoring-venue:
+    image: ghcr.io/anhpd05/be-jujitsu-scoring-venue:latest
+    restart: unless-stopped
+    init: true
+    # Chỉ khai cổng cho Coolify biết (domain venue.anhpddev.com trỏ vào 3006); KHÔNG mở cổng ra ngoài VPS
+    expose: ['3006']
+    # Lúc khởi động venue kéo gói ngày từ writer; writer chưa sẵn sàng thì venue dừng và Docker chạy lại liên tục
+    depends_on:
+      venue-redis:
+        condition: service_healthy
+      scoring:
+        condition: service_healthy
+    environment:
+      <<: *common-env
+      PORT: 3006
+      # Nghe mọi địa chỉ trong container để Traefik gọi được
+      HOST: 0.0.0.0
+      REDIS_URL: redis://venue-redis:6379
+      # Gọi writer trong mạng default của resource này, không đi vòng qua Internet và gateway
+      WRITER_URL: http://scoring:3005/api/scoring/venue
+      # Cùng khóa kênh V mà writer kiểm (header x-venue-key)
+      VENUE_API_KEY: ${SCORING_VENUE_API_KEY:?}
+      # Mã bàn trọng tài chính: chuỗi ngẫu nhiên ≥ 16 ký tự vì venue mở ra Internet ← điền trong Coolify
+      VENUE_DESK_CODE: ${VENUE_DESK_CODE:?}
+      # Giải và ngày đang chấm; đổi thì sửa trong Coolify rồi Restart, venue tự kéo lại gói ngày ← điền trong Coolify
+      EVENT_ID: ${VENUE_EVENT_ID:?}
+      EVENT_DAY: ${VENUE_EVENT_DAY:?}
+      # Gửi phiếu, kết quả lên writer thật
+      OUTBOX_SEND: 'on'
+      # FE production và FE dev trên máy (npm run dev cổng 3010) được gọi venue; không có / ở cuối
+      CORS_ORIGIN: https://anhpddev.com,http://localhost:3010
+    healthcheck:
+      <<: *hc
+      test:
+        [
+          'CMD',
+          'node',
+          '-e',
+          "fetch('http://localhost:3006/api/venue/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))",
+        ]
+
+  # Redis riêng của venue (gói ngày, trận đang chấm, outbox). Không dùng redis-scoring ở vijj-nw: venue phải ở một mạng
+  # để Traefik không chọn nhầm. AOF ghi mọi lệnh xuống volume: deploy lại vẫn còn trận đang chấm và hàng outbox.
+  # Không mật khẩu, không publish cổng: chỉ container trong resource này gọi được.
+  venue-redis:
+    image: redis:7-alpine
+    restart: unless-stopped
+    command: redis-server --appendonly yes
+    volumes:
+      - venue-redis-data:/data
+    healthcheck:
+      <<: *hc
+      test: ['CMD', 'redis-cli', 'ping']
+
+volumes:
+  venue-redis-data:
 
 networks:
   vijj-nw:
