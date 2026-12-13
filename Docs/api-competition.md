@@ -5,10 +5,11 @@ trận, lịch theo sàn** vào BE thật thay cho mock. Ví dụ của route đ
 lấy ngày 09/12/2026, đã cắt bớt cho gọn); ví dụ của route ghi (POST, PUT) dựng theo code, ghi rõ ở từng chỗ. Swagger của BE để tra thêm:
 `http://localhost:3100/api/docs` → chọn **competition** (bấm **Authorize**, dán access token).
 
-Phạm vi BE hiện có: CLB, VĐV, loại hình, giải đấu, hạng mục, đăng ký (nhập, duyệt, từ chối, loại, gỡ), sơ đồ thi đấu (bốc
-thăm, bốc lại, xếp tay, công bố), trận và ghi kết quả chính thức, lịch theo sàn (nháp, chốt), và 3 route công khai cho fan
-(giải, hạng mục). BE cũng đã có trọng tài, trọng tài của giải và video nhưng file này chưa mô tả. **Chưa có**: cân, huy
-chương và bảng xếp hạng, trang kết quả của BTC, kết quả và lịch công khai cho fan, dashboard (xem mục 8).
+Phạm vi BE: CLB, VĐV, loại hình, giải đấu, hạng mục, đăng ký (nhập, duyệt, từ chối, loại, gỡ), sơ đồ thi đấu (bốc
+thăm, bốc lại, xếp tay, công bố), trận và ghi kết quả chính thức, lịch theo sàn (nháp, chốt), trang kết quả của BTC, và
+route công khai cho fan (giải, hạng mục, lịch, sơ đồ, kết quả). BE còn có cân, huy chương và điều chỉnh huy chương,
+trọng tài, trọng tài của giải, phân công trọng tài, video, nhánh PRO, tải ảnh lên Cloudinary; file này không mô tả các
+phần đó, tra Swagger.
 
 ## 1. Bật BE thật ở máy dev
 
@@ -679,7 +680,8 @@ Mọi route: `404 CATEGORY_NOT_FOUND`.
 - `participants`: người được bốc (tên và năm sinh theo bản chụp của giải); `registration_id` là id hồ sơ đăng ký.
 - `champion` (`{ name, club }`): chỉ KO và chỉ khi trận chung kết đã xong; còn lại `null`. `final_fighting`: chung kết đang đấu.
 - `same_club_pairs`: chỉ KO, các cặp vòng 1 cùng CLB, dạng `"<tên viết tắt CLB, không có thì tên CLB>: <tên đỏ> – <tên xanh>"`, để soát bản nháp.
-- BE chưa có bảng huy chương, bảng điểm vòng tròn: FE đặt `standings`, `table` là `null`.
+- Route sơ đồ không trả bảng huy chương, bảng điểm vòng tròn: FE đặt `standings`, `table` là `null`; huy chương của hạng
+  mục lấy ở `GET /admin/categories/:id/medals`.
 
 **`GET /admin/categories/:id/bracket/setup`** (hạng mục 39 của giải 10, chỉ có 1 VĐV):
 
@@ -1227,7 +1229,8 @@ Chỉ thấy giải có `is_public = true`. Giải ẩn hoặc không có đều
 ```
 
 Bản công khai không có `is_public`, `created_at`, `updated_at`. Hạng mục công khai có `bracket` nhưng không có `total`,
-`approved`, `pending`, `progress`. BE **chưa có** route công khai cho lịch, trận, kết quả, sơ đồ.
+`approved`, `pending`, `progress`. Lịch, sơ đồ, kết quả công khai có route riêng: `GET /public/events/:eventId/schedule`
+(mục 5.1), `GET /public/categories/:id/bracket`, `GET /public/events/:eventId/results`.
 
 ### 5.1 Lịch thi đấu đã công bố
 
@@ -1479,23 +1482,23 @@ Các hàm trong `registrations.ts`, `entries.ts`, `brackets.ts`, `matches.ts`, `
 Cách đơn giản nhất: viết hàm đổi (`toClub`, `toAthleteDTO`, `toEventSummary`...) trong `src/api/competition/*.ts` để các
 màn hiện tại vẫn nhận kiểu camelCase cũ, chỉ đổi lớp gọi API.
 
-## 8. FE đang có mà BE chưa có
+## 8. Trường FE có mà BE không trả
 
-| Phần                                                                                | Trạng thái                                         | Cách xử lý tạm ở FE                                                                             |
-| ----------------------------------------------------------------------------------- | -------------------------------------------------- | ----------------------------------------------------------------------------------------------- |
-| `EventSummary.posterWord`                                                           | BE không lưu (chữ dọc trên poster)                 | Hằng số hoặc suy từ tên giải                                                                    |
-| `EventSummary.bracketCount`                                                         | Chưa có (BE không trả `bracket_count`)             | `0`                                                                                             |
-| `CategorySummary.kg`                                                                | Không có                                           | `weight_class ? parseFloat(weight_class) : null`                                                |
-| Ảnh (CCCD, avatar, poster)                                                          | BE chỉ lưu chuỗi đường dẫn, **chưa có upload**     | Ảnh chọn từ máy hiện chỉ là `blob:` URL tạm của trình duyệt, F5 là mất; đừng gửi `blob:` lên BE |
-| `getDashboardSummary`, `listApproved`, `getResults` (`/events/:id/results`)         | Chưa có                                            | Giữ mock                                                                                        |
-| Cân (`weigh-in`)                                                                    | Chưa có                                            | Giữ mock                                                                                        |
-| Huy chương, bảng xếp hạng (`BracketDTO.standings`, `table`, `saveMedalAdjustments`) | Chưa có                                            | `standings`, `table` là `null`; `saveMedalAdjustments` giữ mock                                 |
-| Trọng tài của trận (`MatchDTO.referee`), điểm số (`scoreRed`, `scoreBlue`)          | Chưa có (BE trả `score_*` = 0, không có trọng tài) | `null` và `0`                                                                                   |
-| Cảnh báo trùng họ tên + năm sinh khi thêm VĐV                                       | FE tự làm                                          | BE không kiểm                                                                                   |
+| Phần                                                                       | Trạng thái                                       | Cách xử lý tạm ở FE                                     |
+| -------------------------------------------------------------------------- | ------------------------------------------------ | ------------------------------------------------------- |
+| `EventSummary.posterWord`                                                  | BE không lưu (chữ dọc trên poster)               | Hằng số hoặc suy từ tên giải                            |
+| `EventSummary.bracketCount`                                                | Chưa có (BE không trả `bracket_count`)           | `0`                                                     |
+| `CategorySummary.kg`                                                       | Không có                                         | `weight_class ? parseFloat(weight_class) : null`        |
+| Bảng xếp hạng trong sơ đồ (`BracketDTO.standings`, `table`)                | Không trả trong route sơ đồ                      | `null`; huy chương lấy ở `/admin/categories/:id/medals` |
+| Trọng tài của trận (`MatchDTO.referee`), điểm số (`scoreRed`, `scoreBlue`) | Không trả (BE trả `score_*` = 0; điểm ở scoring) | `null` và `0`                                           |
+| Cảnh báo trùng họ tên + năm sinh khi thêm VĐV                              | FE tự làm                                        | BE không kiểm                                           |
 
 Đã có ở BE (không còn là mock): đăng ký, sơ đồ, trận và kết quả, lịch theo sàn, lịch công khai cho fan
-(`/public/events/:id/schedule`, mục 5.1), `schedulePublishedAt`, `CategorySummary` `bracket`, `progress`, `total`,
-`approved`, `pending`, và chặn xóa VĐV đã đăng ký giải (`409 ATHLETE_IN_USE`).
+(`/public/events/:id/schedule`, mục 5.1), kết quả giải (`/admin/events/:eventId/results`), danh sách VĐV đã duyệt (FE lọc
+hồ sơ `CONFIRMED` từ danh sách đăng ký), cân
+(`/admin/events/:eventId/weigh-in`), huy chương và điều chỉnh huy chương (`/admin/categories/:id/medals`), tải ảnh
+(`POST /admin/uploads/signature`), `schedulePublishedAt`, `CategorySummary` `bracket`, `progress`, `total`, `approved`,
+`pending`, và chặn xóa VĐV đã đăng ký giải (`409 ATHLETE_IN_USE`).
 
 ### Khác với mock cũ
 
