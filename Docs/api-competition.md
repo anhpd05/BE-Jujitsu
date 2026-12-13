@@ -1484,14 +1484,14 @@ màn hiện tại vẫn nhận kiểu camelCase cũ, chỉ đổi lớp gọi AP
 
 ## 8. Trường FE có mà BE không trả
 
-| Phần                                                                                | Trạng thái                                         | Cách xử lý tạm ở FE                                                                             |
-| ----------------------------------------------------------------------------------- | -------------------------------------------------- | ----------------------------------------------------------------------------------------------- |
-| `EventSummary.posterWord`                                                           | BE không lưu (chữ dọc trên poster)                 | Hằng số hoặc suy từ tên giải                                                                    |
-| `EventSummary.bracketCount`                                                         | Chưa có (BE không trả `bracket_count`)             | `0`                                                                                             |
-| `CategorySummary.kg`                                                                | Không có                                           | `weight_class ? parseFloat(weight_class) : null`                                                |
-| Bảng xếp hạng trong sơ đồ (`BracketDTO.standings`, `table`)                         | Không trả trong route sơ đồ                        | `null`; huy chương lấy ở `/admin/categories/:id/medals`                                         |
-| Trọng tài của trận (`MatchDTO.referee`), điểm số (`scoreRed`, `scoreBlue`)          | Không trả (BE trả `score_*` = 0; điểm ở scoring)   | `null` và `0`                                                                                   |
-| Cảnh báo trùng họ tên + năm sinh khi thêm VĐV                                       | FE tự làm                                          | BE không kiểm                                                                                   |
+| Phần                                                                       | Trạng thái                                       | Cách xử lý tạm ở FE                                     |
+| -------------------------------------------------------------------------- | ------------------------------------------------ | ------------------------------------------------------- |
+| `EventSummary.posterWord`                                                  | BE không lưu (chữ dọc trên poster)               | Hằng số hoặc suy từ tên giải                            |
+| `EventSummary.bracketCount`                                                | Chưa có (BE không trả `bracket_count`)           | `0`                                                     |
+| `CategorySummary.kg`                                                       | Không có                                         | `weight_class ? parseFloat(weight_class) : null`        |
+| Bảng xếp hạng trong sơ đồ (`BracketDTO.standings`, `table`)                | Không trả trong route sơ đồ                      | `null`; huy chương lấy ở `/admin/categories/:id/medals` |
+| Trọng tài của trận (`MatchDTO.referee`), điểm số (`scoreRed`, `scoreBlue`) | Không trả (BE trả `score_*` = 0; điểm ở scoring) | `null` và `0`                                           |
+| Cảnh báo trùng họ tên + năm sinh khi thêm VĐV                              | FE tự làm                                        | BE không kiểm                                           |
 
 Đã có ở BE (không còn là mock): đăng ký, sơ đồ, trận và kết quả, lịch theo sàn, lịch công khai cho fan
 (`/public/events/:id/schedule`, mục 5.1), kết quả giải (`/admin/events/:eventId/results`), danh sách VĐV đã duyệt (FE lọc
