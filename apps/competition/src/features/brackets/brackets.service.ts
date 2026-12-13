@@ -84,6 +84,20 @@ export class BracketsService {
     return { participants, clubCount: clubs.size, violations };
   }
 
+  // Sơ đồ cho trang công khai: chỉ sơ đồ đã công bố của giải đang hiện, còn lại null như chưa bốc (không lộ bản nháp);
+  // hạng mục không có thì 404 CATEGORY_NOT_FOUND.
+  async getPublicBracket(categoryId: number): Promise<IBracketView | null> {
+    const category = await this.categories.findOne({
+      where: { id: categoryId },
+      relations: { event: true },
+    });
+    if (!category) throw new NotFoundException('CATEGORY_NOT_FOUND');
+    if (category.bracketState !== 'PUBLISHED' || !category.event.isPublic) {
+      return null;
+    }
+    return this.getBracket(categoryId);
+  }
+
   // Sơ đồ của hạng mục (KO gồm cả trận BYE); chưa bốc thì null; hạng mục không có thì 404.
   async getBracket(categoryId: number): Promise<IBracketView | null> {
     const category = await this.findCategory(categoryId);

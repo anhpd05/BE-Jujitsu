@@ -1,8 +1,21 @@
 import { Controller, Get, Param } from '@nestjs/common';
-import { AdminRoute } from '@org/guards/auth.guard';
+import { AdminRoute, Public } from '@org/guards/auth.guard';
 import { ParseDbIdPipe } from '../../common/db-id.pipe';
 import { ResultsService } from './results.service';
 import type { IEventResults, IMedalist } from './types/results.types';
+
+// Trang công khai của fan: bục trao giải và tổng sắp của giải đang hiện, không cần đăng nhập.
+@Controller('public/events')
+export class PublicResultsController {
+  constructor(private readonly results: ResultsService) {}
+
+  // Trả kết quả như route admin; giải ẩn hoặc không có thì 404 EVENT_NOT_FOUND.
+  @Public()
+  @Get(':eventId/results')
+  async getResults(@Param('eventId', ParseDbIdPipe) eventId: number) {
+    return toResultsResponse(await this.results.getPublicResults(eventId));
+  }
+}
 
 // CMS của BTC: kết quả chính thức của giải. Quyền RESULTS_LIST (kéo theo EVENTS_LIST, MATCHES_LIST).
 @Controller('admin')

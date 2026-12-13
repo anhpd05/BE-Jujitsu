@@ -29,10 +29,8 @@ chương và bảng xếp hạng, trang kết quả của BTC, kết quả và l
    ```
 
    `competition/admin` nghĩa là mọi đường dẫn `/admin/...` của competition (gồm đăng ký, sơ đồ, trận, lịch) đi BE thật, còn
-   lại (cân, dashboard, huy chương, xuất sơ đồ...) vẫn mock. **Chưa thêm `competition/public`**: FE còn gọi
-   `/public/events/:id/results`, `/public/categories/:id/bracket` chưa có ở BE; bật cả tiền tố `/public` là các route đó
-   gọi BE và nhận 404. Giải, hạng mục và lịch thi đấu công khai FE đã luôn gọi BE thật (`ALWAYS_REAL_PATHS` trong
-   `src/lib/http/custom.axios.ts`).
+   lại (cân, dashboard, huy chương, xuất sơ đồ...) vẫn mock. Mọi route `/public/...` (giải, hạng mục, lịch, kết quả,
+   sơ đồ) FE đã luôn gọi BE thật (`ALWAYS_REAL_PATHS` trong `src/lib/http/custom.axios.ts`).
 
 3. Đăng nhập CMS bằng tài khoản **SUPER_ADMIN** (xem `SEED_SUPER_ADMIN_*` trong `apps/identity/.env`). Tài khoản role
    khác chỉ vào được các route role đó được gán quyền (mục 3).
@@ -1176,8 +1174,12 @@ Body `{ "kind": "event_poster" | "announcement" | "athlete_avatar" | "athlete_cc
 ```json
 {
   "upload_url": "https://api.cloudinary.com/v1_1/<cloud>/image/upload",
-  "api_key": "...", "timestamp": 1700000000, "folder": "vimma/events",
-  "allowed_formats": "jpg,jpeg,png,webp", "signature": "<sha1 hex>", "max_bytes": 4194304
+  "api_key": "...",
+  "timestamp": 1700000000,
+  "folder": "vimma/events",
+  "allowed_formats": "jpg,jpeg,png,webp",
+  "signature": "<sha1 hex>",
+  "max_bytes": 4194304
 }
 ```
 
@@ -1190,13 +1192,15 @@ Lỗi: `400` kind sai; `503 UPLOAD_NOT_CONFIGURED` khi chưa đặt `CLOUDINARY_
 
 Chỉ thấy giải có `is_public = true`. Giải ẩn hoặc không có đều trả `404 EVENT_NOT_FOUND` (không lộ giải ẩn có tồn tại).
 
-| Route                                       | Trả                                                                                 |
-| ------------------------------------------- | ----------------------------------------------------------------------------------- |
-| `GET /public/events`                        | Mảng giải đang hiện, bắt đầu muộn nhất trước (không phân trang)                     |
-| `GET /public/events/:id`                    | Một giải                                                                            |
-| `GET /public/events/:eventId/categories`    | Mảng hạng mục của giải, đã sắp (cùng dạng mục 4.5)                                  |
-| `GET /public/events/:eventId/announcements` | Tin đang hiện của giải, theo thứ tự hiển thị (không có `push_status`, `is_visible`) |
-| `GET /public/events/:eventId/schedule`      | Lịch thi đấu đã công bố: ngày → sàn → trận (mục 5.1)                                |
+| Route                                       | Trả                                                                                    |
+| ------------------------------------------- | -------------------------------------------------------------------------------------- |
+| `GET /public/events`                        | Mảng giải đang hiện, bắt đầu muộn nhất trước (không phân trang)                        |
+| `GET /public/events/:id`                    | Một giải                                                                               |
+| `GET /public/events/:eventId/categories`    | Mảng hạng mục của giải, đã sắp (cùng dạng mục 4.5)                                     |
+| `GET /public/events/:eventId/announcements` | Tin đang hiện của giải, theo thứ tự hiển thị (không có `push_status`, `is_visible`)    |
+| `GET /public/events/:eventId/schedule`      | Lịch thi đấu đã công bố: ngày → sàn → trận (mục 5.1)                                   |
+| `GET /public/events/:eventId/results`       | Kết quả, tổng sắp: cùng dạng `GET /admin/events/:eventId/results`                      |
+| `GET /public/categories/:id/bracket`        | Sơ đồ cùng dạng route admin; chưa công bố hoặc giải ẩn thì body rỗng, không có thì 404 |
 
 ```json
 {
@@ -1479,7 +1483,6 @@ màn hiện tại vẫn nhận kiểu camelCase cũ, chỉ đổi lớp gọi AP
 | Cân (`weigh-in`)                                                                                                       | Chưa có                                            | Giữ mock                                                                                        |
 | Huy chương, bảng xếp hạng (`BracketDTO.standings`, `table`, `saveMedalAdjustments`)                                    | Chưa có                                            | `standings`, `table` là `null`; `saveMedalAdjustments` giữ mock                                 |
 | Trọng tài của trận (`MatchDTO.referee`), điểm số (`scoreRed`, `scoreBlue`)                                             | Chưa có (BE trả `score_*` = 0, không có trọng tài) | `null` và `0`                                                                                   |
-| Kết quả, sơ đồ công khai cho fan (`/public/events/:id/results`, `/public/categories/:id/bracket`)                      | Chưa có                                            | Giữ mock                                                                                        |
 | Cảnh báo trùng họ tên + năm sinh khi thêm VĐV                                                                          | FE tự làm                                          | BE không kiểm                                                                                   |
 
 Đã có ở BE (không còn là mock): đăng ký, sơ đồ, trận và kết quả, lịch theo sàn, lịch công khai cho fan
