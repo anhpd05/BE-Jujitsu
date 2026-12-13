@@ -7,7 +7,7 @@ import {
   Post,
   Put,
 } from '@nestjs/common';
-import { AdminRoute } from '@org/guards/auth.guard';
+import { AdminRoute, Public } from '@org/guards/auth.guard';
 import { ParseDbIdPipe } from '../../common/db-id.pipe';
 import {
   getRegistrationPerson,
@@ -19,6 +19,19 @@ import { CreateBracketDto } from './dto/create-bracket.dto';
 import { SaveKnockoutSlotsDto } from './dto/save-knockout-slots.dto';
 import { SwapRoundRobinCornersDto } from './dto/swap-round-robin-corners.dto';
 import type { IBracketSetup, IBracketView } from './types/brackets.types';
+
+// Trang công khai của fan: sơ đồ đã công bố của hạng mục, không cần đăng nhập.
+@Controller('public/categories')
+export class PublicBracketsController {
+  constructor(private readonly brackets: BracketsService) {}
+
+  // Trả sơ đồ như route admin; chưa công bố hoặc giải ẩn thì body rỗng, hạng mục không có thì 404.
+  @Public()
+  @Get(':id/bracket')
+  async getBracket(@Param('id', ParseDbIdPipe) id: number) {
+    return toBracketResponse(await this.brackets.getPublicBracket(id));
+  }
+}
 
 // CMS của BTC: sơ đồ thi đấu của hạng mục (xem, bốc thăm, bốc lại, xếp tay, đổi góc, công bố). Thao tác ghi trả sơ đồ
 // sau khi ghi. Quyền của từng route nằm trong danh mục @org/contracts/permissions.

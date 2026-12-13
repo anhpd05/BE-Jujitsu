@@ -25,6 +25,13 @@ export class ResultsService {
     private readonly registrations: Repository<Registration>,
   ) {}
 
+  // Kết quả cho trang công khai: giải ẩn trả 404 EVENT_NOT_FOUND như giải không có (giống lịch công khai).
+  async getPublicResults(eventId: number): Promise<IEventResults> {
+    const visible = await this.events.existsBy({ id: eventId, isPublic: true });
+    if (!visible) throw new NotFoundException('EVENT_NOT_FOUND');
+    return this.getResults(eventId);
+  }
+
   // Trả kết quả của giải (kể cả giải đang ẩn); giải không có thì 404 EVENT_NOT_FOUND.
   async getResults(eventId: number): Promise<IEventResults> {
     const event = await this.events.findOne({ where: { id: eventId } });
