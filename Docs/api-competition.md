@@ -875,14 +875,22 @@ vòng tròn không có dòng này. Dòng `warn` luôn có. Lỗi: `404 MATCH_NOT
 
 ### 4.8a Kết quả giải (`/admin/events/:eventId/results`)
 
-| Route                                | Quyền          | Trả                                                                                                    |
-| ------------------------------------ | -------------- | ------------------------------------------------------------------------------------------------------ |
-| `GET /admin/events/:eventId/results` | `RESULTS_LIST` | Bục trao giải, bảng tổng sắp theo CLB, hạng mục đội chưa hỗ trợ, hạng mục có WO. `404 EVENT_NOT_FOUND` |
+| Route                                | Quyền                   | Trả                                                                                                                                                                                                                    |
+| ------------------------------------ | ----------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `GET /admin/events/:eventId/results` | `RESULTS_LIST`          | Bục trao giải, bảng tổng sắp theo CLB, hạng mục đội chưa hỗ trợ, hạng mục có WO. `404 EVENT_NOT_FOUND`                                                                                                                 |
+| `GET /admin/categories/:id/medals`   | `RESULTS_MEDALS_DETAIL` | Điều chỉnh huy chương đã lưu của hạng mục: `[{ registration_id, eligible, btc_points, decision }]`. `404 CATEGORY_NOT_FOUND`                                                                                           |
+| `PUT /admin/categories/:id/medals`   | `RESULTS_MEDALS_UPDATE` | Body `{ rows: [...] }` cùng khuôn, **ghi đè** toàn bộ. `400 REGISTRATION_NOT_IN_CATEGORY`, `DUPLICATE_REGISTRATION`, `BTC_POINTS_INCOMPLETE` (vòng tròn có điểm BTC mà thiếu người được xét); `404 CATEGORY_NOT_FOUND` |
 
 Chỉ đọc, không có bảng riêng: huy chương tính từ trận mỗi lần gọi (cùng luật với hồ sơ VĐV công khai). Loại trực tiếp: vàng
 thắng chung kết, bạc thua chung kết, đồng cho hai người thua bán kết. Vòng tròn: chỉ trao khi mọi trận đã xong, xếp theo số
 trận thắng rồi số trận thua. Hạng mục **chưa có vàng và bạc** không xuất hiện trong `podiums`. Hạng mục đồng đội (`TEAM`)
 không tính huy chương, nằm ở `unsupported`.
+
+Điều chỉnh của BTC (bảng `medal_adjustments`, chỉ lưu dòng khác mặc định) áp sau khi tính theo trận: vòng tròn có
+`btc_points` thì xếp lại người có điểm theo điểm giảm dần (bằng điểm giữ thứ tự thi đấu); `eligible: false` hoặc
+`decision: "NONE"` thì **ô của người đó để trống** (`gold`/`silver` là `null`, đồng bớt một người), người khác không được
+đôn lên và tổng sắp không tính huy chương đó. `WAIVED` (miễn trừ quy định bỏ cuộc) chỉ ghi nhận, không đổi kết quả. Mỗi
+người nhận có thêm `registration_id`. Hồ sơ VĐV công khai vẫn đếm huy chương theo trận, chưa áp điều chỉnh.
 
 ```json
 {
@@ -1426,7 +1434,7 @@ Các hàm trong `registrations.ts`, `entries.ts`, `brackets.ts`, `matches.ts`, `
 | `publishBracket(categoryId)`                           | `POST /admin/categories/:id/bracket/publish`                                    |
 | `saveKnockoutSlots(categoryId, slots)`                 | `PUT /admin/categories/:id/bracket/slots` với `{ slots }`                       |
 | `swapRoundRobinCorners(categoryId, matchIds)`          | `PUT /admin/categories/:id/bracket/corners` với `{ match_ids }` (đổi sang số)   |
-| `saveMedalAdjustments(categoryId, rows)`               | **Chưa có ở BE** (vẫn `PUT /categories/:id/medals` của mock)                    |
+| `saveMedalAdjustments(categoryId, rows)`               | `PUT /admin/categories/:id/medals` với `{ rows }` (`getMedalAdjustments`: GET)  |
 | `listMatches(eventId, { publishedOnly })`              | `GET /admin/events/:eventId/matches` (`?published=1` khi `publishedOnly`)       |
 | `getMatch(id)`                                         | `GET /admin/matches/:id`                                                        |
 | `recordResult(id, input)`                              | `PUT /admin/matches/:id/result` → `{ notices }`                                 |
@@ -1473,17 +1481,17 @@ màn hiện tại vẫn nhận kiểu camelCase cũ, chỉ đổi lớp gọi AP
 
 ## 8. FE đang có mà BE chưa có
 
-| Phần                                                                                                                   | Trạng thái                                         | Cách xử lý tạm ở FE                                                                             |
-| ---------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------- | ----------------------------------------------------------------------------------------------- |
-| `EventSummary.posterWord`                                                                                              | BE không lưu (chữ dọc trên poster)                 | Hằng số hoặc suy từ tên giải                                                                    |
-| `EventSummary.bracketCount`                                                                                            | Chưa có (BE không trả `bracket_count`)             | `0`                                                                                             |
-| `CategorySummary.kg`                                                                                                   | Không có                                           | `weight_class ? parseFloat(weight_class) : null`                                                |
-| Ảnh (CCCD, avatar, poster)                                                                                             | BE chỉ lưu chuỗi đường dẫn, **chưa có upload**     | Ảnh chọn từ máy hiện chỉ là `blob:` URL tạm của trình duyệt, F5 là mất; đừng gửi `blob:` lên BE |
-| `getDashboardSummary`, `listApproved`, `listBracketCategories`, `exportBrackets`, `getResults` (`/events/:id/results`) | Chưa có                                            | Giữ mock                                                                                        |
-| Cân (`weigh-in`)                                                                                                       | Chưa có                                            | Giữ mock                                                                                        |
-| Huy chương, bảng xếp hạng (`BracketDTO.standings`, `table`, `saveMedalAdjustments`)                                    | Chưa có                                            | `standings`, `table` là `null`; `saveMedalAdjustments` giữ mock                                 |
-| Trọng tài của trận (`MatchDTO.referee`), điểm số (`scoreRed`, `scoreBlue`)                                             | Chưa có (BE trả `score_*` = 0, không có trọng tài) | `null` và `0`                                                                                   |
-| Cảnh báo trùng họ tên + năm sinh khi thêm VĐV                                                                          | FE tự làm                                          | BE không kiểm                                                                                   |
+| Phần                                                                                | Trạng thái                                         | Cách xử lý tạm ở FE                                                                             |
+| ----------------------------------------------------------------------------------- | -------------------------------------------------- | ----------------------------------------------------------------------------------------------- |
+| `EventSummary.posterWord`                                                           | BE không lưu (chữ dọc trên poster)                 | Hằng số hoặc suy từ tên giải                                                                    |
+| `EventSummary.bracketCount`                                                         | Chưa có (BE không trả `bracket_count`)             | `0`                                                                                             |
+| `CategorySummary.kg`                                                                | Không có                                           | `weight_class ? parseFloat(weight_class) : null`                                                |
+| Ảnh (CCCD, avatar, poster)                                                          | BE chỉ lưu chuỗi đường dẫn, **chưa có upload**     | Ảnh chọn từ máy hiện chỉ là `blob:` URL tạm của trình duyệt, F5 là mất; đừng gửi `blob:` lên BE |
+| `getDashboardSummary`, `listApproved`, `getResults` (`/events/:id/results`)         | Chưa có                                            | Giữ mock                                                                                        |
+| Cân (`weigh-in`)                                                                    | Chưa có                                            | Giữ mock                                                                                        |
+| Huy chương, bảng xếp hạng (`BracketDTO.standings`, `table`, `saveMedalAdjustments`) | Chưa có                                            | `standings`, `table` là `null`; `saveMedalAdjustments` giữ mock                                 |
+| Trọng tài của trận (`MatchDTO.referee`), điểm số (`scoreRed`, `scoreBlue`)          | Chưa có (BE trả `score_*` = 0, không có trọng tài) | `null` và `0`                                                                                   |
+| Cảnh báo trùng họ tên + năm sinh khi thêm VĐV                                       | FE tự làm                                          | BE không kiểm                                                                                   |
 
 Đã có ở BE (không còn là mock): đăng ký, sơ đồ, trận và kết quả, lịch theo sàn, lịch công khai cho fan
 (`/public/events/:id/schedule`, mục 5.1), `schedulePublishedAt`, `CategorySummary` `bracket`, `progress`, `total`,

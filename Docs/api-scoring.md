@@ -349,6 +349,20 @@ Cách map từ hồ sơ Mongo:
 | `judge`, `approved`                   | `seat`, `!skipped`                                                      |
 | `tech`, `win`, `pen`, `fin`           | `technical`, `winning`, `minus_point`, `finishes`                       |
 
+### 5.1 Xuất lịch sử điểm của một ngày
+
+```text
+GET /api/scoring/admin/events/:eventId/scores/days/:day
+```
+
+- Quyền **`MATCH_SCORES_EXPORT`** (kèm `MATCH_SCORES_VIEW`, `SCHEDULES_DAYS`, `MATCHES_LIST`, `EVENTS_LIST`). `eventId`
+  1..2147483647, `day` 1..366; sai khuôn → 400 `VALIDATION_ERROR`.
+- Trận lấy từ gói ngày của competition (S1, cùng gói laptop sân dùng), theo thứ tự sàn và hàng chờ; lỗi của competition
+  (lịch chưa công bố, ngày không có…) trả nguyên mã. Phiếu đọc một lần từ `match_scores` theo id trận; trận chưa có hồ sơ
+  thì `result: null`, `rounds: []`.
+- Trả `{ eventName, day, date, matches: [{ slot, bout, category, round, red, blue, result, rounds }] }` với `rounds` cùng
+  khuôn `ScoreRound` ở trên, `result` cùng khuôn kết quả sân gửi. FE dựng file .xlsx trên trình duyệt.
+
 ## 6. Dữ liệu: Mongo `match_scores`
 
 Collection `match_scores` trong `scoring_db`, **mỗi trận một document**:

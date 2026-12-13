@@ -66,6 +66,7 @@ describe('MatchesService', () => {
     exists: jest.Mock;
     findById: jest.Mock;
     findOne: jest.Mock;
+    find: jest.Mock;
   };
   let competition: {
     start: jest.Mock;
@@ -84,6 +85,7 @@ describe('MatchesService', () => {
         select: () => ({ lean: async () => doc }),
       })),
       findOne: jest.fn(),
+      find: jest.fn(),
     };
     competition = {
       start: jest.fn(),
@@ -383,6 +385,77 @@ describe('MatchesService', () => {
       expect(model.findOne).toHaveBeenCalledWith({ eventId: 11, bout: 3 });
       expect(sort).toHaveBeenCalledWith({ updatedAt: -1 });
       expect(out.state).toBe('ok');
+    });
+
+    it('getDayScores: trận theo thứ tự sàn, ghép phiếu theo id, trận chưa có hồ sơ thì phiếu rỗng', async () => {
+      const side = (name: string) => ({ name, club: 'CLB', known: true });
+      const pkgMatch = (id: number, bout: number) => ({
+        id,
+        bout,
+        category_name: 'Nam 62kg',
+        round_label: 'Tứ kết',
+        status: 'FINISHED',
+        round_count: 2,
+        round_seconds: 120,
+        red: side('A'),
+        blue: side('B'),
+      });
+      competition.dayPackage.mockResolvedValue({
+        event_id: 11,
+        event_name: 'Giải X',
+        day: 1,
+        date: '2026-12-12',
+        published_at: null,
+        slots: [
+          {
+            id: 1,
+            name: 'Sàn 1',
+            start_time: '08:00',
+            started: true,
+            matches: [pkgMatch(7, 3)],
+          },
+          {
+            id: 2,
+            name: 'Sàn 2',
+            start_time: '08:00',
+            started: false,
+            matches: [pkgMatch(8, 4)],
+          },
+        ],
+      });
+      model.find.mockReturnValue({ lean: async () => [record({ result })] });
+      const out = await service.getDayScores(11, 1);
+      expect(competition.dayPackage).toHaveBeenCalledWith({
+        eventId: 11,
+        day: 1,
+      });
+      expect(model.find).toHaveBeenCalledWith({ _id: { $in: [7, 8] } });
+      expect(out).toMatchObject({
+        eventName: 'Giải X',
+        day: 1,
+        date: '2026-12-12',
+      });
+      expect(out.matches.map((m) => [m.slot, m.bout, m.rounds.length])).toEqual(
+        [
+          ['Sàn 1', 3, 2],
+          ['Sàn 2', 4, 0],
+        ],
+      );
+      expect(out.matches[0].result).toEqual(result);
+      expect(out.matches[1].result).toBeNull();
+    });
+
+    it('getDayScores: ngày không có trận thì không hỏi Mongo', async () => {
+      competition.dayPackage.mockResolvedValue({
+        event_id: 11,
+        event_name: 'X',
+        day: 2,
+        date: '2026-12-13',
+        published_at: null,
+        slots: [],
+      });
+      expect((await service.getDayScores(11, 2)).matches).toEqual([]);
+      expect(model.find).not.toHaveBeenCalled();
     });
   });
 });

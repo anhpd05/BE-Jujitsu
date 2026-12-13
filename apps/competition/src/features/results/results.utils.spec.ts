@@ -1,6 +1,8 @@
 import type { IMedalMatch } from '../athlete-profiles/types/athlete-profiles.types';
 import {
   buildResults,
+  rankByBtcPoints,
+  type IMedalAdjustmentInput,
   type IResultCategory,
   type IResultPerson,
 } from './results.utils';
@@ -70,12 +72,13 @@ describe('buildResults', () => {
     expect(p.categoryId).toBe(7);
     expect(p.ageGroup).toBe('O18');
     expect(p.gold).toEqual({
+      registrationId: 14,
       name: 'Dũng',
       unit: 'CLB 3',
       unitId: 3,
       year: '1999',
     });
-    expect(p.silver.name).toBe('An');
+    expect(p.silver?.name).toBe('An');
     expect(p.bronze.map((b) => b.name).sort()).toEqual(['Bình', 'Chi']);
   });
 
@@ -151,7 +154,7 @@ describe('buildResults', () => {
     );
     const p = r.podiums[0];
     expect(p.roundRobin).toBe(true);
-    expect([p.gold.name, p.silver.name, p.bronze[0].name]).toEqual([
+    expect([p.gold?.name, p.silver?.name, p.bronze[0].name]).toEqual([
       'An',
       'Bình',
       'Chi',
@@ -163,7 +166,133 @@ describe('buildResults', () => {
       [category({ id: 7, matches: finishedKo })],
       new Map([[14, person('Dũng', 3)]]),
     );
-    expect(r.podiums[0].silver.name).toBe('Hồ sơ #11');
+    expect(r.podiums[0].silver?.name).toBe('Hồ sơ #11');
     expect(r.tally.map((t) => t.name)).toEqual(['CLB 3']);
+  });
+});
+
+// Điều chỉnh của BTC: mặc định được xét, không điểm, không quyết định.
+const adjust = (
+  registrationId: number,
+  over: Partial<IMedalAdjustmentInput> = {},
+): IMedalAdjustmentInput => ({
+  registrationId,
+  eligible: true,
+  btcPoints: null,
+  decision: null,
+  ...over,
+});
+
+// Vòng tròn 11, 12, 13 đã đấu xong: 11 thắng 2, 12 thắng 1, 13 thua cả hai.
+const roundRobin = [
+  match(1, 1, 11, 12, 'RED'),
+  match(2, 2, 11, 13, 'RED'),
+  match(3, 3, 12, 13, 'RED'),
+];
+
+describe('buildResults với điều chỉnh của BTC', () => {
+  it('không xét huy chương: ô vàng để trống, người khác không được đôn lên, tổng sắp bỏ huy chương đó', () => {
+    const r = buildResults(
+      [
+        category({
+          id: 7,
+          matches: finishedKo,
+          adjustments: [adjust(14, { eligible: false })],
+        }),
+      ],
+      people,
+    );
+    const p = r.podiums[0];
+    expect(p.gold).toBeNull();
+    expect(p.silver?.name).toBe('An');
+    expect(r.tally.find((t) => t.unitId === 3)).toBeUndefined();
+  });
+
+  it('quyết định không trao cũng bỏ trống ô; miễn trừ (WAIVED) không đổi kết quả', () => {
+    const r = buildResults(
+      [
+        category({
+          id: 7,
+          matches: finishedKo,
+          adjustments: [
+            adjust(12, { decision: 'NONE' }),
+            adjust(11, { decision: 'WAIVED' }),
+          ],
+        }),
+      ],
+      people,
+    );
+    const p = r.podiums[0];
+    expect(p.silver?.name).toBe('An');
+    expect(p.bronze.map((b) => b.name)).toEqual(['Chi']);
+  });
+
+  it('hạng mục chưa đấu xong thì vẫn chưa có bục dù có điều chỉnh', () => {
+    const r = buildResults(
+      [
+        category({
+          id: 7,
+          matches: [match(1, 1, 11, 12, 'RED'), match(3, 2, 11, null, null)],
+          adjustments: [adjust(11, { eligible: false })],
+        }),
+      ],
+      people,
+    );
+    expect(r.podiums).toEqual([]);
+  });
+
+  it('vòng tròn: điểm BTC xếp lại hạng', () => {
+    const r = buildResults(
+      [
+        category({
+          id: 9,
+          bracketType: 'ROUND_ROBIN',
+          matches: roundRobin,
+          adjustments: [
+            adjust(11, { btcPoints: 5 }),
+            adjust(12, { btcPoints: 9 }),
+            adjust(13, { btcPoints: 7 }),
+          ],
+        }),
+      ],
+      people,
+    );
+    const p = r.podiums[0];
+    expect([p.gold?.name, p.silver?.name, p.bronze[0].name]).toEqual([
+      'Bình',
+      'Chi',
+      'An',
+    ]);
+  });
+});
+
+describe('rankByBtcPoints', () => {
+  const medals = new Map([
+    [11, 'GOLD' as const],
+    [12, 'SILVER' as const],
+    [13, 'BRONZE' as const],
+  ]);
+
+  it('bằng điểm thì giữ thứ tự theo kết quả thi đấu', () => {
+    const ranked = rankByBtcPoints(medals, 'ROUND_ROBIN', [
+      adjust(13, { btcPoints: 4 }),
+      adjust(12, { btcPoints: 4 }),
+      adjust(11, { btcPoints: 1 }),
+    ]);
+    expect([...ranked]).toEqual([
+      [12, 'GOLD'],
+      [13, 'SILVER'],
+      [11, 'BRONZE'],
+    ]);
+  });
+
+  it('loại trực tiếp hoặc không có điểm thì giữ nguyên', () => {
+    const points = [adjust(13, { btcPoints: 9 })];
+    expect(rankByBtcPoints(medals, 'SINGLE_ELIMINATION', points)).toEqual(
+      medals,
+    );
+    expect(rankByBtcPoints(medals, 'ROUND_ROBIN', [adjust(13)])).toEqual(
+      medals,
+    );
   });
 });

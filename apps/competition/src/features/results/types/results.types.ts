@@ -1,14 +1,15 @@
 import type { CategoryGender } from '../../categories/entities/category.entity';
 
-// Một người nhận huy chương: tên, đơn vị (CLB), id đơn vị và năm sinh ('' khi chưa có ngày sinh).
+// Một người nhận huy chương: id hồ sơ, tên, đơn vị (CLB), id đơn vị và năm sinh ('' khi chưa có ngày sinh).
 export interface IMedalist {
+  registrationId: number;
   name: string;
   unit: string;
   unitId: number;
   year: string;
 }
 
-// Bục trao giải của một hạng mục đã đấu xong: một vàng, một bạc, 1–2 đồng.
+// Bục trao giải của một hạng mục đã đấu xong: một vàng, một bạc, 1–2 đồng. null = BTC không trao ô đó.
 export interface IPodium {
   categoryId: number;
   name: string;
@@ -17,8 +18,8 @@ export interface IPodium {
   gender: CategoryGender | null;
   ageGroup: string;
   roundRobin: boolean;
-  gold: IMedalist;
-  silver: IMedalist;
+  gold: IMedalist | null;
+  silver: IMedalist | null;
   bronze: IMedalist[];
 }
 

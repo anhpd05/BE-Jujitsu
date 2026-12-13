@@ -93,4 +93,11 @@ export class AdminMatchScoresController {
   ) {
     return this.matches.lookupScores(params.eventId, query.bout);
   }
+
+  // Toàn bộ phiếu điểm của một ngày đã công bố, cho file xuất "Lịch sử điểm". Hai tham số đường dẫn kiểm như gói ngày.
+  @AdminRoute('MATCH_SCORES_EXPORT')
+  @Get('events/:eventId/scores/days/:day')
+  dayScores(@Param() params: DayPackageQueryDto) {
+    return this.matches.getDayScores(params.eventId, params.day);
+  }
 }

@@ -1,6 +1,7 @@
-import { Controller, Get, Param } from '@nestjs/common';
+import { Body, Controller, Get, Param, Put } from '@nestjs/common';
 import { AdminRoute, Public } from '@org/guards/auth.guard';
 import { ParseDbIdPipe } from '../../common/db-id.pipe';
+import { SaveMedalAdjustmentsDto } from './dto/save-medal-adjustments.dto';
 import { ResultsService } from './results.service';
 import type { IEventResults, IMedalist } from './types/results.types';
 
@@ -28,14 +29,47 @@ export class AdminResultsController {
   async getResults(@Param('eventId', ParseDbIdPipe) eventId: number) {
     return toResultsResponse(await this.results.getResults(eventId));
   }
+
+  // Điều chỉnh huy chương đã lưu của hạng mục (chỉ dòng khác mặc định).
+  @AdminRoute('RESULTS_MEDALS_DETAIL')
+  @Get('categories/:id/medals')
+  async getMedals(@Param('id', ParseDbIdPipe) id: number) {
+    const rows = await this.results.getMedalAdjustments(id);
+    return rows.map((r) => ({
+      registration_id: r.registrationId,
+      eligible: r.eligible,
+      btc_points: r.btcPoints,
+      decision: r.decision,
+    }));
+  }
+
+  // Ghi đè điều chỉnh huy chương của hạng mục; bục và tổng sắp tính lại ngay ở lần đọc kết quả sau.
+  @AdminRoute('RESULTS_MEDALS_UPDATE')
+  @Put('categories/:id/medals')
+  async saveMedals(
+    @Param('id', ParseDbIdPipe) id: number,
+    @Body() dto: SaveMedalAdjustmentsDto,
+  ) {
+    await this.results.saveMedalAdjustments(
+      id,
+      dto.rows.map((r) => ({
+        registrationId: r.registration_id,
+        eligible: r.eligible,
+        btcPoints: r.btc_points,
+        decision: r.decision,
+      })),
+    );
+  }
 }
 
-const toMedalistResponse = (m: IMedalist) => ({
-  name: m.name,
-  unit: m.unit,
-  unit_id: m.unitId,
-  year: m.year,
-});
+const toMedalistResponse = (m: IMedalist | null) =>
+  m && {
+    registration_id: m.registrationId,
+    name: m.name,
+    unit: m.unit,
+    unit_id: m.unitId,
+    year: m.year,
+  };
 
 // Đổi kết quả sang response (snake_case).
 export function toResultsResponse(r: IEventResults) {
@@ -51,7 +85,7 @@ export function toResultsResponse(r: IEventResults) {
       round_robin: p.roundRobin,
       gold: toMedalistResponse(p.gold),
       silver: toMedalistResponse(p.silver),
-      bronze: p.bronze.map(toMedalistResponse),
+      bronze: p.bronze.map((m) => toMedalistResponse(m)),
     })),
     tally: r.tally.map((t) => ({
       unit_id: t.unitId,
