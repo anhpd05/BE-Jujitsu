@@ -665,6 +665,35 @@ export const ALL_PERMISSIONS = {
     name: 'Xem kết quả và tổng sắp huy chương của giải',
     requires: ['EVENTS_LIST', 'MATCHES_LIST'],
   },
+  RESULTS_MEDALS_DETAIL: {
+    appService: 'competition',
+    module: 'results',
+    method: 'GET',
+    path: '/competition/admin/categories/:id/medals',
+    name: 'Xem điều chỉnh huy chương của hạng mục',
+    requires: [
+      'RESULTS_LIST',
+      'BRACKETS_DETAIL',
+      'CATEGORIES_LIST',
+      'EVENTS_LIST',
+      'MATCHES_LIST',
+    ],
+  },
+  RESULTS_MEDALS_UPDATE: {
+    appService: 'competition',
+    module: 'results',
+    method: 'PUT',
+    path: '/competition/admin/categories/:id/medals',
+    name: 'Điều chỉnh huy chương và phân hạng',
+    requires: [
+      'RESULTS_MEDALS_DETAIL',
+      'RESULTS_LIST',
+      'BRACKETS_DETAIL',
+      'CATEGORIES_LIST',
+      'EVENTS_LIST',
+      'MATCHES_LIST',
+    ],
+  },
   SCHEDULES_DAYS: {
     appService: 'competition',
     module: 'schedules',
@@ -779,7 +808,11 @@ export const ALL_PERMISSIONS = {
     method: 'POST',
     path: '/competition/admin/matches/:matchId/referee-draw',
     name: 'Bốc thăm giám định tại trận',
-    requires: ['REFEREE_ASSIGNMENTS_VIEW', 'EVENTS_LIST', 'EVENT_REFEREES_LIST'],
+    requires: [
+      'REFEREE_ASSIGNMENTS_VIEW',
+      'EVENTS_LIST',
+      'EVENT_REFEREES_LIST',
+    ],
   },
   VIDEOS_LIST: {
     appService: 'competition',
@@ -1180,6 +1213,19 @@ export const ALL_PERMISSIONS = {
     path: '/scoring/admin/events/:eventId/scores',
     name: 'Xem phiếu điểm của trận',
     requires: ['MATCHES_LIST', 'EVENTS_LIST'],
+  },
+  MATCH_SCORES_EXPORT: {
+    appService: 'scoring',
+    module: 'matches',
+    method: 'GET',
+    path: '/scoring/admin/events/:eventId/scores/days/:day',
+    name: 'Xuất lịch sử điểm của ngày thi đấu',
+    requires: [
+      'MATCH_SCORES_VIEW',
+      'SCHEDULES_DAYS',
+      'MATCHES_LIST',
+      'EVENTS_LIST',
+    ],
   },
 } as const satisfies Record<string, IPermissionDef>;
 

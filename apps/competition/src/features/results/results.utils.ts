@@ -9,6 +9,7 @@ import type {
   IMedalMatch,
   Medal,
 } from '../athlete-profiles/types/athlete-profiles.types';
+import type { MedalDecision } from './entities/medal-adjustment.entity';
 import type {
   IEventResults,
   IMedalTallyRow,
@@ -28,6 +29,16 @@ export interface IResultCategory {
   type: CategoryType;
   bracketType: BracketType;
   matches: readonly IMedalMatch[];
+  // Điều chỉnh huy chương BTC đã lưu cho hạng mục; không có thì tính thuần theo trận.
+  adjustments?: readonly IMedalAdjustmentInput[];
+}
+
+// Một dòng điều chỉnh huy chương của BTC (xem entity MedalAdjustment).
+export interface IMedalAdjustmentInput {
+  registrationId: number;
+  eligible: boolean;
+  btcPoints: number | null;
+  decision: MedalDecision | null;
 }
 
 // Người ra sàn (id hồ sơ có trong trận) cùng CLB của họ.
@@ -56,8 +67,16 @@ export function buildResults(
 
   const medalist = (id: number): IMedalist => {
     const p = people.get(id);
-    if (!p) return { name: `Hồ sơ #${id}`, unit: '', unitId: 0, year: '' };
+    if (!p)
+      return {
+        registrationId: id,
+        name: `Hồ sơ #${id}`,
+        unit: '',
+        unitId: 0,
+        year: '',
+      };
     return {
+      registrationId: id,
       name: p.fullName,
       unit: p.clubName,
       unitId: p.clubId,
@@ -94,12 +113,20 @@ export function buildResults(
       unsupported.push({ name: c.name, why: TEAM_WHY });
       continue;
     }
-    const medals = categoryMedals(c.matches, c.bracketType);
+    const adjustments = c.adjustments ?? [];
+    const ranked = rankByBtcPoints(
+      categoryMedals(c.matches, c.bracketType),
+      c.bracketType,
+      adjustments,
+    );
+    // Chưa có vàng và bạc theo kết quả thi đấu thì hạng mục chưa xong, kể cả khi BTC đã bỏ trống ô đó.
+    const finished = (medal: Medal) => [...ranked.values()].includes(medal);
+    if (!finished('GOLD') || !finished('SILVER')) continue;
+    const medals = withoutWithheld(ranked, adjustments);
     const idsOf = (medal: Medal) =>
       [...medals].filter(([, m]) => m === medal).map(([id]) => id);
     const [gold] = idsOf('GOLD');
     const [silver] = idsOf('SILVER');
-    if (gold === undefined || silver === undefined) continue;
     const bronze = idsOf('BRONZE');
     podiums.push({
       categoryId: c.id,
@@ -109,12 +136,12 @@ export function buildResults(
       gender: c.gender,
       ageGroup: formatAgeGroup(c.ageMin, c.ageMax),
       roundRobin: c.bracketType === 'ROUND_ROBIN',
-      gold: medalist(gold),
-      silver: medalist(silver),
+      gold: gold === undefined ? null : medalist(gold),
+      silver: silver === undefined ? null : medalist(silver),
       bronze: bronze.map(medalist),
     });
-    count(gold, 'GOLD');
-    count(silver, 'SILVER');
+    if (gold !== undefined) count(gold, 'GOLD');
+    if (silver !== undefined) count(silver, 'SILVER');
     bronze.forEach((id) => count(id, 'BRONZE'));
   }
 
@@ -131,4 +158,43 @@ export function buildResults(
     unsupported,
     walkovers,
   };
+}
+
+// Vòng tròn có điểm BTC: xếp lại người có điểm theo điểm giảm dần (bằng điểm thì giữ thứ tự theo kết quả thi đấu),
+// ba người đầu nhận vàng, bạc, đồng. Loại trực tiếp, hoặc chưa đấu xong (chưa có huy chương), thì giữ nguyên.
+export function rankByBtcPoints(
+  medals: ReadonlyMap<number, Medal>,
+  bracketType: BracketType,
+  adjustments: readonly IMedalAdjustmentInput[],
+): Map<number, Medal> {
+  const scored = adjustments.filter((a) => a.btcPoints !== null);
+  if (bracketType !== 'ROUND_ROBIN' || !scored.length || !medals.size)
+    return new Map(medals);
+  const order: Medal[] = ['GOLD', 'SILVER', 'BRONZE'];
+  const place = (id: number) => {
+    const medal = medals.get(id);
+    return medal ? order.indexOf(medal) : order.length;
+  };
+  const ranked = [...scored].sort(
+    (a, b) =>
+      (b.btcPoints ?? 0) - (a.btcPoints ?? 0) ||
+      place(a.registrationId) - place(b.registrationId) ||
+      a.registrationId - b.registrationId,
+  );
+  return new Map(
+    ranked.slice(0, 3).map((a, i) => [a.registrationId, order[i]]),
+  );
+}
+
+// Bỏ huy chương của người BTC không xét hoặc quyết định không trao; ô đó để trống, người khác không được đôn lên.
+export function withoutWithheld(
+  medals: ReadonlyMap<number, Medal>,
+  adjustments: readonly IMedalAdjustmentInput[],
+): Map<number, Medal> {
+  const withheld = new Set(
+    adjustments
+      .filter((a) => !a.eligible || a.decision === 'NONE')
+      .map((a) => a.registrationId),
+  );
+  return new Map([...medals].filter(([id]) => !withheld.has(id)));
 }

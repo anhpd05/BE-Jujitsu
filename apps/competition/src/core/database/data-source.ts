@@ -13,6 +13,7 @@ import { Match } from '../../features/matches/entities/match.entity';
 import { Registration } from '../../features/registrations/entities/registration.entity';
 import { Slot } from '../../features/schedules/entities/slot.entity';
 import { WeighIn } from '../../features/weigh-in/entities/weigh-in.entity';
+import { MedalAdjustment } from '../../features/results/entities/medal-adjustment.entity';
 import { InitCompetition1763950000000 } from './1763950000000-init-competition';
 import { AlignClubsAthletesAndAddEventsCategories1795506381719 } from './1795506381719-AlignClubsAthletesAndAddEventsCategories';
 import { ClubShortNameUniqueAmongLiveClubs1795506500000 } from './1795506500000-ClubShortNameUniqueAmongLiveClubs';
@@ -37,6 +38,7 @@ import { AddWeighIns1796810295854 } from './1796810295854-AddWeighIns';
 import { AddRefereeAssignments1796832971718 } from './1796832971718-AddRefereeAssignments';
 import { RemoveRosterAndFixedRoles1796835033125 } from './1796835033125-RemoveRosterAndFixedRoles';
 import { AddProImages1796861292993 } from './1796861292993-AddProImages';
+import { AddMedalAdjustments1796900000000 } from './1796900000000-AddMedalAdjustments';
 
 export const COMPETITION_ENTITIES = [
   Club,
@@ -57,6 +59,7 @@ export const COMPETITION_ENTITIES = [
   ProRankTable,
   ProRankRow,
   WeighIn,
+  MedalAdjustment,
 ];
 
 // Theo thứ tự chạy; khai tường minh, không dùng glob vì webpack gộp code vào một file.
@@ -77,6 +80,7 @@ export const COMPETITION_MIGRATIONS = [
   AddRefereeAssignments1796832971718,
   RemoveRosterAndFixedRoles1796835033125,
   AddProImages1796861292993,
+  AddMedalAdjustments1796900000000,
 ];
 
 // Tạo DataSource (kết nối TypeORM) tới `databaseUrl`, chỉ nạp entity và migration của competition.
