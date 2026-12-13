@@ -185,7 +185,7 @@ service kiểm). Mỗi request đi qua các bước theo thứ tự (`apps/gatew
 
 ```text
 BE-Jujitsu/
-├── apps/      service NestJS (identity, gateway; competition, scoring, commerce đang phát triển)
+├── apps/      service NestJS: gateway, identity, competition, commerce, scoring, scoring-venue
 ├── libs/      thư viện dùng chung: constants, contracts, configuration, guards, decorators,
 │              interceptors, middlewares, utils, messaging
 ├── rules/     quy ước phát triển (tạo app/lib, import, task, hạ tầng Docker, kiểm tra trước commit)
@@ -197,8 +197,20 @@ Thư viện được import theo từng file, ví dụ `import { X } from '@org/
 
 ## Trạng thái
 
-Đang xây dựng nền tảng: identity đã có đăng ký/đăng nhập, JWT RS256 + JWKS, phiên Redis; gateway proxy tới identity,
-competition, commerce và có trang Swagger chung `/api/docs`. Nghiệp vụ của competition, commerce đang được phát triển.
+Đã hoàn thành toàn bộ phạm vi BTL, chạy trên VPS:
+
+- **gateway**: điểm vào duy nhất, kiểm JWT, proxy tới identity, competition, commerce, scoring; Swagger chung `/api/docs`.
+- **identity**: đăng ký, đăng nhập, JWT RS256 + JWKS, phiên Redis; tài khoản nội bộ, người dùng, vai trò, phân quyền,
+  nhiệm vụ.
+- **competition**: CLB, VĐV, loại hình, giải, hạng mục, đăng ký, sơ đồ thi đấu, trận và kết quả chính thức, lịch theo
+  sàn, cân, huy chương và điều chỉnh huy chương, trọng tài và phân công, video, thông báo (gửi đẩy FCM), nhánh PRO,
+  tải ảnh lên Cloudinary, route công khai cho fan (giải, hạng mục, lịch, sơ đồ, kết quả, hồ sơ VĐV).
+- **commerce**: cửa hàng (sản phẩm, giỏ hàng, đơn hàng), thanh toán SePay (IPN, giữ hàng 15 phút, hoàn tiền).
+- **scoring** (vai writer): kênh V cho laptop sân, mở trận qua S1, chốt kết quả qua E1, tra phiếu điểm cho CMS.
+- **scoring-venue**: chấm điểm tại sân qua LAN (Socket.IO, Redis, đồng hồ, PIN), đồng bộ lên cloud khi có mạng.
+
+Hướng mở rộng (đã có trong thiết kế ở mục Tổng quan, nằm ngoài phạm vi BTL): bán vé theo ngày thi đấu và soát vé QR;
+vai live của scoring phát điểm trực tiếp cho người xem.
 
 ## Đóng góp
 
