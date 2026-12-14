@@ -12,7 +12,7 @@ gọi mạng trong lúc chấm mà xếp vào outbox; `OutboxService` gửi dầ
 | `timers.service.ts`      | Lệnh `timer_*`, `takedown_*`, `break_*`, `medical_*`, hẹn giờ hết hiệp / takedown / nghỉ, khôi phục khi khởi động lại; hàm thuần đồng hồ ở cuối |
 | `judges.service.ts`      | Tạo PIN, `submit_pin`, duyệt / từ chối / gỡ ghế, phiên ghế                                                                                      |
 | `scores.service.ts`      | `score_update/submit/reopen`; `computeDerived` và luật phiếu của MMA ở cuối file                                                                |
-| `matches.controller.ts`  | `POST /matches/:id/open`, `GET /outbox`, `POST /outbox/retry`                                                                                   |
+| `matches.controller.ts`  | `POST /matches/:id/open`, `POST /matches/:id/leave`, `POST /event`, `GET /outbox`, `POST /outbox/retry`                                         |
 | `outbox.service.ts`      | Vòng gửi outbox lên writer (`OUTBOX_SEND=on`): thứ tự, gửi lại, dừng hàng khi bị từ chối                                                        |
 | `judges.controller.ts`   | `POST /pins`                                                                                                                                    |
 | `matches.gateway.ts`     | Socket: xác thực vai, phát `state`, nhận mọi lệnh                                                                                               |
@@ -28,6 +28,7 @@ Khóa đặt theo mẫu của hệ MMA (`Docs/core-cham-diem.md` mục 4.2), pre
 | Khóa                                       | Kiểu         | Nội dung                                                                                                                                                                                                                                                                                       |
 | ------------------------------------------ | ------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `venue:slot:match`                         | STRING       | Id trận sàn đang chấm (một trận mỗi laptop)                                                                                                                                                                                                                                                    |
+| `venue:seats:carry`                        | STRING JSON  | Ghế giám định còn phiên chờ trận mở kế (ghi khi rời sàn, xóa khi mở trận hoặc đổi giải)                                                                                                                                                                                                        |
 | `venue:match:<id>:detail`                  | HASH         | `status` LIVE/ENDED, `current_round` (hiệp chấm điểm, tăng khi duyệt), `timer_round` (hiệp đồng hồ, tăng khi hết giờ), `max_round`, `has_ot`, `ot_round`, `judges` (JSON `[{judgeId, position, pin, name}]`); venue thêm `open_id`, `result` (JSON kết quả)                                    |
 | `venue:match:<id>:R:<r>:timer`             | STRING JSON  | Đồng hồ hiệp r: `status`, `round`, `mainTimer`, `takedown`, `breakTimer {isRunning, durationSeconds, lastStartedAt, visible, frozenRemaining}` (JSON cũ thiếu `visible`, `frozenRemaining` đọc là `false`, `null`)                                                                             |
 | `venue:match:<id>:medical`                 | STRING JSON  | `medicalRed`, `medicalBlue` (quỹ 180 giây mỗi góc, cả trận), `medicalBoth` (không `accumulated`; JSON cũ thiếu thì dựng mặc định)                                                                                                                                                              |
@@ -37,7 +38,7 @@ Khóa đặt theo mẫu của hệ MMA (`Docs/core-cham-diem.md` mục 4.2), pre
 | `venue:pin:<pin>`                          | HASH, 5 phút | `judgeId`; PIN dùng một lần (đọc xong là xoá)                                                                                                                                                                                                                                                  |
 | `venue:pin-pending:<token>`                | HASH, 5 phút | `judgeId`, `pincode`, `position`, `socketId`, `requestedAt` (venue thêm)                                                                                                                                                                                                                       |
 | `venue:judge-session:<judgeId>`            | HASH, 24 giờ | `judgeId`, `matchId`, `position`; token socket của giám định chính là judgeId                                                                                                                                                                                                                  |
-| `venue:outbox`                             | LIST         | Lệnh chờ gửi writer, đầu hàng gửi trước: `open` (OpenMatchDto), `round` (SaveRoundDto), `finish` (FinishMatchDto); chỉ `OutboxService` bỏ lệnh khỏi đầu hàng                                                                                                                                   |
+| `venue:outbox`                             | LIST         | Lệnh chờ gửi writer, đầu hàng gửi trước: `open` (OpenMatchDto), `round` (SaveRoundDto), `finish` (FinishMatchDto), `abort` (AbortMatchDto); chỉ `OutboxService` bỏ lệnh khỏi đầu hàng                                                                                                          |
 | `venue:outbox:error`                       | STRING       | Lý do writer từ chối lệnh đầu hàng (4xx), ví dụ `Kết quả trận 24 bị cloud từ chối (409 RESULT_ALREADY_RECORDED)`; còn khóa này thì hàng dừng                                                                                                                                                   |
 
 Đồng hồ lưu mốc như MMA: `{durationSeconds, lastStartedAt (epoch ms, chỉ có khi chạy), accumulated}`; còn lại =
@@ -47,13 +48,15 @@ accumulated`, `t0 = lastStartedAt` khi chạy) để màn hình không phải đ
 
 ## API
 
-| Method | Path                          | Ai gọi                                        |
-| ------ | ----------------------------- | --------------------------------------------- |
-| POST   | `/api/venue/matches/:id/open` | FE bàn TTC (`x-desk-token`)                   |
-| GET    | `/api/venue/outbox`           | FE bàn TTC, người kiểm (curl)                 |
-| POST   | `/api/venue/outbox/retry`     | FE bàn TTC (`x-desk-token`), nút "Gửi lại"    |
-| POST   | `/api/venue/pins`             | FE bàn TTC (`x-desk-token`): `{pin, judgeId}` |
-| WS     | `/socket.io` (origin venue)   | Mọi tab: `auth {role, token}`                 |
+| Method | Path                           | Ai gọi                                             |
+| ------ | ------------------------------ | -------------------------------------------------- |
+| POST   | `/api/venue/matches/:id/open`  | FE bàn TTC (`x-desk-token`)                        |
+| POST   | `/api/venue/matches/:id/leave` | FE bàn TTC (`x-desk-token`): Rời sàn               |
+| POST   | `/api/venue/event`             | FE bàn TTC (`x-desk-token`): `{eventId}`, Tải lịch |
+| GET    | `/api/venue/outbox`            | FE bàn TTC, người kiểm (curl)                      |
+| POST   | `/api/venue/outbox/retry`      | FE bàn TTC (`x-desk-token`), nút "Gửi lại"         |
+| POST   | `/api/venue/pins`              | FE bàn TTC (`x-desk-token`): `{pin, judgeId}`      |
+| WS     | `/socket.io` (origin venue)    | Mọi tab: `auth {role, token}`                      |
 
 Socket: vai `desk` (bàn, Tablet) cần token bàn còn hạn; `judge` cần token = judgeId có phiên ghế; `pending` (máy giám
 định đang nhập PIN) và `display` không cần (venue chỉ nghe 127.0.0.1). Sai thì server phát `auth_error {code}` rồi ngắt.
@@ -137,6 +140,17 @@ nửa số giám định.
 
 - Mở trận ghi `detail`, `R:1:timer`, `medical`, `audit`, `slot:match` và đúng một lệnh `open` (body đúng
   `OpenMatchDto` của writer) trong một MULTI; trận từng mở trên laptop thì xoá `score:live` và đồng hồ các hiệp cũ.
+- Rời sàn (`leave`): chỉ khi trận trên sàn đang LIVE và chưa duyệt hiệp nào (`score:live` rỗng), không thì 409
+  `NO_MATCH_OPEN`, `STALE_COMMAND` (không đúng trận trên sàn), `MATCH_ENDED`, `MATCH_HAS_APPROVED_ROUNDS`. Trong một
+  MULTI xóa mọi khóa `venue:match:<id>:*` của trận (phiếu chưa duyệt, đồng hồ, y tế, nhật ký) và `slot:match`, ghi ghế còn phiên vào
+  `venue:seats:carry`, xếp lệnh `abort`; competition trả trận về `SCHEDULED`.
+- Chọn giải (`switchEvent`, `POST /event`): từ chối khi đang có lần tải khác (`EVENT_SWITCH_IN_PROGRESS`), còn trận
+  LIVE (`ANOTHER_MATCH_OPEN`), hàng outbox đang dừng (`OUTBOX_STOPPED`) hoặc còn lệnh (`OUTBOX_PENDING`). Đổi sang giải
+  khác thì bỏ ghế chờ và con trỏ sàn (trận đã xong trên sàn); tải lại cùng giải thì giữ ghế chờ.
+- PIN và yêu cầu ghép của giải cũ: judgeId mang đầu `ju_T_<eventId>_` của giải lúc tạo; sau khi đổi giải, `submit_pin`
+  với PIN cũ → `PIN_INVALID`, bàn duyệt yêu cầu cũ → `PENDING_NOT_FOUND`, và `readPending` ẩn yêu cầu đó khỏi bàn.
+- Mở trận lấy ghế đi theo từ trận đã xong trên sàn hoặc từ `venue:seats:carry` (ghế hết phiên không đi theo); mở trận
+  xóa `venue:seats:carry`.
 - Mở lại đúng trận đang chấm → trả trạng thái cũ, không thêm lệnh. Đang chấm dở trận khác → 409 `ANOTHER_MATCH_OPEN`
   (trận đó đã ENDED thì được thay). Trận đã đấu (kể cả đã ghi kết quả trên laptop, SET `venue:match:ended`), BYE, chưa
   đủ hai góc → 409 `MATCH_NOT_OPENABLE`; không có trong gói → 404 `MATCH_NOT_IN_DAY_PACKAGE`.

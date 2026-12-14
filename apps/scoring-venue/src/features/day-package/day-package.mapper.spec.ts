@@ -4,13 +4,16 @@ import type {
   ScoringMatchStatus,
 } from '@org/messaging/scoring-competition.contract';
 import {
+  findDayOfMatch,
   findMatch,
   findNextPackageMatch,
   findPackageMatch,
   markEnded,
   nextInQueue,
   toMatCards,
+  toVenueContext,
 } from './day-package.mapper';
+import type { IEventPackage } from './event-package.types';
 
 // Trận nhỏ đủ trường gói ngày; góc đỏ có thể chưa biết người để kiểm state 'tbd'.
 function buildMatch(
@@ -185,5 +188,35 @@ describe('findPackageMatch', () => {
       round_seconds: 180,
     });
     expect(findPackageMatch(dayPackage, 99)).toBeNull();
+  });
+});
+
+describe('findDayOfMatch, toVenueContext', () => {
+  // Lịch 2 ngày: ngày 1 sàn id 1 có trận 11; ngày 2 sàn id 2 có trận 21.
+  const eventPackage: IEventPackage = {
+    event_id: 10,
+    event_name: 'Giải thử',
+    published_at: null,
+    days: [
+      {
+        day: 1,
+        date: '2026-12-09',
+        slots: [{ id: 1, matches: [{ id: 11 }] }],
+      },
+      {
+        day: 2,
+        date: '2026-12-10',
+        slots: [{ id: 2, matches: [{ id: 21 }] }],
+      },
+    ] as unknown as IDayPackage[],
+  };
+
+  it('findDayOfMatch trả gói ngày chứa trận; không có trận thì null', () => {
+    expect(findDayOfMatch(eventPackage, 21)?.day).toBe(2);
+    expect(findDayOfMatch(eventPackage, 99)).toBeNull();
+  });
+
+  it('toVenueContext liệt kê các ngày theo thứ tự trong lịch', () => {
+    expect(toVenueContext(eventPackage).days.map((d) => d.day)).toEqual([1, 2]);
   });
 });

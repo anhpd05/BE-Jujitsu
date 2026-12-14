@@ -2,16 +2,16 @@
 
 Laptop đặt ở sân chạy `scoring-venue` (NestJS + Socket.IO) với Redis local. Bàn trọng tài chính, Tablet đồng hồ, máy
 giám định J1–J3 và màn chiếu Display 1–3 nối vào laptop qua LAN; mất Internet vẫn chấm trọn trận. Lệnh lên cloud
-(`open`, `round`, `finish`) xếp vào outbox trong Redis, có mạng thì gửi dần lên writer
+(`open`, `round`, `finish`, `abort` khi bàn rời sàn) xếp vào outbox trong Redis, có mạng thì gửi dần lên writer
 ([api-scoring.md](api-scoring.md) mục 2, kênh V); writer lưu phiếu vào Mongo `match_scores` và phát E1 để
 `competition` chốt trận.
 
 Có hai cách chạy, cùng code, khác biến môi trường:
 
-| Cách               | Dùng khi                                        | Máy chấm nối vào                              | Gói ngày                                   |
-| ------------------ | ----------------------------------------------- | --------------------------------------------- | ------------------------------------------ |
-| Laptop sân (mục 1) | Thi đấu thật, phải chấm tiếp khi mất Internet   | Wi-Fi/router chung với laptop                 | File do `pull` kéo về (`DAY_PACKAGE_FILE`) |
-| VPS (mục 7)        | Demo, test tay: chỉ cần Internet (4G cũng được) | `https://anhpddev.com` → `venue.anhpddev.com` | Venue tự kéo lúc khởi động (`EVENT_DAY`)   |
+| Cách               | Dùng khi                                        | Máy chấm nối vào                              | Gói ngày                                                                        |
+| ------------------ | ----------------------------------------------- | --------------------------------------------- | ------------------------------------------------------------------------------- |
+| Laptop sân (mục 1) | Thi đấu thật, phải chấm tiếp khi mất Internet   | Wi-Fi/router chung với laptop                 | File do `pull` kéo về (`DAY_PACKAGE_FILE`), hoặc nút "Tải lịch" khi có Internet |
+| VPS (mục 7)        | Demo, test tay: chỉ cần Internet (4G cũng được) | `https://anhpddev.com` → `venue.anhpddev.com` | Bàn chọn giải ở màn Chọn sàn (nút "Tải lịch"), venue kéo mọi ngày               |
 
 Hợp đồng đầy đủ (khóa Redis, sự kiện socket, payload, mã lỗi, luật đồng hồ và phiếu):
 [apps/scoring-venue/src/features/matches/context.md](../apps/scoring-venue/src/features/matches/context.md); gói ngày:
@@ -27,8 +27,8 @@ Hợp đồng đầy đủ (khóa Redis, sự kiện socket, payload, mã lỗi,
    ```
 
 2. Chép `apps/scoring-venue/.env.example` thành `apps/scoring-venue/.env`, điền theo chú thích trong file:
-   `VENUE_API_KEY` (khóa kênh V, không in, không đưa xuống FE), `VENUE_DESK_CODE` (mã bàn), `EVENT_ID`,
-   `DAY_PACKAGE_FILE`, `OUTBOX_SEND`, `CORS_ORIGIN` (một hoặc nhiều origin cách nhau dấu phẩy), `HOST`.
+   `VENUE_API_KEY` (khóa kênh V, không in, không đưa xuống FE), `VENUE_DESK_CODE` (mã bàn), `EVENT_ID` (chỉ cần khi có
+   `DAY_PACKAGE_FILE`), `DAY_PACKAGE_FILE`, `OUTBOX_SEND`, `CORS_ORIGIN` (một hoặc nhiều origin cách nhau dấu phẩy), `HOST`.
 3. Kéo gói ngày từ writer production (cần Internet, làm trước giờ thi đấu; BTC công bố lại lịch thì kéo lại):
 
    ```bash
@@ -63,12 +63,12 @@ Trước khi chuyển `off` → `on`: hàng còn lệnh thử thì xoá bằng `
 
 ## 3. Lệnh tiện ích
 
-| Lệnh                                                        | Việc                                                                                                                                      |
-| ----------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------- |
-| `node scripts/scoring-venue-local.mjs pull <eventId> <day>` | Kéo gói ngày về file JSON (mặc định `apps/scoring-venue/data/day-package-<eventId>-<day>.json`, đổi bằng `OUT=`)                          |
-| `node scripts/scoring-venue-local.mjs reset`                | Xoá trận đang chấm, mọi khóa `venue:match:*`, PIN, phiên giám định, outbox (giữ phiên bàn); từ chối khi `OUTBOX_SEND=on` mà hàng còn lệnh |
-| `node scripts/scoring-venue-local.mjs outbox [skip]`        | In hàng chờ và lỗi đang dừng hàng; `skip` bỏ lệnh đầu hàng mà cloud từ chối hẳn, rồi bàn bấm "Gửi lại"                                    |
-| `GET /api/venue/outbox`                                     | `{pending, error, items}` của hàng chờ                                                                                                    |
+| Lệnh                                                        | Việc                                                                                                                                                                   |
+| ----------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `node scripts/scoring-venue-local.mjs pull <eventId> <day>` | Kéo gói ngày về file JSON (mặc định `apps/scoring-venue/data/day-package-<eventId>-<day>.json`, đổi bằng `OUT=`)                                                       |
+| `node scripts/scoring-venue-local.mjs reset`                | Xoá trận đang chấm, ghế chờ `venue:seats:carry`, mọi khóa `venue:match:*`, PIN, phiên giám định, outbox (giữ phiên bàn); từ chối khi `OUTBOX_SEND=on` mà hàng còn lệnh |
+| `node scripts/scoring-venue-local.mjs outbox [skip]`        | In hàng chờ và lỗi đang dừng hàng; `skip` bỏ lệnh đầu hàng mà cloud từ chối hẳn, rồi bàn bấm "Gửi lại"                                                                 |
+| `GET /api/venue/outbox`                                     | `{pending, error, items}` của hàng chờ                                                                                                                                 |
 
 ## 4. Luồng một trận
 
@@ -93,6 +93,18 @@ sequenceDiagram
 `medical_*`, tên lệnh như MMA). Ghi kết quả xong bàn gọi `next_match`: trận kế đủ hai góc đầu tiên trong sàn được mở,
 ghế giám định còn phiên chép sang; hết trận thì ack `next: null`.
 
+**Rời sàn:** trận vừa mở (kể cả trận `next_match` tự mở) chưa duyệt hiệp nào thì bàn bấm "Rời sàn" (`POST
+/matches/:id/leave`): venue xóa trận khỏi Redis, gửi `abort` lên writer (competition trả trận về `SCHEDULED`), ghế
+giám định còn phiên chờ ở `venue:seats:carry` và đi theo sang trận mở kế. Đã duyệt hiệp → 409
+`MATCH_HAS_APPROVED_ROUNDS`, phải chấm hết trận. Quay lại sàn cũ: thẻ sàn hiện trận chờ đấu kế tiếp.
+
+**Chọn giải:** `POST /event {eventId}` (cần `x-desk-token`): venue đọc lịch công khai của giải để biết ngày nào
+có trận (giải ẩn → 404 `EVENT_NOT_FOUND`), rồi kéo gói các ngày đó từ writer cùng lúc (cả lần tối đa 8 giây); ngày
+writer báo chưa công bố bỏ qua.
+Từ chối khi đang có lần tải khác (`EVENT_SWITCH_IN_PROGRESS`), còn trận đang chấm (`ANOTHER_MATCH_OPEN`), hàng lên
+cloud đang dừng (`OUTBOX_STOPPED`) hoặc còn lệnh (`OUTBOX_PENDING`). Đổi sang giải khác thì ghế chờ và trận đã xong trên
+sàn bị bỏ: giám định phải ghép PIN lại (PIN và yêu cầu ghép tạo ở giải cũ bị từ chối).
+
 ## 5. Nghiệm thu đã chạy
 
 Giải 10 và 14 dưới đây là giải thử, đã xoá khi dọn dữ liệu ngày 10/12/2026.
@@ -107,8 +119,13 @@ Giải 10 và 14 dưới đây là giải thử, đã xoá khi dọn dữ liệu
 
 - Writer ghi theo thứ tự lệnh đến, không theo phiên bản: phiếu hiệp gửi lại sau khi quá giờ chờ có thể tới writer sau
   bản bàn vừa sửa cùng hiệp và đè lên. Sửa cần số phiên bản phía writer.
-- Một laptop một sàn, một process (hàng ghi tuần tự trong RAM). Venue trên VPS cũng chỉ một container, một giải, một
-  ngày.
+- Một laptop một sàn, một process (hàng ghi tuần tự trong RAM). Venue trên VPS cũng chỉ một container: một giải (mọi ngày đã công bố), một trận
+  một lúc.
+- Chỉ giải công khai đã công bố lịch mới tải được (lịch công khai trả 404 cho giải ẩn).
+- `OUTBOX_SEND=off`: outbox không bao giờ rỗng nên đổi giải bị `OUTBOX_PENDING`; chạy
+  `node scripts/scoring-venue-local.mjs reset` trước.
+- Hàng lên cloud đang dừng (lệnh bị writer từ chối): đổi giải bị `OUTBOX_STOPPED` tới khi bàn "Gửi lại" thành công
+  hoặc kỹ thuật bỏ lệnh (`outbox skip`).
 - Venue trên VPS mở ra Internet; `/desk/login` chưa giới hạn số lần thử, nên `VENUE_DESK_CODE` trên VPS phải là chuỗi
   ngẫu nhiên dài (≥ 16 ký tự).
 
@@ -116,7 +133,8 @@ Giải 10 và 14 dưới đây là giải thử, đã xoá khi dọn dữ liệu
 
 Service `scoring-venue` và `venue-redis` (AOF, volume `venue-redis-data`) trong `docker-compose.apps.yml`, deploy cùng
 5 service kia khi push `main` (image `ghcr.io/anhpd05/be-jujitsu-scoring-venue`). Venue gọi writer trong mạng nội bộ
-(`http://scoring:3005/api/scoring/venue`), `OUTBOX_SEND=on`: phiếu và kết quả lên writer thật.
+(`http://scoring:3005/api/scoring/venue`), `OUTBOX_SEND=on`: phiếu và kết quả lên writer thật; danh sách ngày lấy từ
+`COMPETITION_PUBLIC_URL` (compose đặt địa chỉ nội bộ của competition).
 
 **Làm một lần:**
 
@@ -125,11 +143,9 @@ Service `scoring-venue` và `venue-redis` (AOF, volume `venue-redis-data`) trong
 2. Coolify → resource `be-jujitsu` → Environment Variables, điền **trước khi** push `main` (thiếu thì deploy báo
    `required variable ... is missing a value`):
 
-   | Biến              | Giá trị                                                      |
-   | ----------------- | ------------------------------------------------------------ |
-   | `VENUE_DESK_CODE` | Mã bàn, chuỗi ngẫu nhiên ≥ 16 ký tự (`openssl rand -hex 8`)  |
-   | `VENUE_EVENT_ID`  | Id giải đang demo                                            |
-   | `VENUE_EVENT_DAY` | Ngày thi đấu thứ mấy của giải (lịch ngày đó phải đã công bố) |
+   | Biến              | Giá trị                                                     |
+   | ----------------- | ----------------------------------------------------------- |
+   | `VENUE_DESK_CODE` | Mã bàn, chuỗi ngẫu nhiên ≥ 16 ký tự (`openssl rand -hex 8`) |
 
    `VENUE_API_KEY` dùng lại `SCORING_VENUE_API_KEY` đã có.
 
@@ -139,14 +155,16 @@ Service `scoring-venue` và `venue-redis` (AOF, volume `venue-redis-data`) trong
 4. FE trên Hostinger: đặt `NEXT_PUBLIC_VENUE_URL=https://venue.anhpddev.com/api/venue`, thêm `venue,scoring` vào
    `NEXT_PUBLIC_REAL_SERVICES`, build lại (xem `BaseWeb-Jujitsu/docs/hosting.md`).
 
-**Đổi giải hoặc ngày demo:** sửa `VENUE_EVENT_ID`, `VENUE_EVENT_DAY` trong Coolify rồi Restart service
-`scoring-venue`; venue kéo lại gói ngày lúc khởi động. Writer từ chối (ngày chưa công bố, sai giải) thì venue dừng và
-Docker chạy lại liên tục; xem lý do ở Logs của `scoring-venue` (`Writer trả HTTP 404 ... code=...`).
+**Chọn giải:** bàn vào màn Chọn sàn, chọn giải, bấm "Tải lịch"; tab ngày hiện mọi ngày đã công bố. BTC sửa lịch thì
+bấm "Tải lịch" lại (khi không còn trận đang chấm và outbox về 0). Lịch đã chọn lưu trong `venue-redis`, deploy lại vẫn
+còn.
 
 **Lúc demo:** mọi máy mở `https://anhpddev.com`: bàn `/headjudge/scoreSystem` (nhập `VENUE_DESK_CODE`), giám định
 `/judge/login`, màn chiếu `/headjudge/display1..3`, `/headjudge/observer`, Tablet `/headjudge/tablet`.
 
-**Xóa trận đang chấm** (bỏ trận dở để mở trận khác, hoặc đổi giải khi còn trận dở làm bàn báo `ANOTHER_MATCH_OPEN`):
+**Xóa trận đang chấm:** trận vừa mở chưa duyệt hiệp: dùng nút "Rời sàn" trên bàn (venue gửi `abort`, competition trả
+trận về chờ đấu). Lệnh dưới đây chỉ dùng khi venue kẹt; nó **không** gửi `abort`, nên trận còn `FIGHTING` trên cloud:
+sau đó mở lại chính trận đó trên bàn rồi bấm "Rời sàn".
 `venue-redis` không mở cổng nên `scoring-venue-local.mjs reset` không chạy từ máy dev. Làm bằng Coolify → service
 `venue-redis` → Terminal, cùng việc như `reset`:
 
@@ -155,7 +173,7 @@ redis-cli llen venue:outbox   # phải là 0: còn lệnh thì chờ gửi xong,
 for p in 'venue:match:*' 'venue:pin:*' 'venue:pin-pending:*' 'venue:judge-session:*'; do
   redis-cli --scan --pattern "$p" | xargs -r redis-cli del
 done
-redis-cli del venue:slot:match venue:outbox:error
+redis-cli del venue:slot:match venue:seats:carry venue:outbox:error
 ```
 
 Rồi F5 các tab. Trận đã có kết quả trên writer không chấm lại được (`RESULT_ALREADY_RECORDED`); chọn trận khác.

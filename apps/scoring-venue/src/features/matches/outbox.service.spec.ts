@@ -3,7 +3,12 @@ import type { ConfigService } from '@nestjs/config';
 import type { RedisClient } from '@org/configuration/redis.module';
 import { OUTBOX_ERROR_KEY } from '../../common/constants';
 import type { MatchesService } from './matches.service';
-import { classifyResponse, OutboxService, retryDelay } from './outbox.service';
+import {
+  classifyResponse,
+  OutboxService,
+  outboxRequest,
+  retryDelay,
+} from './outbox.service';
 import type { IMatchSnapshot, OutboxItem } from './types/matches.types';
 
 const KEY = 'k'.repeat(32);
@@ -39,6 +44,11 @@ const finish: OutboxItem = {
     description: null,
     match,
   },
+};
+const abort: OutboxItem = {
+  kind: 'abort',
+  matchId: 21,
+  body: { openId: 'open-a' },
 };
 
 type Reply = number | Error;
@@ -223,6 +233,23 @@ describe('OutboxService', () => {
 });
 
 describe('retryDelay, classifyResponse', () => {
+  it('lệnh abort: POST …/matches/:id/abort; writer xác nhận thì đã gửi, trận đã xong trên cloud thì dừng hàng', () => {
+    expect(outboxRequest(abort, 'http://w/api/scoring/venue/')).toEqual({
+      method: 'POST',
+      url: 'http://w/api/scoring/venue/matches/21/abort',
+    });
+    expect(classifyResponse(abort, 200, { matchId: 21 })).toEqual({
+      kind: 'sent',
+    });
+    const refused = classifyResponse(abort, 409, {
+      code: 'MATCH_ALREADY_FINISHED',
+    });
+    expect(refused.kind).toBe('stop');
+    expect(refused.kind === 'stop' && refused.message).toContain(
+      'Lệnh rời trận 21',
+    );
+  });
+
   it('chờ 1, 2, 4, 8 rồi giữ ở 15 giây', () => {
     expect([0, 1, 2, 3, 4, 9].map(retryDelay)).toEqual([
       1000, 2000, 4000, 8000, 15000, 15000,

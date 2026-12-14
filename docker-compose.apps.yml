@@ -201,7 +201,7 @@ services:
     init: true
     # Chỉ khai cổng cho Coolify biết (domain venue.anhpddev.com trỏ vào 3006); KHÔNG mở cổng ra ngoài VPS
     expose: ['3006']
-    # Lúc khởi động venue kéo gói ngày từ writer; writer chưa sẵn sàng thì venue dừng và Docker chạy lại liên tục
+    # Bàn bấm "Tải lịch" thì venue gọi writer; chờ scoring khỏe để lần gọi đầu không lỗi
     depends_on:
       venue-redis:
         condition: service_healthy
@@ -215,13 +215,12 @@ services:
       REDIS_URL: redis://venue-redis:6379
       # Gọi writer trong mạng default của resource này, không đi vòng qua Internet và gateway
       WRITER_URL: http://scoring:3005/api/scoring/venue
+      # Lịch công khai của competition (ngày nào có trận, giải ẩn thì 404) qua mạng nội bộ, không ra Internet
+      COMPETITION_PUBLIC_URL: http://competition:3002/api/competition/public
       # Cùng khóa kênh V mà writer kiểm (header x-venue-key)
       VENUE_API_KEY: ${SCORING_VENUE_API_KEY:?}
       # Mã bàn trọng tài chính: chuỗi ngẫu nhiên ≥ 16 ký tự vì venue mở ra Internet ← điền trong Coolify
       VENUE_DESK_CODE: ${VENUE_DESK_CODE:?}
-      # Giải và ngày đang chấm; đổi thì sửa trong Coolify rồi Restart, venue tự kéo lại gói ngày ← điền trong Coolify
-      EVENT_ID: ${VENUE_EVENT_ID:?}
-      EVENT_DAY: ${VENUE_EVENT_DAY:?}
       # Gửi phiếu, kết quả lên writer thật
       OUTBOX_SEND: 'on'
       # FE production và FE dev trên máy (npm run dev cổng 3010) được gọi venue; không có / ở cuối

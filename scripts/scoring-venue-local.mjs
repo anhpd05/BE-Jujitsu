@@ -3,8 +3,8 @@
 //     Kéo gói ngày từ writer production (kênh V) về file JSON, để venue nạp vào Redis lúc khởi động (không tốn trận
 //     thật, chấm lại được nhiều lần). Cần Internet; chạy lại khi BTC công bố lại lịch.
 //   node scripts/scoring-venue-local.mjs reset
-//     Xóa trận đang chấm, mọi khóa venue:match:* (detail, đồng hồ, y tế, nhật ký, phiếu), PIN, phiên giám định và
-//     hàng lệnh chờ trong Redis local (giữ gói ngày, phiên bàn) để mở trận lại từ đầu khi thử. Từ chối khi
+//     Xóa trận đang chấm, mọi khóa venue:match:* (detail, đồng hồ, y tế, nhật ký, phiếu), PIN, phiên giám định, ghế
+//     chờ và hàng lệnh chờ trong Redis local (giữ gói ngày, phiên bàn) để mở trận lại từ đầu khi thử. Từ chối khi
 //     OUTBOX_SEND=on mà hàng còn lệnh chưa gửi lên cloud. F5 các tab sau khi chạy.
 //   node scripts/scoring-venue-local.mjs outbox [skip]
 //     In hàng lệnh chờ lên cloud và lỗi đang dừng hàng. `skip` bỏ lệnh đầu hàng khi cloud từ chối hẳn lệnh đó, rồi
@@ -126,6 +126,8 @@ async function pull(eventId, day) {
 
 // Khóa Redis của venue, giống apps/scoring-venue/src/common/constants.ts.
 const SLOT_MATCH_KEY = 'venue:slot:match';
+// Ghế chờ sau khi bàn rời sàn, giống SEATS_CARRY_KEY của constants.ts.
+const SEATS_CARRY_KEY = 'venue:seats:carry';
 // Khóa của các trận và của việc ghép ghế giám định (PIN, yêu cầu chờ, phiên ghế).
 const RESET_PATTERNS = [
   'venue:match:*',
@@ -171,7 +173,13 @@ async function reset() {
     try {
       replies = await redis
         .multi()
-        .del([SLOT_MATCH_KEY, OUTBOX_KEY, OUTBOX_ERROR_KEY, ...matchKeys])
+        .del([
+          SLOT_MATCH_KEY,
+          SEATS_CARRY_KEY,
+          OUTBOX_KEY,
+          OUTBOX_ERROR_KEY,
+          ...matchKeys,
+        ])
         .exec();
     } catch (error) {
       if (error?.name !== 'WatchError') throw error;
@@ -191,6 +199,7 @@ async function reset() {
 // Tên lệnh outbox, giống describeItem của apps/scoring-venue (outbox.service.ts).
 function describeItem(item) {
   if (item.kind === 'open') return `Lệnh mở trận ${item.matchId}`;
+  if (item.kind === 'abort') return `Lệnh rời trận ${item.matchId}`;
   if (item.kind === 'round')
     return `Phiếu hiệp ${item.round} trận ${item.matchId}`;
   return `Kết quả trận ${item.matchId}`;

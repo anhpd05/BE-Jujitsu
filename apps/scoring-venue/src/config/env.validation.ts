@@ -10,7 +10,6 @@ import {
   IsIn,
   IsInt,
   IsIP,
-  IsNotEmpty,
   IsOptional,
   IsString,
   IsUrl,
@@ -22,7 +21,6 @@ import {
 } from 'class-validator';
 import {
   DESK_CODE_MIN_LENGTH,
-  MAX_COMPETITION_DAY,
   VENUE_KEY_MIN_LENGTH,
 } from '../common/constants';
 
@@ -58,6 +56,11 @@ class VenueEnv {
   // Kênh V của writer production, ví dụ https://api.anhpddev.com/api/scoring/venue
   @IsUrl(HTTP_URL_OPTIONS) WRITER_URL!: string;
 
+  // Lịch công khai của competition (không cần đăng nhập), để biết giải có công bố, ngày nào có trận. Giải ẩn trả 404 nên
+  // bàn không kéo được. VPS đặt địa chỉ nội bộ http://competition:3002/api/competition/public (docker-compose.apps.yml).
+  @IsUrl(HTTP_URL_OPTIONS)
+  COMPETITION_PUBLIC_URL = 'https://api.anhpddev.com/api/competition/public';
+
   // Khóa kênh V gửi writer trong header x-venue-key; lấy từ BE-Jujitsu/.env.scoring-prod, không đưa xuống FE.
   @IsString()
   @MinLength(VENUE_KEY_MIN_LENGTH, {
@@ -72,32 +75,24 @@ class VenueEnv {
   })
   VENUE_DESK_CODE!: string;
 
-  // Giải venue này phụ trách.
-  @Transform(parseEnvNumber)
-  @IsInt()
-  @Min(1)
-  EVENT_ID!: number;
-
-  // Venue trên VPS: ngày thi đấu cần chấm; venue tự kéo gói ngày (EVENT_ID, EVENT_DAY) từ writer lúc khởi động.
-  // Laptop sân để trống và dùng DAY_PACKAGE_FILE. Chuỗi rỗng coi như không đặt.
+  // Laptop sân: file gói một ngày do `node scripts/scoring-venue-local.mjs pull` ghi; lúc khởi động venue ghép ngày đó
+  // vào lịch đang giữ. Đường dẫn tương đối tính từ thư mục chạy lệnh (`nx serve` chạy ở gốc BE-Jujitsu). Để trống: bàn
+  // chọn giải bằng nút "Tải lịch" (venue trên VPS). Chuỗi rỗng coi như không đặt.
   @Transform(({ value }: { value: unknown }) =>
-    value === '' ? undefined : parseEnvNumber({ value }),
+    value === '' ? undefined : value,
   )
   @IsOptional()
-  @IsInt()
-  @Min(1)
-  @Max(MAX_COMPETITION_DAY)
-  EVENT_DAY?: number;
-
-  // Laptop sân: file gói ngày do `node scripts/scoring-venue-local.mjs pull` ghi (chấm ngày nào thì pull ngày đó);
-  // đường dẫn tương đối tính từ thư mục chạy lệnh (`nx serve` chạy ở gốc BE-Jujitsu). Bắt buộc khi không có EVENT_DAY.
-  @ValidateIf((env: VenueEnv) => env.EVENT_DAY === undefined)
   @IsString()
-  @IsNotEmpty({
-    message:
-      'Đặt DAY_PACKAGE_FILE (laptop sân) hoặc EVENT_DAY (venue trên VPS tự kéo gói ngày)',
-  })
   DAY_PACKAGE_FILE?: string;
+
+  // Giải của file gói ngày; chỉ cần khi có DAY_PACKAGE_FILE (file là giải khác thì app dừng).
+  @ValidateIf((env: VenueEnv) => env.DAY_PACKAGE_FILE !== undefined)
+  @Transform(parseEnvNumber)
+  @IsInt({
+    message: 'EVENT_ID phải là số nguyên dương khi có DAY_PACKAGE_FILE',
+  })
+  @Min(1)
+  EVENT_ID?: number;
 
   // off: lệnh lên cloud chỉ xếp hàng trong Redis (dev, chấm lại nhiều lần); on: gửi thật lên writer.
   @IsIn(['on', 'off'], { message: "OUTBOX_SEND chỉ nhận 'on' hoặc 'off'" })
@@ -120,12 +115,5 @@ class VenueEnv {
 }
 
 // Kiểm env của scoring-venue; trả env đã ép kiểu (PORT, EVENT_ID là số), sai thì ném lỗi liệt kê mọi biến sai.
-// Đặt cả DAY_PACKAGE_FILE lẫn EVENT_DAY thì không rõ lấy gói ở đâu, nên từ chối.
-export const validateEnv = (raw: Record<string, unknown>) => {
-  const env = validateEnvClass(VenueEnv, raw);
-  if (env.EVENT_DAY !== undefined && env.DAY_PACKAGE_FILE)
-    throw new Error(
-      'Cấu hình môi trường sai:\n- Chỉ đặt một trong DAY_PACKAGE_FILE (laptop sân) hoặc EVENT_DAY (venue trên VPS)',
-    );
-  return env;
-};
+export const validateEnv = (raw: Record<string, unknown>) =>
+  validateEnvClass(VenueEnv, raw);

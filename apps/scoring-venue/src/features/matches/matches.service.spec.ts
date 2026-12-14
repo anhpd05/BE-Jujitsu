@@ -5,14 +5,18 @@ import type {
 } from '@org/messaging/scoring-competition.contract';
 import {
   ENDED_MATCHES_KEY,
+  EVENT_PACKAGE_KEY,
   judgeScoreKey,
   judgeSessionKey,
+  matchDetailKey,
   matchMedicalKey,
+  OUTBOX_ERROR_KEY,
   OUTBOX_KEY,
   roundTimerKey,
+  SEATS_CARRY_KEY,
   SLOT_MATCH_KEY,
 } from '../../common/constants';
-import { markEnded } from '../day-package/day-package.mapper';
+import { findPackageMatch, markEnded } from '../day-package/day-package.mapper';
 import type { DayPackageStore } from '../day-package/day-package.store';
 import { JudgesService } from './judges.service';
 import {
@@ -79,6 +83,7 @@ function fakeRedis() {
   return {
     status,
     strings,
+    hashes,
     lists,
     sets,
     get: async (key: string) => {
@@ -95,7 +100,9 @@ function fakeRedis() {
     expire: async () => 1,
     async *scanIterator({ MATCH }: { MATCH: string }) {
       const pattern = new RegExp(`^${MATCH.replace(/\*/g, '.*')}$`);
-      yield [...hashes.keys()].filter((key) => pattern.test(key));
+      yield [...hashes.keys(), ...strings.keys(), ...lists.keys()].filter(
+        (key) => pattern.test(key),
+      );
     },
     lLen: async (key: string) => listOf(key).length,
     lRange: async (key: string, start: number, stop: number) =>
@@ -141,23 +148,40 @@ const dayPackage = {
 
 function setup(redis = fakeRedis()) {
   const store = {
-    // Như DayPackageStore.get: trận đã ghi kết quả trên laptop mang status FINISHED.
-    get: async () =>
-      markEnded(
+    // Như DayPackageStore.dayOf: lịch chỉ có một ngày; trận đã ghi kết quả trên venue mang status FINISHED, trận không
+    // có trong lịch thì null.
+    dayOf: async (matchId: number) => {
+      const marked = markEnded(
         dayPackage,
         new Set([...(redis.sets.get(ENDED_MATCHES_KEY) ?? [])].map(Number)),
-      ),
+      );
+      return findPackageMatch(marked, matchId) ? marked : null;
+    },
+    eventId: async () => dayPackage.event_id,
     currentMatchId: async () => {
       const stored = redis.strings.get(SLOT_MATCH_KEY);
       return stored === undefined ? null : Number(stored);
     },
-  } as unknown as DayPackageStore;
+    // Như DayPackageStore.pullEvent: giải `eventId` có đúng ngày của gói thử.
+    pullEvent: jest.fn(async (eventId: number) => ({
+      event_id: eventId,
+      event_name: 'Giải thử',
+      published_at: null,
+      days: [dayPackage],
+    })),
+    addSave: jest.fn(
+      (tx: { set(key: string, value: string): unknown }, pkg: unknown) =>
+        tx.set(EVENT_PACKAGE_KEY, JSON.stringify(pkg)),
+    ),
+    logSaved: jest.fn(),
+  };
   const client = redis as unknown as RedisClient;
-  const service = new MatchesService(client, store);
+  const dayPackageStore = store as unknown as DayPackageStore;
+  const service = new MatchesService(client, dayPackageStore);
   const timers = new TimersService(client, service);
-  const judges = new JudgesService(client, service, store);
+  const judges = new JudgesService(client, service, dayPackageStore);
   const scores = new ScoresService(client, service);
-  return { redis, service, timers, judges, scores };
+  return { redis, service, timers, judges, scores, store };
 }
 
 const timerOf = (redis: { strings: Map<string, string> }, round = 1) =>
@@ -168,6 +192,20 @@ const timerOf = (redis: { strings: Map<string, string> }, round = 1) =>
 // Lệnh cuối trong outbox.
 const lastCommand = async (service: MatchesService) =>
   (await service.outboxItems()).at(-1) as OutboxItem;
+
+// Bàn tạo PIN, máy gửi PIN + ghế, bàn duyệt; trả judgeId của ghế (ngồi vào trận đang mở).
+async function seat(judges: JudgesService, position: number) {
+  const { pin, judgeId } = await judges.createPin();
+  const submitted = await judges.submitPin(`socket-${position}`, pin, position);
+  if (!('pendingToken' in submitted)) throw new Error('PIN bị từ chối');
+  await judges.approve(submitted.pendingToken);
+  return judgeId;
+}
+
+// Kết quả "Đỏ thắng" để chốt trận. Gán qua biến thứ hai để kiểu không còn null cả trong hàm khai báo bằng `function`.
+const parsedFinish = parseMatchResult({ win_corner: 'RED' });
+if (!parsedFinish) throw new Error('payload hợp lệ bị từ chối');
+const finish = parsedFinish;
 
 describe('MatchesService.open', () => {
   it('mở trận: ghi các khóa trận, con trỏ sàn và đúng một lệnh open', async () => {
@@ -348,6 +386,25 @@ describe('JudgesService + ScoresService (ghép ghế, phiếu điểm)', () => {
     if (!approved.ok) throw new Error('duyệt thất bại');
     return judgeId;
   }
+
+  it('đổi giải: PIN và yêu cầu ghép tạo ở giải cũ bị từ chối, bàn không thấy yêu cầu cũ', async () => {
+    const { service, judges, store } = setup();
+    await service.open(21, 'open-a');
+    const unused = await judges.createPin();
+    const used = await judges.createPin();
+    const submitted = await judges.submitPin('socket-a', used.pin, 2);
+    if (!('pendingToken' in submitted)) throw new Error('thiếu pendingToken');
+    store.eventId = async () => 15;
+    expect(await judges.submitPin('socket-b', unused.pin, 3)).toEqual({
+      ok: false,
+      code: 'PIN_INVALID',
+    });
+    expect(await judges.approve(submitted.pendingToken)).toEqual({
+      ok: false,
+      code: 'PENDING_NOT_FOUND',
+    });
+    expect((await service.stateEvent()).state?.pending).toEqual([]);
+  });
 
   it('PIN dùng một lần: duyệt xong ghế J2 có người, gửi lại PIN cũ bị từ chối', async () => {
     const { service, judges } = setup();
@@ -1216,22 +1273,6 @@ describe('TimersService (đồng hồ phụ: ném ngã, nghỉ giữa hiệp, y 
 });
 
 describe('MatchesService.nextMatch (tự sang trận kế)', () => {
-  const finish = parseMatchResult({ win_corner: 'RED' });
-  if (!finish) throw new Error('payload hợp lệ bị từ chối');
-
-  // Bàn tạo PIN, máy gửi PIN + ghế, bàn duyệt; trả judgeId của ghế.
-  async function seat(judges: JudgesService, position: number) {
-    const { pin, judgeId } = await judges.createPin();
-    const submitted = await judges.submitPin(
-      `socket-${position}`,
-      pin,
-      position,
-    );
-    if (!('pendingToken' in submitted)) throw new Error('PIN bị từ chối');
-    await judges.approve(submitted.pendingToken);
-    return judgeId;
-  }
-
   it('chưa mở trận → NO_MATCH_OPEN; khác trận đang mở → STALE_COMMAND; chưa kết thúc → MATCH_NOT_ENDED, không ghi gì', async () => {
     const { redis, service } = setup();
     expect(await service.nextMatch(21)).toEqual({
@@ -1359,5 +1400,138 @@ describe('MatchesService.nextMatch (tự sang trận kế)', () => {
       matchId: '24',
       ended: true,
     });
+  });
+});
+
+describe('MatchesService.leave (rời sàn)', () => {
+  it('rời trận vừa mở: xóa mọi khóa của trận và con trỏ sàn, xếp lệnh abort, mở được trận khác', async () => {
+    const { redis, service } = setup();
+    await service.open(21, 'open-a');
+    expect(await service.leave(21)).toEqual({ matchId: 21 });
+    expect(redis.strings.has(SLOT_MATCH_KEY)).toBe(false);
+    const leftKeys = [
+      ...redis.strings.keys(),
+      ...redis.hashes.keys(),
+      ...redis.lists.keys(),
+    ].filter((key) => key.startsWith('venue:match:21:'));
+    expect(leftKeys).toEqual([]);
+    expect(await lastCommand(service)).toEqual({
+      kind: 'abort',
+      matchId: 21,
+      body: { openId: 'open-a' },
+    });
+    expect((await service.open(24, 'open-b')).matchId).toBe('24');
+  });
+
+  it('chưa mở → NO_MATCH_OPEN; khác trận đang mở → STALE_COMMAND; đã có kết quả → MATCH_ENDED', async () => {
+    const { service } = setup();
+    await expect(service.leave(21)).rejects.toThrow('NO_MATCH_OPEN');
+    await service.open(21, 'open-a');
+    await expect(service.leave(24)).rejects.toThrow('STALE_COMMAND');
+    await service.updateResult(21, finish);
+    await expect(service.leave(21)).rejects.toThrow('MATCH_ENDED');
+  });
+
+  it('đã duyệt hiệp → MATCH_HAS_APPROVED_ROUNDS, trận vẫn trên sàn', async () => {
+    const { redis, service, judges, scores } = setup();
+    await service.open(21, 'open-a');
+    await seat(judges, 1);
+    await scores.approve(21, 1);
+    await expect(service.leave(21)).rejects.toThrow(
+      'MATCH_HAS_APPROVED_ROUNDS',
+    );
+    expect(redis.strings.get(SLOT_MATCH_KEY)).toBe('21');
+  });
+
+  it('ghế còn phiên chờ ở SEATS_CARRY_KEY rồi ngồi vào trận bàn mở tay kế tiếp', async () => {
+    const { redis, service, judges } = setup();
+    await service.open(21, 'open-a');
+    const j1 = await seat(judges, 1);
+    await service.leave(21);
+    await service.open(24, 'open-b');
+    expect((await redis.hGetAll(judgeSessionKey(j1))).matchId).toBe('24');
+    expect((await redis.hGetAll(matchDetailKey(24))).judges).toContain(j1);
+    expect(redis.strings.has(SEATS_CARRY_KEY)).toBe(false);
+  });
+});
+
+describe('MatchesService.switchEvent (chọn giải)', () => {
+  it('trận đang LIVE → ANOTHER_MATCH_OPEN, không kéo lịch', async () => {
+    const { service, store } = setup();
+    await service.open(21, 'open-a');
+    await expect(service.switchEvent(15)).rejects.toThrow('ANOTHER_MATCH_OPEN');
+    expect(store.pullEvent).not.toHaveBeenCalled();
+  });
+
+  it('còn lệnh chưa gửi → OUTBOX_PENDING; hàng đang dừng → OUTBOX_STOPPED', async () => {
+    const pending = setup();
+    await pending.service.open(21, 'open-a');
+    await pending.service.updateResult(21, finish);
+    await expect(pending.service.switchEvent(15)).rejects.toThrow(
+      'OUTBOX_PENDING',
+    );
+
+    const stopped = setup();
+    stopped.redis.strings.set(OUTBOX_ERROR_KEY, 'bị từ chối');
+    await expect(stopped.service.switchEvent(15)).rejects.toThrow(
+      'OUTBOX_STOPPED',
+    );
+  });
+
+  it('sàn trống, hàng rỗng: ghi lịch giải mới, trả context mọi ngày', async () => {
+    const { redis, service, store } = setup();
+    const context = await service.switchEvent(15);
+    expect(context).toMatchObject({ eventId: '15', eventName: 'Giải thử' });
+    expect(context.days.map((day) => day.day)).toEqual([2]);
+    expect(redis.strings.has(EVENT_PACKAGE_KEY)).toBe(true);
+    expect(store.logSaved).toHaveBeenCalledTimes(1);
+  });
+
+  it('bấm "Tải lịch" lần hai khi lần đầu còn đang kéo → EVENT_SWITCH_IN_PROGRESS', async () => {
+    const { service, store } = setup();
+    // lib es2022 chưa có Promise.withResolvers.
+    let release!: () => void;
+    const gate = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    const pull = store.pullEvent.getMockImplementation();
+    if (!pull) throw new Error('thiếu pullEvent giả');
+    store.pullEvent.mockImplementationOnce(async (eventId: number) => {
+      await gate;
+      return pull(eventId);
+    });
+    const first = service.switchEvent(15);
+    await expect(service.switchEvent(15)).rejects.toThrow(
+      'EVENT_SWITCH_IN_PROGRESS',
+    );
+    release();
+    await expect(first).resolves.toMatchObject({ eventId: '15' });
+  });
+
+  // Trận 21 đã có kết quả còn trên sàn, ghế chờ còn, hàng đã gửi hết.
+  async function endedOnMat() {
+    const ctx = setup();
+    await ctx.service.open(21, 'open-a');
+    await seat(ctx.judges, 1);
+    await ctx.service.updateResult(21, finish);
+    ctx.redis.lists.delete(OUTBOX_KEY);
+    ctx.redis.strings.set(SEATS_CARRY_KEY, '[]');
+    return ctx;
+  }
+
+  it('đổi sang giải khác: bỏ trận đã xong trên sàn và ghế chờ', async () => {
+    const { redis, service } = await endedOnMat();
+    await expect(service.switchEvent(15)).resolves.toMatchObject({
+      eventId: '15',
+    });
+    expect(redis.strings.has(SLOT_MATCH_KEY)).toBe(false);
+    expect(redis.strings.has(SEATS_CARRY_KEY)).toBe(false);
+  });
+
+  it('tải lại cùng giải: giữ trận trên sàn và ghế chờ', async () => {
+    const { redis, service } = await endedOnMat();
+    await service.switchEvent(10);
+    expect(redis.strings.get(SLOT_MATCH_KEY)).toBe('21');
+    expect(redis.strings.has(SEATS_CARRY_KEY)).toBe(true);
   });
 });

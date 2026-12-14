@@ -23,7 +23,8 @@ import { MatchesService } from './matches.service';
 import type { IOutboxStatus, OutboxItem } from './types/matches.types';
 
 // Gửi hàng lệnh `venue:outbox` lên writer (kênh V của apps/scoring) khi OUTBOX_SEND=on. Một vòng gửi duy nhất, luôn gửi
-// lệnh đầu hàng trước nên writer nhận đúng thứ tự open → round… → finish của từng trận:
+// lệnh đầu hàng trước nên writer nhận đúng thứ tự open → round… → finish (hoặc open → abort khi bàn rời sàn) của từng
+// trận:
 //   - 2xx kèm xác nhận JSON của writer đúng trận: bỏ lệnh khỏi hàng, gửi lệnh kế;
 //   - mất mạng, quá giờ, 5xx, 408, 429: giữ lệnh, gửi lại sau 1, 2, 4, 8 rồi 15 giây (writer nhận lại cùng lệnh vô hại:
 //     open cùng openId không đổi gì, round ghi đè hiệp, finish y hệt coi như gửi lại);
@@ -190,6 +191,8 @@ export function outboxRequest(
       return { method: 'PUT', url: `${base}/rounds/${item.round}` };
     case 'finish':
       return { method: 'POST', url: `${base}/finish` };
+    case 'abort':
+      return { method: 'POST', url: `${base}/abort` };
   }
 }
 
@@ -241,6 +244,8 @@ export function describeItem(item: OutboxItem): string {
       return `Phiếu hiệp ${item.round} trận ${item.matchId}`;
     case 'finish':
       return `Kết quả trận ${item.matchId}`;
+    case 'abort':
+      return `Lệnh rời trận ${item.matchId}`;
   }
 }
 

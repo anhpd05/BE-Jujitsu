@@ -43,31 +43,34 @@ describe('validateEnv', () => {
     expect(() => validateEnv({ ...VALID, HOST: 'laptop-san' })).toThrow('HOST');
   });
 
-  it('venue trên VPS: EVENT_DAY thay DAY_PACKAGE_FILE, CORS_ORIGIN nhiều origin', () => {
+  it('venue trên VPS: không có file, không có EVENT_ID thì qua; CORS_ORIGIN nhiều origin', () => {
     const vps: Record<string, string> = {
       ...VALID,
-      EVENT_DAY: '2',
       CORS_ORIGIN: 'https://anhpddev.com, http://localhost:3010',
     };
     delete vps.DAY_PACKAGE_FILE;
+    delete vps.EVENT_ID;
     const env = validateEnv(vps);
-    expect(env.EVENT_DAY).toBe(2);
+    expect(env.EVENT_ID).toBeUndefined();
+    expect(env.DAY_PACKAGE_FILE).toBeUndefined();
     expect(env.CORS_ORIGIN).toEqual([
       'https://anhpddev.com',
       'http://localhost:3010',
     ]);
-  });
-
-  it('thiếu cả DAY_PACKAGE_FILE lẫn EVENT_DAY (kể cả EVENT_DAY rỗng) → lỗi nêu cả hai', () => {
-    const neither: Record<string, string> = { ...VALID, EVENT_DAY: '' };
-    delete neither.DAY_PACKAGE_FILE;
-    expect(() => validateEnv(neither)).toThrow(/DAY_PACKAGE_FILE.*EVENT_DAY/);
-  });
-
-  it('đặt cả DAY_PACKAGE_FILE lẫn EVENT_DAY → lỗi', () => {
-    expect(() => validateEnv({ ...VALID, EVENT_DAY: '2' })).toThrow(
-      'Chỉ đặt một trong',
+    expect(env.COMPETITION_PUBLIC_URL).toBe(
+      'https://api.anhpddev.com/api/competition/public',
     );
+  });
+
+  it('có DAY_PACKAGE_FILE mà thiếu EVENT_ID → lỗi nêu EVENT_ID', () => {
+    const withoutEvent: Record<string, string> = { ...VALID };
+    delete withoutEvent.EVENT_ID;
+    expect(() => validateEnv(withoutEvent)).toThrow('EVENT_ID');
+  });
+
+  it('DAY_PACKAGE_FILE và EVENT_ID rỗng (chép nguyên .env.example) thì qua', () => {
+    const env = validateEnv({ ...VALID, DAY_PACKAGE_FILE: '', EVENT_ID: '' });
+    expect(env.DAY_PACKAGE_FILE).toBeUndefined();
   });
 
   it('CORS_ORIGIN có / ở cuối → lỗi', () => {
