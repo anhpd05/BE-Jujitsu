@@ -3,7 +3,8 @@ export interface IEventRefereeChanges {
   fullName?: string;
   level?: string;
   nationality?: string;
-  clubId?: number;
+  // null = bỏ đơn vị (trọng tài không thuộc đơn vị nào).
+  clubId?: number | null;
   isNeutral?: boolean;
   note?: string;
 }
@@ -18,9 +19,7 @@ export interface IEventRefereePick {
 // Mã lỗi từng hồ sơ không thêm được vào giải.
 export type EventRefereeAddError =
   | 'REFEREE_NOT_FOUND'
-  | 'REFEREE_NO_CLUB'
-  | 'REFEREE_ALREADY_IN_EVENT'
-  | 'REFEREE_BUSY_ELSEWHERE';
+  | 'REFEREE_ALREADY_IN_EVENT';
 
 // Kết quả thêm hàng loạt: hồ sơ nào thêm được, hồ sơ nào không và vì sao.
 export interface IAddRefereesResult {

@@ -159,3 +159,28 @@ export const WEIGH_KG_MAX = 999.99;
 export const WEIGH_ENTRIES_MAX = 500;
 export const WEIGH_TIME_PATTERN = /^([01]\d|2[0-3]):[0-5]\d$/;
 export const WEIGH_WALKOVER_DESCRIPTION = 'Thắng do đối thủ rớt cân';
+
+// Ảnh đẩy lên Cloudinary: FE xin chữ ký ở BE rồi tải thẳng lên Cloudinary (BE không giữ file). Mỗi loại ảnh một thư mục
+// riêng để dọn và phân quyền xem sau này; thêm loại mới thì thêm cả ở đây lẫn FE (src/api/competition/uploads.ts).
+export const UPLOAD_KINDS = [
+  'event_poster',
+  'announcement',
+  'athlete_avatar',
+  'athlete_cccd',
+  'product',
+  'pro_event_poster',
+  'pro_fighter_photo',
+] as const;
+export type UploadKind = (typeof UPLOAD_KINDS)[number];
+export const UPLOAD_FOLDERS: Record<UploadKind, string> = {
+  event_poster: 'vimma/events',
+  announcement: 'vimma/announcements',
+  athlete_avatar: 'vimma/athletes/avatar',
+  athlete_cccd: 'vimma/athletes/cccd',
+  product: 'vimma/products',
+  pro_event_poster: 'vimma/pro/events',
+  pro_fighter_photo: 'vimma/pro/fighters',
+};
+// Cloudinary tự từ chối file ngoài các đuôi này (tham số được ký nên FE không đổi được); dung lượng tối đa chỉ để FE báo sớm.
+export const UPLOAD_ALLOWED_FORMATS = 'jpg,jpeg,png,webp';
+export const UPLOAD_MAX_BYTES = 4 * 1024 * 1024;

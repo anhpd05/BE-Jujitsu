@@ -238,6 +238,7 @@ function toEventColumns(input: SaveProEventDto) {
     startAt: fromVnLocal(input.start),
     venue: input.venue,
     status: input.status,
+    ...(input.poster_url !== undefined && { posterUrl: input.poster_url }),
   };
 }
 

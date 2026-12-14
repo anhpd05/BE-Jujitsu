@@ -9,7 +9,10 @@ import {
   PrimaryGeneratedColumn,
   type Relation,
 } from 'typeorm';
-import { NAME_MAX_LENGTH } from '../../../common/constants';
+import {
+  IMAGE_URL_MAX_LENGTH,
+  NAME_MAX_LENGTH,
+} from '../../../common/constants';
 import { PRO_EVENT_STATUSES, type ProEventStatus } from '../types/pro.types';
 import { ProBout } from './pro-bout.entity';
 import { ProLeague } from './pro-league.entity';
@@ -42,6 +45,15 @@ export class ProEvent extends TimestampedEntity {
 
   @Column({ length: NAME_MAX_LENGTH })
   venue!: string;
+
+  // Ảnh poster (URL Cloudinary do CMS tải lên); null = chưa có.
+  @Column({
+    name: 'poster_url',
+    type: 'varchar',
+    length: IMAGE_URL_MAX_LENGTH,
+    nullable: true,
+  })
+  posterUrl!: string | null;
 
   @Column({ type: 'enum', enum: [...PRO_EVENT_STATUSES], default: 'UPCOMING' })
   status!: ProEventStatus;

@@ -9,6 +9,7 @@ import {
   IsBoolean,
   IsInt,
   IsIP,
+  IsOptional,
   IsString,
   IsUrl,
   Matches,
@@ -80,6 +81,12 @@ class CompetitionEnv {
     message: 'FIREBASE_SERVICE_ACCOUNT_PATH bắt buộc khi PUSH_ENABLED=true',
   })
   FIREBASE_SERVICE_ACCOUNT_PATH?: string;
+
+  // Cloudinary lưu ảnh upload từ CMS (cloudinary.com → Settings → API Keys). Không bắt buộc: thiếu thì service vẫn chạy,
+  // chỉ POST /admin/uploads/signature trả 503 UPLOAD_NOT_CONFIGURED.
+  @IsOptional() @IsString() CLOUDINARY_CLOUD_NAME?: string;
+  @IsOptional() @IsString() CLOUDINARY_API_KEY?: string;
+  @IsOptional() @IsString() CLOUDINARY_API_SECRET?: string;
 }
 
 // Kiểm env của competition; trả env đã ép kiểu (PORT là số), sai thì ném lỗi liệt kê mọi biến sai.

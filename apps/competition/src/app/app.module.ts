@@ -19,13 +19,16 @@ import { CategoriesModule } from '../features/categories/categories.module';
 import { ClubsModule } from '../features/clubs/clubs.module';
 import { DisciplinesModule } from '../features/disciplines/disciplines.module';
 import { EventRefereesModule } from '../features/event-referees/event-referees.module';
+import { RefereeAssignmentsModule } from '../features/referee-assignments/referee-assignments.module';
 import { EventsModule } from '../features/events/events.module';
 import { MatchesModule } from '../features/matches/matches.module';
+import { ResultsModule } from '../features/results/results.module';
 import { RegistrationsModule } from '../features/registrations/registrations.module';
 import { SchedulesModule } from '../features/schedules/schedules.module';
 import { RefereesModule } from '../features/referees/referees.module';
 import { AthleteProfilesModule } from '../features/athlete-profiles/athlete-profiles.module';
 import { ProModule } from '../features/pro/pro.module';
+import { UploadsModule } from '../features/uploads/uploads.module';
 import { VideosModule } from '../features/videos/videos.module';
 import { WeighInModule } from '../features/weigh-in/weigh-in.module';
 
@@ -64,11 +67,14 @@ import { WeighInModule } from '../features/weigh-in/weigh-in.module';
     CategoriesModule,
     MatchesModule,
     BracketsModule,
+    ResultsModule,
     SchedulesModule,
     RegistrationsModule,
     RefereesModule,
     EventRefereesModule,
+    RefereeAssignmentsModule,
     VideosModule,
+    UploadsModule,
     ProModule,
     AthleteProfilesModule,
     AnnouncementsModule,

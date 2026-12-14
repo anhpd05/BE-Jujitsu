@@ -1,6 +1,18 @@
 import { Transform } from 'class-transformer';
-import { IsIn, IsInt, IsString, Length, Matches, Min } from 'class-validator';
-import { NAME_MAX_LENGTH } from '../../../common/constants';
+import {
+  IsIn,
+  IsInt,
+  IsString,
+  Length,
+  Matches,
+  MaxLength,
+  Min,
+  ValidateIf,
+} from 'class-validator';
+import {
+  IMAGE_URL_MAX_LENGTH,
+  NAME_MAX_LENGTH,
+} from '../../../common/constants';
 import { trimStringField } from '../../../common/validators';
 import { PRO_EVENT_STATUSES, type ProEventStatus } from '../types/pro.types';
 
@@ -49,4 +61,13 @@ export class SaveProEventDto {
    */
   @IsIn(PRO_EVENT_STATUSES)
   status!: ProEventStatus;
+
+  /**
+   * URL ảnh poster, tối đa 500 ký tự; không gửi = giữ ảnh cũ, null = gỡ ảnh
+   * @example "https://res.cloudinary.com/demo/image/upload/v1/vimma/pro/events/poster.jpg"
+   */
+  @ValidateIf((_, value) => value !== undefined && value !== null)
+  @IsString()
+  @MaxLength(IMAGE_URL_MAX_LENGTH)
+  poster_url?: string | null;
 }

@@ -115,6 +115,7 @@ function toFighterColumns(input: SaveProFighterDto) {
     corner: input.corner,
     rank: input.rank,
     isActive: input.is_active,
+    ...(input.photo_url !== undefined && { photoUrl: input.photo_url }),
   };
 }
 

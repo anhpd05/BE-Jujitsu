@@ -7,8 +7,8 @@ thẳng competition**. Ví dụ JSON trong file này dựng theo code (DTO, serv
 khác. Swagger để tra thêm: `http://localhost:3100/api/docs` → chọn **scoring**.
 
 Phạm vi đợt 3: **kênh V** (5 lệnh cho laptop sân) và **API tra phiếu** cho CMS. Venue tại sân (Redis, Socket.IO, đồng
-hồ, PIN; đợt 4) là app riêng `apps/scoring-venue`: [api-scoring-venue.md](api-scoring-venue.md). **Chưa có**: vai live
-(cổng 3003), xuất lịch sử điểm, khóa cho cổng S1. Hợp đồng S1/E1 với
+hồ, PIN; đợt 4) là app riêng `apps/scoring-venue`: [api-scoring-venue.md](api-scoring-venue.md). Ngoài phạm vi BTL: vai
+live (cổng 3003), xuất lịch sử điểm, khóa cho cổng S1. Hợp đồng S1/E1 với
 competition ở [api-competition.md](api-competition.md) mục 12; vị trí scoring trong hệ thống ở
 [cau-truc-du-an.md](cau-truc-du-an.md) mục 3 và 4. Code nằm ở `apps/scoring/src/features/matches/`
 (xem `context.md` trong thư mục đó).
@@ -348,6 +348,20 @@ Cách map từ hồ sơ Mongo:
 | `rounds[].round`, `rounds[].judges[]` | Khóa của `rounds` (đổi số, sắp tăng dần) và phiếu của hiệp đó           |
 | `judge`, `approved`                   | `seat`, `!skipped`                                                      |
 | `tech`, `win`, `pen`, `fin`           | `technical`, `winning`, `minus_point`, `finishes`                       |
+
+### 5.1 Xuất lịch sử điểm của một ngày
+
+```text
+GET /api/scoring/admin/events/:eventId/scores/days/:day
+```
+
+- Quyền **`MATCH_SCORES_EXPORT`** (kèm `MATCH_SCORES_VIEW`, `SCHEDULES_DAYS`, `MATCHES_LIST`, `EVENTS_LIST`). `eventId`
+  1..2147483647, `day` 1..366; sai khuôn → 400 `VALIDATION_ERROR`.
+- Trận lấy từ gói ngày của competition (S1, cùng gói laptop sân dùng), theo thứ tự sàn và hàng chờ; lỗi của competition
+  (lịch chưa công bố, ngày không có…) trả nguyên mã. Phiếu đọc một lần từ `match_scores` theo id trận; trận chưa có hồ sơ
+  thì `result: null`, `rounds: []`.
+- Trả `{ eventName, day, date, matches: [{ slot, bout, category, round, red, blue, result, rounds }] }` với `rounds` cùng
+  khuôn `ScoreRound` ở trên, `result` cùng khuôn kết quả sân gửi. FE dựng file .xlsx trên trình duyệt.
 
 ## 6. Dữ liệu: Mongo `match_scores`
 

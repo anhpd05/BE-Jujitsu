@@ -114,6 +114,7 @@ function toEventResponse(event: ProEvent) {
     league_name: event.league.name,
     start: toVnLocal(event.startAt),
     venue: event.venue,
+    poster_url: event.posterUrl,
     status: event.status,
     bouts: event.bouts.map(toBoutResponse),
   };

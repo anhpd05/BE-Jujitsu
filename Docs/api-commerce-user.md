@@ -423,4 +423,4 @@ Tài khoản test trên máy dev: `user@gmail.com` / `12345678` (mọi tài kho�
   `PAID` (lúc dev, nhờ BE giả lập hoặc cấu hình IPN theo mục 8 của [api-commerce.md](api-commerce.md)).
 - Giỏ hàng nằm ở Redis của commerce, **có thể mất khi VPS khởi động lại**: mở app luôn gọi `GET /me/cart` để đồng bộ,
   đừng coi giỏ lưu trong máy là nguồn đúng.
-- Ảnh sản phẩm hiện chỉ là đường dẫn chữ (`image_url`), chưa có API tải ảnh lên.
+- Ảnh sản phẩm là đường dẫn chữ (`image_url`); app chỉ hiển thị, không tải ảnh lên qua commerce.

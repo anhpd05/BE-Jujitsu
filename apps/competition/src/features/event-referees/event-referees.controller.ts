@@ -93,7 +93,7 @@ export class AdminEventRefereeController {
     );
   }
 
-  // Lấy đơn vị hiện tại của hồ sơ gốc vào bản chụp, trả bản sau khi đổi; hồ sơ chưa có đơn vị thì 409 REFEREE_NO_CLUB.
+  // Lấy đơn vị hiện tại của hồ sơ gốc vào bản chụp, trả bản sau khi đổi (hồ sơ gốc không còn đơn vị thì bản chụp cũng không có).
   @AdminRoute('EVENT_REFEREES_ACCEPT_UNIT')
   @Post(':id/accept-unit')
   @HttpCode(200)

@@ -22,11 +22,13 @@ import {
 import type {
   ICornerSheet,
   IJudgeScore,
+  IDayScores,
   IJudgeSheet,
   IMatchResult,
   IMatchSnapshot,
   IScoreLine,
   IScoreLookup,
+  IScoreRound,
 } from './types/matches.types';
 
 // Lưu phiếu đã duyệt từng hiệp và kết quả trận vào Mongo, theo mã lần mở trận (openId) do laptop sân sinh.
@@ -54,6 +56,39 @@ export class MatchesService {
       .sort({ updatedAt: -1 })
       .lean<MatchScoreRecord>();
     return toScoreLookup(doc);
+  }
+
+  // Lịch sử điểm của một ngày cho file xuất của CMS: trận lấy từ gói ngày của competition (lịch chưa công bố thì lỗi
+  // của competition trả nguyên), phiếu đọc một lần từ Mongo theo id trận.
+  async getDayScores(eventId: number, day: number): Promise<IDayScores> {
+    const pkg = await this.competition.dayPackage({ eventId, day });
+    const matches = pkg.slots.flatMap((slot) =>
+      slot.matches.map((match) => ({ slot: slot.name, match })),
+    );
+    const docs = matches.length
+      ? await this.scores
+          .find({ _id: { $in: matches.map(({ match }) => match.id) } })
+          .lean<MatchScoreRecord[]>()
+      : [];
+    const byId = new Map(docs.map((doc) => [Number(doc._id), doc]));
+    return {
+      eventName: pkg.event_name,
+      day: pkg.day,
+      date: pkg.date,
+      matches: matches.map(({ slot, match }) => {
+        const doc = byId.get(match.id);
+        return {
+          slot,
+          bout: match.bout,
+          category: match.category_name,
+          round: match.round_label,
+          red: match.red.name,
+          blue: match.blue.name,
+          result: doc?.result ?? null,
+          rounds: doc ? toScoreRounds(doc) : [],
+        };
+      }),
+    };
   }
 
   // Mở trận: S1 trước, Mongo sau. Mongo lỗi → 5xx, sân gửi lại (S1 nhận lại cùng openId không đổi gì).
@@ -252,12 +287,7 @@ export function toScoreLookup(doc: MatchScoreRecord | null): IScoreLookup {
     red: doc.match.red.name,
     blue: doc.match.blue.name,
   };
-  const rounds = Object.entries(doc.rounds ?? {})
-    .map(([round, sheets]) => ({
-      round: Number(round),
-      judges: sheets.map(toJudgeScore),
-    }))
-    .sort((a, b) => a.round - b.round);
+  const rounds = toScoreRounds(doc);
   if (!rounds.some((r) => r.judges.some((j) => j.approved)))
     return { state: 'nopoints', match };
   return {
@@ -267,6 +297,15 @@ export function toScoreLookup(doc: MatchScoreRecord | null): IScoreLookup {
     rounds,
   };
 }
+
+// Phiếu các hiệp của hồ sơ, theo thứ tự hiệp.
+export const toScoreRounds = (doc: MatchScoreRecord): IScoreRound[] =>
+  Object.entries(doc.rounds ?? {})
+    .map(([round, sheets]) => ({
+      round: Number(round),
+      judges: sheets.map(toJudgeScore),
+    }))
+    .sort((a, b) => a.round - b.round);
 
 const toScoreLine = (c: ICornerSheet): IScoreLine => ({
   tech: c.technical,

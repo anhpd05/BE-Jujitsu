@@ -85,3 +85,23 @@ export type IScoreLookup =
       match: IScoreMatch;
       rounds: IScoreRound[];
     };
+
+// Một trận trong file lịch sử điểm của một ngày: thông tin từ gói ngày, kết quả và phiếu (rỗng khi chưa đấu).
+export interface IDayScoreMatch {
+  slot: string;
+  bout: number | null;
+  category: string;
+  round: string;
+  red: string;
+  blue: string;
+  result: IMatchResult | null;
+  rounds: IScoreRound[];
+}
+
+// Lịch sử điểm một ngày thi đấu đã công bố, trận theo thứ tự sàn và hàng chờ.
+export interface IDayScores {
+  eventName: string;
+  day: number;
+  date: string;
+  matches: IDayScoreMatch[];
+}

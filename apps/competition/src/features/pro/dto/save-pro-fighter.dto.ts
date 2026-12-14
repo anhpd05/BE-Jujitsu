@@ -11,6 +11,7 @@ import {
   ValidateIf,
 } from 'class-validator';
 import {
+  IMAGE_URL_MAX_LENGTH,
   NAME_MAX_LENGTH,
   PRO_MAX_RANK,
   PRO_MAX_RECORD,
@@ -105,4 +106,13 @@ export class SaveProFighterDto {
   /** Đang thi đấu */
   @IsBoolean()
   is_active!: boolean;
+
+  /**
+   * URL ảnh võ sĩ, tối đa 500 ký tự; không gửi = giữ ảnh cũ, null = gỡ ảnh
+   * @example "https://res.cloudinary.com/demo/image/upload/v1/vimma/pro/fighters/nam.jpg"
+   */
+  @ValidateIf((_, value) => value !== undefined && value !== null)
+  @IsString()
+  @MaxLength(IMAGE_URL_MAX_LENGTH)
+  photo_url?: string | null;
 }
