@@ -224,6 +224,22 @@ describe('DayPackageStore.pullEvent (bàn bấm "Tải lịch")', () => {
   });
 });
 
+describe('DayPackageStore.pullEvent: gói sai hình dạng lồng nhau', () => {
+  it('writer trả slots[] thiếu matches → 503 SCHEDULE_UNREACHABLE, Redis không đổi', async () => {
+    const { store, strings } = setup();
+    strings.set(EVENT_PACKAGE_KEY, 'lich-cu');
+    mockFetch(ok(PUBLIC_SCHEDULE), {
+      1: ok({ ...dayPackage(15, 1), slots: [{}] }),
+      3: ok(dayPackage(15, 3)),
+    });
+    expect(await httpError(store.pullEvent(15))).toEqual({
+      status: 503,
+      code: 'SCHEDULE_UNREACHABLE',
+    });
+    expect([...strings.entries()]).toEqual([[EVENT_PACKAGE_KEY, 'lich-cu']]);
+  });
+});
+
 describe('DayPackageStore đọc lịch', () => {
   it('day theo giải và ngày, dayOf theo trận, eventId', async () => {
     const { store } = setup();

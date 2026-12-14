@@ -1407,7 +1407,12 @@ describe('MatchesService.leave (rời sàn)', () => {
   it('rời trận vừa mở: xóa mọi khóa của trận và con trỏ sàn, xếp lệnh abort, mở được trận khác', async () => {
     const { redis, service } = setup();
     await service.open(21, 'open-a');
+    // Khóa của trận 210 chung tiền tố số với trận 21: rời trận 21 không được xóa nhầm.
+    redis.hashes.set(matchDetailKey(210), { id: '210' });
+    redis.strings.set('venue:match:210:medical', '{}');
     expect(await service.leave(21)).toEqual({ matchId: 21 });
+    expect(redis.hashes.has(matchDetailKey(210))).toBe(true);
+    expect(redis.strings.has('venue:match:210:medical')).toBe(true);
     expect(redis.strings.has(SLOT_MATCH_KEY)).toBe(false);
     const leftKeys = [
       ...redis.strings.keys(),
@@ -1415,11 +1420,14 @@ describe('MatchesService.leave (rời sàn)', () => {
       ...redis.lists.keys(),
     ].filter((key) => key.startsWith('venue:match:21:'));
     expect(leftKeys).toEqual([]);
-    expect(await lastCommand(service)).toEqual({
-      kind: 'abort',
-      matchId: 21,
-      body: { openId: 'open-a' },
-    });
+    expect(await service.outboxItems()).toEqual([
+      expect.objectContaining({
+        kind: 'open',
+        matchId: 21,
+        body: expect.objectContaining({ openId: 'open-a' }),
+      }),
+      { kind: 'abort', matchId: 21, body: { openId: 'open-a' } },
+    ]);
     expect((await service.open(24, 'open-b')).matchId).toBe('24');
   });
 

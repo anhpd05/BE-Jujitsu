@@ -406,7 +406,8 @@ function isPublicSchedule(value: unknown): value is {
   );
 }
 
-// Kiểm sơ bộ hình dạng gói ngày: đủ để biết file đúng loại, không kiểm từng trận.
+// Kiểm sơ bộ hình dạng gói ngày: đủ để biết file đúng loại, không kiểm từng trận. Chỉ kiểm phần lồng nhau venue đọc:
+// mỗi sàn là object có `matches` là mảng (nếu không, ghi Redis xong mới lỗi khi tóm tắt log).
 function hasDayPackageShape(value: unknown): value is IDayPackage {
   return (
     typeof value === 'object' &&
@@ -416,6 +417,13 @@ function hasDayPackageShape(value: unknown): value is IDayPackage {
     'day' in value &&
     Number.isInteger(value.day) &&
     'slots' in value &&
-    Array.isArray(value.slots)
+    Array.isArray(value.slots) &&
+    value.slots.every(
+      (slot: unknown) =>
+        typeof slot === 'object' &&
+        slot !== null &&
+        'matches' in slot &&
+        Array.isArray(slot.matches),
+    )
   );
 }

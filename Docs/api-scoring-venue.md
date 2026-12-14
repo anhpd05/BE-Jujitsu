@@ -128,6 +128,9 @@ Giải 10 và 14 dưới đây là giải thử, đã xoá khi dọn dữ liệu
   hoặc kỹ thuật bỏ lệnh (`outbox skip`).
 - Venue trên VPS mở ra Internet; `/desk/login` chưa giới hạn số lần thử, nên `VENUE_DESK_CODE` trên VPS phải là chuỗi
   ngẫu nhiên dài (≥ 16 ký tự).
+- Laptop khởi động lại với `DAY_PACKAGE_FILE` cũ thì file thắng cho cùng ngày: lịch ngày đó mà bàn vừa kéo mới hơn bằng
+  "Tải lịch" bị thay bằng bản trong file, không có cảnh báo. Sau khi BTC công bố lại, kéo lại file
+  (`node scripts/scoring-venue-local.mjs pull <eventId> <day>`), hoặc bấm "Tải lịch" lần nữa sau khi khởi động lại.
 
 ## 7. Venue trên VPS (demo không cần router)
 
