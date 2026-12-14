@@ -3,7 +3,7 @@
 #   npx nx serve identity   (cửa sổ khác, đợi "Application is running")
 #   bash scripts/identity-smoke.sh
 # Không in token, mật khẩu admin. Mỗi lần chạy để lại 2 user user<số>@gmail.com / 12345678 trong DB chung cho cả nhóm
-# đăng nhập xem (quy ước dữ liệu test: rules/ha-tang-docker.md). Tài khoản admin lấy từ SEED_SUPER_ADMIN_* trong apps/identity/.env.
+# đăng nhập xem. Tài khoản admin lấy từ SEED_SUPER_ADMIN_* trong apps/identity/.env.
 set -euo pipefail
 
 IDENTITY_API_URL="${IDENTITY_URL:-http://localhost:3001/api}"

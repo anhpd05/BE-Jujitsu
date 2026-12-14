@@ -8,17 +8,17 @@ import type { ServerOptions } from 'socket.io';
 export class VenueIoAdapter extends IoAdapter {
   constructor(
     app: INestApplicationContext,
-    private readonly corsOrigin: string,
+    private readonly corsOrigins: string[],
   ) {
     super(app);
   }
 
   override createIOServer(port: number, options?: ServerOptions) {
     const allowRequest: ServerOptions['allowRequest'] = (request, callback) =>
-      callback(null, request.headers.origin === this.corsOrigin);
+      callback(null, this.corsOrigins.includes(request.headers.origin ?? ''));
     return super.createIOServer(port, {
       ...options,
-      cors: { origin: this.corsOrigin },
+      cors: { origin: this.corsOrigins },
       allowRequest,
     });
   }

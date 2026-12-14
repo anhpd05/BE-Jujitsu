@@ -6,7 +6,7 @@ Giỏ hàng của fan lưu trên server (Redis), đổi máy vẫn còn.
 
 - Redis `redis-commerce`: hash `commerce:cart:<userId>` { id biến thể → số lượng }, hết hạn 30 ngày không ai đụng tới
   (`CART_TTL_SECONDS`). `userId` là id fan trong JWT. Không có bảng Postgres.
-- `redis-commerce` không ghi xuống đĩa (`rules/ha-tang-docker.md`): giỏ mất khi Redis khởi động lại, trừ khi bật AOF.
+- `redis-commerce` không ghi xuống đĩa: giỏ mất khi Redis khởi động lại, trừ khi bật AOF.
 
 ## API (prefix `/api/commerce`, token fan `@UserRoute`)
 

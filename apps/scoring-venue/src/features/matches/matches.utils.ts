@@ -32,6 +32,7 @@ import type {
   IMatchResult,
   IMatchSnapshot,
   IMatchView,
+  IOutboxAbort,
   IOutboxOpen,
   IRoundTimer,
   IScoreLiveRound,
@@ -470,6 +471,17 @@ export function openCommand(
     matchId: match.id,
     body: { openId, match: matchSnapshot(dayPackage, match) },
   };
+}
+
+// Đầu judgeId của giải `eventId` (như generateJudgeId của MMA: ju_<T = TTTTC>_<eventId>_<8 hex>). PIN, yêu cầu ghép
+// tạo ở giải trước khi bàn đổi giải không mang đầu này nên bị từ chối: đổi giải thì giám định ghép PIN lại.
+export function judgeIdPrefix(eventId: number | null): string {
+  return `ju_T_${eventId}_`;
+}
+
+// Lệnh "hủy mở trận" cho writer khi bàn rời sàn: cùng openId với lệnh open của lần mở đó.
+export function abortCommand(openId: string, matchId: number): IOutboxAbort {
+  return { kind: 'abort', matchId, body: { openId } };
 }
 
 // Thông tin trận gửi kèm lệnh open, finish (writer dùng khi trận chưa có hồ sơ ở scoring).

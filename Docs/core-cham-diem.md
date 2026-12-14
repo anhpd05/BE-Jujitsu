@@ -4,8 +4,8 @@
 - **Mốc code:** BE nhánh `feat/update-score-judge` @ `8626128`; FE nhánh `fix/anhpd` @ `2eed9b2` (25/11/2026).
 - **Mức bằng chứng:** đọc code, dẫn `file:dòng`. **Chưa chạy thử** trong đợt viết tài liệu này. Mục ghi `[SUY LUẬN]` là rút ra từ code, chưa quan sát khi chạy.
 - **Đường dẫn:** không có tiền tố là BE (`mma-be/`); tiền tố `FE:` là `mma-scoring-system-fe/`.
-- **Quy tắc cập nhật (bắt buộc, xem `AGENTS.md`):** mọi thay đổi tính năng chấm điểm (socket, đồng hồ, điểm, âm báo, lưu trữ Redis/Mongo/SQL, result-sync, archive) phải cập nhật tài liệu này trong cùng đợt, ghi một dòng ở mục 14 "Lịch sử cập nhật". Số dòng code có thể trôi; tên symbol là mốc chính.
-- **Không có lịch sử git:** `docs/`, `plans/` và `AGENTS.md` nằm trong `.gitignore` (`.gitignore:149,171,173`). Mục 14 là bản ghi thay đổi duy nhất, phải ghi đủ ngày, mốc BE / FE và mức bằng chứng.
+- **Quy tắc cập nhật (bắt buộc):** mọi thay đổi tính năng chấm điểm (socket, đồng hồ, điểm, âm báo, lưu trữ Redis/Mongo/SQL, result-sync, archive) phải cập nhật tài liệu này trong cùng đợt, ghi một dòng ở mục 14 "Lịch sử cập nhật". Số dòng code có thể trôi; tên symbol là mốc chính.
+- **Không có lịch sử git:** `docs/` và `plans/` của mma-be nằm trong `.gitignore`. Mục 14 là bản ghi thay đổi duy nhất, phải ghi đủ ngày, mốc BE / FE và mức bằng chứng.
 
 ---
 
@@ -358,7 +358,7 @@ Web Audio: một `AudioContext` cho cả tab, mở khoá bằng cú chạm bất
 
 **Quy trình setup âm thanh tại sàn (cách vận hành giải trước, không cần sửa code):** iPad quét QR mở `/tablet-time-control`, người bấm giờ cầm iPad và **bấm Start trên iPad**, iPad nối loa Bluetooth; laptop `/score-system` **tắt tiếng**; mỗi sàn chỉ một tab `/score-system` và một tab tablet. `/tablet-time-control` phát đủ bốn âm như `/score-system` (cùng `useTimerCues`, cùng `playBell` khi bấm Start). Chuông hết hiệp, 10 giây cuối và hết 20 giây vẫn phát ở mọi tab nhưng chỉ loa iPad nghe được. Giới hạn: bấm Start trên laptop thì chuông bắt đầu phát ở laptop (đang tắt tiếng) nên loa không có tiếng bắt đầu; quên tắt tiếng laptop hoặc mở thêm tab điều khiển thì lặp lại. iPad phải được chạm ít nhất một lần sau khi mở trang (mở khoá âm thanh) và tắt Tự động khoá màn hình (LAN http không có wake lock).
 
-### 8.3 Cách làm đề xuất (chưa sửa; sửa phải lập plan riêng theo `AGENTS.md`)
+### 8.3 Cách làm đề xuất (chưa sửa; sửa phải lập plan riêng)
 
 | Ưu tiên | Việc                                                                                                                                                                                                                                                                                               |
 | ------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -382,7 +382,7 @@ Theo dõi ở mục `T12-SOUND-ENDBELL` trong [bảng việc T12](./giai-thang-1
 | Ghế trên prod                 | `syncMatchSeatsFromVenue`: kiểm hợp đồng → transaction (đúng event TTTTC, người thuộc roster) → giống hệt thì không ghi, khác thì thay cả bộ + mirror TT đài                                                                                                                                                                                                                                                        | Lỗi: không ghi ghế nào, một document Mongo `audit_logs` `ASSIGNMENT_SYNC_FAILED`, kết quả trận vẫn accepted, venue không gửi lại                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
 | Archive điểm (tay, cuối ngày) | `node scripts/push-score-archive.js <eventId>` (bước 1 tự chạy `backup-redis.js export`, trừ khi `--no-backup`) hoặc `POST /sync/push-score-archive` (không backup) → thu 4 khối Redis → `POST /sync/match-archive` theo lô 5 trận (mặc định, đổi bằng `ARCHIVE_BATCH_SIZE`; prod chặn trên 20) → Mongo prod upsert. Prod trả lỗi (ví dụ 413) thì venue đẩy lại từng trận; lỗi mạng thì ghi `failed`, chạy lại lệnh | Phải đẩy **trước** `reset_all` hoặc xoá DB venue. Đối soát 3 số MySQL FINISHED / Redis / prod                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
 
-Thứ tự deploy và rollback của đường `seats`: xem `AGENTS.md` và báo cáo mẹ §7.8c.
+Thứ tự deploy và rollback của đường `seats`: xem báo cáo mẹ §7.8c.
 
 ---
 

@@ -339,7 +339,15 @@ export interface IOutboxFinish {
   };
 }
 
-export type OutboxItem = IOutboxOpen | IOutboxRound | IOutboxFinish;
+/** POST matches/:id/abort (AbortMatchDto): bàn rời sàn khi trận vừa mở chưa duyệt hiệp; competition trả trận về SCHEDULED. */
+export interface IOutboxAbort {
+  kind: 'abort';
+  matchId: number;
+  body: { openId: string };
+}
+
+export type OutboxItem =
+  IOutboxOpen | IOutboxRound | IOutboxFinish | IOutboxAbort;
 
 // ── Lệnh đồng hồ ──
 

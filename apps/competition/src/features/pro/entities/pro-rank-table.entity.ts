@@ -40,7 +40,7 @@ export class ProRankTable extends TimestampedEntity {
   @OneToMany(() => ProRankRow, (row) => row.table)
   rows!: Relation<ProRankRow[]>;
 
-  // Bảng nối không có cột thời gian: gỡ liên kết là xóa hẳn dòng nối (rules/kien-truc-code.md luật 12).
+  // Bảng nối không có cột thời gian: gỡ liên kết là xóa hẳn dòng nối.
   @ManyToMany(() => ProBout)
   @JoinTable({
     name: 'pro_rank_counted_bouts',

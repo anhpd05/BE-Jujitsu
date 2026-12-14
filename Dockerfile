@@ -1,4 +1,5 @@
-# Một Dockerfile cho cả 5 service. Chọn service lúc build: --build-arg APP=gateway|identity|competition|commerce|scoring
+# Một Dockerfile cho cả 6 service. Chọn service lúc build:
+#   --build-arg APP=gateway|identity|competition|commerce|scoring|scoring-venue
 #
 #   ① tầng build  ← có toàn bộ source + devDependencies (Nx, webpack, TypeScript)
 #        npm ci → nx run $APP:prune → apps/$APP/dist gồm: main.js, package.json, package-lock.json, workspace_modules/

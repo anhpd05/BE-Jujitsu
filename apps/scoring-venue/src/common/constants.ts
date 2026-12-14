@@ -9,11 +9,19 @@ export const API_GLOBAL_PREFIX = 'api/venue';
 // Khóa Redis đặt theo mẫu của hệ MMA (Docs/core-cham-diem.md mục 4.2), prefix `venue` thay cho `mma`. Không TTL (trừ
 // phiên bàn): cuối ngày dọn bằng `node scripts/scoring-venue-local.mjs reset`.
 
-// Gói ngày (JSON nguyên văn writer trả), nạp từ file lúc khởi động.
-export const DAY_PACKAGE_KEY = 'venue:day-package';
+// Lịch của giải venue đang chấm: JSON IEventPackage {event_id, event_name, published_at, days: gói từng ngày}.
+// Bàn chọn giải (POST /event) thì ghi đè; laptop có DAY_PACKAGE_FILE thì ghép ngày của file vào lúc khởi động.
+export const EVENT_PACKAGE_KEY = 'venue:event-package';
 
 // Id trận sàn đang chấm (giống `slot:<slotId>:match` của MMA; laptop chỉ chạy một sàn nên bỏ slotId).
 export const SLOT_MATCH_KEY = 'venue:slot:match';
+
+// STRING JSON IJudgeSeat[]: ghế còn phiên của trận bàn vừa rời sàn (hoặc trận đã xong khi đổi giải), chép sang trận mở
+// kế để giám định không phải ghép PIN lại. Mở trận thì xóa khóa này.
+export const SEATS_CARRY_KEY = 'venue:seats:carry';
+
+// Mẫu SCAN mọi khóa của một trận (detail, đồng hồ, y tế, nhật ký, phiếu, điểm đã duyệt); không gồm venue:match:ended.
+export const matchKeysPattern = (matchId: number) => `venue:match:${matchId}:*`;
 
 // SET id các trận đã ghi kết quả trên laptop (update_match_result). Gói ngày kéo về trước khi đấu nên vẫn ghi
 // SCHEDULED; DayPackageStore đọc khóa này để coi chúng là FINISHED (thẻ sàn hiện trận kế, không mở lại được).
@@ -75,6 +83,10 @@ export const OUTBOX_RETRY_BASE_MS = 1000;
 export const OUTBOX_RETRY_MAX_MS = 15_000;
 // Nhịp tự kiểm hàng outbox khi không có thay đổi nào báo vòng gửi (ms).
 export const OUTBOX_IDLE_CHECK_MS = 15_000;
+
+// Bàn bấm "Tải lịch": cả lần kéo (lịch công khai + gói từng ngày) phải xong trong 8 giây, ngắn hơn hạn 10 giây FE chờ
+// venue, để bàn nhận đúng lỗi thay vì FE tự bỏ cuộc trong khi venue vẫn lưu lịch về sau.
+export const EVENT_PULL_DEADLINE_MS = 8_000;
 
 // Header gửi khóa kênh V lên writer (VENUE_KEY_HEADER của apps/scoring).
 export const VENUE_KEY_HEADER = 'x-venue-key';

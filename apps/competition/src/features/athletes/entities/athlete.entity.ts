@@ -18,7 +18,7 @@ import { Club } from '../../clubs/entities/club.entity';
 import { Registration } from '../../registrations/entities/registration.entity';
 
 // Giới tính VĐV; DTO dùng mảng này để kiểm giá trị client gửi. Cột giữ varchar(1): bảng đã có dữ liệu, đổi sang enum
-// thì TypeORM xóa rồi tạo lại cột (rules/kien-truc-code.md luật 10).
+// thì TypeORM xóa rồi tạo lại cột.
 export const ATHLETE_GENDERS = ['M', 'F'] as const;
 export type AthleteGender = (typeof ATHLETE_GENDERS)[number];
 

@@ -7,9 +7,11 @@ import type {
 } from '@org/messaging/scoring-competition.contract';
 import { MATCH_MINUTES } from '../../common/constants';
 import { canOpen } from '../matches/matches.utils';
+import type { IEventPackage } from './event-package.types';
 import type {
   IMatCard,
   IMatCardNext,
+  IVenueContext,
   IVenueMatch,
   IVenueSide,
 } from './venue-dto.types';
@@ -79,6 +81,27 @@ export function findNextPackageMatch(
 ): IDayPackageMatch | null {
   const next = locateNextOpenable(dayPackage, matchId);
   return next ? next.slot.matches[next.queueIndex] : null;
+}
+
+// Giải và các ngày của lịch venue đang giữ cho GET /context và trả lời POST /event.
+export function toVenueContext(eventPackage: IEventPackage): IVenueContext {
+  return {
+    eventId: String(eventPackage.event_id),
+    eventName: eventPackage.event_name,
+    publishedAt: eventPackage.published_at,
+    days: eventPackage.days.map((day) => ({ day: day.day, date: day.date })),
+  };
+}
+
+// Gói ngày chứa trận `matchId` (mỗi sàn thuộc một ngày nên trận nằm đúng một gói); không có thì null.
+export function findDayOfMatch(
+  eventPackage: IEventPackage,
+  matchId: number,
+): IDayPackage | null {
+  return (
+    eventPackage.days.find((day) => findPackageMatch(day, matchId) !== null) ??
+    null
+  );
 }
 
 // Chỉ xét trận đứng sau: trận đã đấu (FINISHED, BYE), trận chưa rõ hai góc và chính trận đó bị bỏ qua.

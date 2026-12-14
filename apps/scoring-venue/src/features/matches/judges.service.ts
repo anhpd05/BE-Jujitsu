@@ -17,7 +17,12 @@ import {
 } from '../../common/constants';
 import { DayPackageStore } from '../day-package/day-package.store';
 import { MatchesService } from './matches.service';
-import { appendAudit, defaultSheet, judgePos } from './matches.utils';
+import {
+  appendAudit,
+  defaultSheet,
+  judgeIdPrefix,
+  judgePos,
+} from './matches.utils';
 import type {
   IJudgeSeat,
   IJudgeSession,
@@ -39,11 +44,10 @@ export class JudgesService {
   createPin(): Promise<{ pin: string; judgeId: string }> {
     return this.matchesService.exclusive(async () => {
       const current = await this.matchesService.readCurrent();
-      const dayPackage = await this.dayPackageStore.get();
-      if (!current || current.detail.status !== 'LIVE' || !dayPackage)
+      const eventId = await this.dayPackageStore.eventId();
+      if (!current || current.detail.status !== 'LIVE' || eventId === null)
         throw new ConflictException('NO_MATCH_OPEN');
-      // judgeId như generateJudgeId của MMA: ju_<T = TTTTC>_<eventId>_<8 hex>.
-      const judgeId = `ju_T_${dayPackage.event_id}_${randomBytes(4).toString('hex')}`;
+      const judgeId = `${judgeIdPrefix(eventId)}${randomBytes(4).toString('hex')}`;
       // PIN 6 số chưa ai giữ; tạo và đặt hạn trong một MULTI (venue chết giữa chừng không để lại PIN vô hạn).
       // Trùng PIN đang có thì hSetNX trả 0 và expire NX không đụng hạn của PIN kia; bốc lại.
       for (;;) {
@@ -58,7 +62,8 @@ export class JudgesService {
     });
   }
 
-  // Máy giám định gửi PIN + ghế (1–3). PIN dùng một lần: đọc xong là xoá, kể cả khi bàn từ chối sau đó.
+  // Máy giám định gửi PIN + ghế (1–3). PIN dùng một lần: đọc xong là xoá, kể cả khi bàn từ chối sau đó. PIN tạo ở giải
+  // trước khi bàn đổi giải (còn hạn 5 phút) cũng coi như sai.
   submitPin(
     socketId: string,
     pincode: string,
@@ -71,6 +76,10 @@ export class JudgesService {
       // Đọc rồi chiếm PIN: DEL trả 0 nghĩa là PIN vừa hết hạn giữa hai lệnh → coi như sai.
       const { judgeId } = await this.redis.hGetAll(pinKey(pincode));
       if (!judgeId || !(await this.redis.del(pinKey(pincode))))
+        return { ok: false, code: 'PIN_INVALID' };
+      if (
+        !judgeId.startsWith(judgeIdPrefix(await this.dayPackageStore.eventId()))
+      )
         return { ok: false, code: 'PIN_INVALID' };
       const pendingToken = randomBytes(16).toString('hex');
       await this.redis
@@ -90,7 +99,8 @@ export class JudgesService {
   }
 
   // Bàn duyệt: ghế nhận judgeId, tạo phiên ghế và phiếu hiệp hiện hành. Ghế đang có người → SEAT_TAKEN và giữ yêu
-  // cầu chờ (bàn gỡ người cũ rồi duyệt lại); không âm thầm thay máy, để phiếu đã chấm của ghế không biến mất.
+  // cầu chờ (bàn gỡ người cũ rồi duyệt lại); không âm thầm thay máy, để phiếu đã chấm của ghế không biến mất. Yêu cầu
+  // gửi từ trước khi bàn đổi giải (judgeId của giải cũ) → PENDING_NOT_FOUND, như khi bàn không thấy nó.
   approve(
     pendingToken: string,
   ): Promise<{ ok: true; decision: IPendingDecision } | JudgeAck> {
@@ -100,7 +110,9 @@ export class JudgesService {
         return { ok: false, code: 'NO_MATCH_OPEN' };
       const { matchId, detail } = current;
       const waiting = await this.redis.hGetAll(pinPendingKey(pendingToken));
-      if (!waiting.judgeId) return { ok: false, code: 'PENDING_NOT_FOUND' };
+      const eventId = await this.dayPackageStore.eventId();
+      if (!waiting.judgeId?.startsWith(judgeIdPrefix(eventId)))
+        return { ok: false, code: 'PENDING_NOT_FOUND' };
       if (detail.judges.some((s) => s.position === Number(waiting.position)))
         return { ok: false, code: 'SEAT_TAKEN' };
       const request = await this.takePending(pendingToken);

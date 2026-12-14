@@ -60,3 +60,8 @@ test-output
 
 # Gói ngày scoring-venue kéo từ writer về laptop sân (scripts/scoring-venue-local.mjs pull): dữ liệu thật, không commit
 apps/scoring-venue/data/
+
+# Quy ước nội bộ cho người và agent, không đưa lên repo
+/rules/
+/AGENTS.md
+/CLAUDE.md

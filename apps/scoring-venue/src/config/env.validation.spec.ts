@@ -15,7 +15,8 @@ describe('validateEnv', () => {
     expect(env.PORT).toBe(3006);
     expect(env.EVENT_ID).toBe(10);
     expect(env.OUTBOX_SEND).toBe('off');
-    expect(env.CORS_ORIGIN).toBe('http://localhost:3010');
+    expect(env.CORS_ORIGIN).toEqual(['http://localhost:3010']);
+    expect(env.HOST).toBe('127.0.0.1');
     expect(validateEnv({ ...VALID, PORT: '3106' }).PORT).toBe(3106);
   });
 
@@ -29,5 +30,52 @@ describe('validateEnv', () => {
     expect(() => validateEnv({ ...VALID, OUTBOX_SEND: 'maybe' })).toThrow(
       'OUTBOX_SEND',
     );
+  });
+
+  it('chấm qua LAN: HOST=0.0.0.0 và CORS_ORIGIN là IP LAN thì qua; HOST không phải IPv4 → lỗi', () => {
+    const lan = validateEnv({
+      ...VALID,
+      HOST: '0.0.0.0',
+      CORS_ORIGIN: 'http://192.168.50.10:3010',
+    });
+    expect(lan.HOST).toBe('0.0.0.0');
+    expect(lan.CORS_ORIGIN).toEqual(['http://192.168.50.10:3010']);
+    expect(() => validateEnv({ ...VALID, HOST: 'laptop-san' })).toThrow('HOST');
+  });
+
+  it('venue trên VPS: không có file, không có EVENT_ID thì qua; CORS_ORIGIN nhiều origin', () => {
+    const vps: Record<string, string> = {
+      ...VALID,
+      CORS_ORIGIN: 'https://anhpddev.com, http://localhost:3010',
+    };
+    delete vps.DAY_PACKAGE_FILE;
+    delete vps.EVENT_ID;
+    const env = validateEnv(vps);
+    expect(env.EVENT_ID).toBeUndefined();
+    expect(env.DAY_PACKAGE_FILE).toBeUndefined();
+    expect(env.CORS_ORIGIN).toEqual([
+      'https://anhpddev.com',
+      'http://localhost:3010',
+    ]);
+    expect(env.COMPETITION_PUBLIC_URL).toBe(
+      'https://api.anhpddev.com/api/competition/public',
+    );
+  });
+
+  it('có DAY_PACKAGE_FILE mà thiếu EVENT_ID → lỗi nêu EVENT_ID', () => {
+    const withoutEvent: Record<string, string> = { ...VALID };
+    delete withoutEvent.EVENT_ID;
+    expect(() => validateEnv(withoutEvent)).toThrow('EVENT_ID');
+  });
+
+  it('DAY_PACKAGE_FILE và EVENT_ID rỗng (chép nguyên .env.example) thì qua', () => {
+    const env = validateEnv({ ...VALID, DAY_PACKAGE_FILE: '', EVENT_ID: '' });
+    expect(env.DAY_PACKAGE_FILE).toBeUndefined();
+  });
+
+  it('CORS_ORIGIN có / ở cuối → lỗi', () => {
+    expect(() =>
+      validateEnv({ ...VALID, CORS_ORIGIN: 'https://anhpddev.com/' }),
+    ).toThrow('CORS_ORIGIN');
   });
 });

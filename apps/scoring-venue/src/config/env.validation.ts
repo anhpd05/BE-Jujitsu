@@ -6,15 +6,18 @@ import {
 } from '@org/configuration/env-validation';
 import { Transform } from 'class-transformer';
 import {
+  ArrayNotEmpty,
   IsIn,
   IsInt,
-  IsNotEmpty,
+  IsIP,
+  IsOptional,
   IsString,
   IsUrl,
   Matches,
   Max,
   Min,
   MinLength,
+  ValidateIf,
 } from 'class-validator';
 import {
   DESK_CODE_MIN_LENGTH,
@@ -27,6 +30,8 @@ const HTTP_URL_OPTIONS = {
   require_protocol: true,
   require_tld: false,
 };
+// Origin = giao thức + tên miền (+ cổng), không có '/' cuối; trình duyệt gửi đúng dạng này trong header Origin.
+const ORIGIN_PATTERN = /^https?:\/\/[^/]+$/;
 
 // Biến môi trường của scoring-venue; thiếu hoặc sai biến nào thì service không khởi động.
 class VenueEnv {
@@ -36,6 +41,12 @@ class VenueEnv {
   @Max(65535)
   PORT = 3006; // không đặt PORT thì dùng 3006
 
+  // Địa chỉ venue nghe: 127.0.0.1 chỉ chính laptop gọi được; 0.0.0.0 để điện thoại, tablet cùng mạng LAN nối vào.
+  @IsIP(4, {
+    message: 'HOST phải là địa chỉ IPv4, ví dụ 127.0.0.1 hoặc 0.0.0.0',
+  })
+  HOST = '127.0.0.1';
+
   // Redis local trên laptop (docker-compose.venue.yml), ví dụ redis://localhost:6390
   @Matches(/^rediss?:\/\/./, {
     message: 'REDIS_URL phải bắt đầu bằng redis:// hoặc rediss://',
@@ -44,6 +55,11 @@ class VenueEnv {
 
   // Kênh V của writer production, ví dụ https://api.anhpddev.com/api/scoring/venue
   @IsUrl(HTTP_URL_OPTIONS) WRITER_URL!: string;
+
+  // Lịch công khai của competition (không cần đăng nhập), để biết giải có công bố, ngày nào có trận. Giải ẩn trả 404 nên
+  // bàn không kéo được. VPS đặt địa chỉ nội bộ http://competition:3002/api/competition/public (docker-compose.apps.yml).
+  @IsUrl(HTTP_URL_OPTIONS)
+  COMPETITION_PUBLIC_URL = 'https://api.anhpddev.com/api/competition/public';
 
   // Khóa kênh V gửi writer trong header x-venue-key; lấy từ BE-Jujitsu/.env.scoring-prod, không đưa xuống FE.
   @IsString()
@@ -59,24 +75,43 @@ class VenueEnv {
   })
   VENUE_DESK_CODE!: string;
 
-  // Giải laptop này phụ trách. Ngày lấy theo gói trong DAY_PACKAGE_FILE: chấm ngày nào thì `pull` ngày đó.
-  @Transform(parseEnvNumber)
-  @IsInt()
-  @Min(1)
-  EVENT_ID!: number;
-
-  // File gói ngày do `node scripts/scoring-venue-local.mjs pull` ghi; đường dẫn tương đối tính từ thư mục chạy lệnh
-  // (`nx serve` chạy ở gốc BE-Jujitsu).
+  // Laptop sân: file gói một ngày do `node scripts/scoring-venue-local.mjs pull` ghi; lúc khởi động venue ghép ngày đó
+  // vào lịch đang giữ. Đường dẫn tương đối tính từ thư mục chạy lệnh (`nx serve` chạy ở gốc BE-Jujitsu). Để trống: bàn
+  // chọn giải bằng nút "Tải lịch" (venue trên VPS). Chuỗi rỗng coi như không đặt.
+  @Transform(({ value }: { value: unknown }) =>
+    value === '' ? undefined : value,
+  )
+  @IsOptional()
   @IsString()
-  @IsNotEmpty()
-  DAY_PACKAGE_FILE!: string;
+  DAY_PACKAGE_FILE?: string;
+
+  // Giải của file gói ngày; chỉ cần khi có DAY_PACKAGE_FILE (file là giải khác thì app dừng).
+  @ValidateIf((env: VenueEnv) => env.DAY_PACKAGE_FILE !== undefined)
+  @Transform(parseEnvNumber)
+  @IsInt({
+    message: 'EVENT_ID phải là số nguyên dương khi có DAY_PACKAGE_FILE',
+  })
+  @Min(1)
+  EVENT_ID?: number;
 
   // off: lệnh lên cloud chỉ xếp hàng trong Redis (dev, chấm lại nhiều lần); on: gửi thật lên writer.
   @IsIn(['on', 'off'], { message: "OUTBOX_SEND chỉ nhận 'on' hoặc 'off'" })
   OUTBOX_SEND: 'on' | 'off' = 'off';
 
-  // Origin của FE được gọi API (CORS); cổng 3000 do container mma_fe giữ nên FE dev chạy 3010.
-  @IsUrl(HTTP_URL_OPTIONS) CORS_ORIGIN = 'http://localhost:3010';
+  // Origin của FE được gọi API và nối socket, cách nhau dấu phẩy: "https://anhpddev.com,http://localhost:3010".
+  // Cổng 3000 do container mma_fe giữ nên FE dev chạy 3010.
+  @Transform(({ value }: { value: unknown }) =>
+    typeof value === 'string'
+      ? value.split(',').map((origin) => origin.trim())
+      : value,
+  )
+  @ArrayNotEmpty({ message: 'CORS_ORIGIN phải có ít nhất một origin' })
+  @Matches(ORIGIN_PATTERN, {
+    each: true,
+    message:
+      'CORS_ORIGIN: mỗi origin có dạng http(s)://ten-mien[:cổng] (không có / ở cuối)',
+  })
+  CORS_ORIGIN: string[] = ['http://localhost:3010'];
 }
 
 // Kiểm env của scoring-venue; trả env đã ép kiểu (PORT, EVENT_ID là số), sai thì ném lỗi liệt kê mọi biến sai.

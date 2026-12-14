@@ -19,6 +19,7 @@ import {
   judgeSessionKey,
   matchAuditKey,
   matchDetailKey,
+  matchKeysPattern,
   matchMedicalKey,
   matchScoreLiveKey,
   MAX_ROUND,
@@ -29,20 +30,25 @@ import {
   RESULT_DESCRIPTION_MAX_LENGTH,
   RESULT_TYPES,
   roundTimerKey,
+  SEATS_CARRY_KEY,
   SLOT_MATCH_KEY,
   WIN_CORNERS,
 } from '../../common/constants';
 import {
   findNextPackageMatch,
   findPackageMatch,
+  toVenueContext,
 } from '../day-package/day-package.mapper';
 import { DayPackageStore } from '../day-package/day-package.store';
+import type { IVenueContext } from '../day-package/venue-dto.types';
 import {
+  abortCommand,
   appendAudit,
   canOpen,
   defaultSheet,
   detailToHash,
   hashToDetail,
+  judgeIdPrefix,
   matchSnapshot,
   newMatchRecords,
   newMedical,
@@ -83,6 +89,8 @@ import type {
 @Injectable()
 export class MatchesService {
   private tail: Promise<unknown> = Promise.resolve();
+  // Đang có một lần "Tải lịch" chạy (kéo mất tới 8 giây): lần bấm thứ hai bị từ chối thay vì chạy chồng.
+  private switching = false;
   private readonly listeners = new Set<() => void>();
   private readonly onlineJudges = new Map<string, number>();
 
@@ -104,10 +112,11 @@ export class MatchesService {
 
   // Mở trận :id. Đang chấm đúng trận này → trả trạng thái cũ, không thêm lệnh. Đang chấm dở trận khác → 409
   // ANOTHER_MATCH_OPEN (trận đó đã có kết quả thì được thay). Trận không có trong gói → 404; đã đấu, BYE hoặc chưa đủ
-  // hai góc → 409 MATCH_NOT_OPENABLE.
+  // hai góc → 409 MATCH_NOT_OPENABLE. Ghế còn phiên của trận vừa xong trên sàn, hoặc của lần rời sàn trước (ghế chờ),
+  // đi theo sang trận này.
   open(matchId: number, openId: string): Promise<IMatchView> {
     return this.exclusive(async () => {
-      const dayPackage = await this.dayPackageStore.get();
+      const dayPackage = await this.dayPackageStore.dayOf(matchId);
       const match = dayPackage && findPackageMatch(dayPackage, matchId);
       if (!match) throw new NotFoundException('MATCH_NOT_IN_DAY_PACKAGE');
 
@@ -117,11 +126,14 @@ export class MatchesService {
         throw new ConflictException('ANOTHER_MATCH_OPEN');
       if (!canOpen(match)) throw new ConflictException('MATCH_NOT_OPENABLE');
 
+      const seats = await this.liveSeats(
+        current ? current.detail.judges : await this.carriedSeats(),
+      );
       const records = await this.writeOpenedMatch(
         dayPackage,
         match,
         openId,
-        [],
+        seats,
       );
       this.notify();
       return this.view(records);
@@ -183,7 +195,7 @@ export class MatchesService {
       if (detail.status === 'ENDED') return { ok: false, code: 'MATCH_ENDED' };
       if (Object.keys(current.live).length > 0)
         return { ok: false, code: 'ROUNDS_APPROVED' };
-      const dayPackage = await this.dayPackageStore.get();
+      const dayPackage = await this.dayPackageStore.dayOf(matchId);
       const match = dayPackage && findPackageMatch(dayPackage, matchId);
       const lastRound = Math.max(detail.current_round, detail.timer_round);
       const tx = this.redis.multi();
@@ -224,7 +236,7 @@ export class MatchesService {
         return { ok: false, code: 'STALE_COMMAND' };
       const { matchId, detail } = current;
       if (detail.status === 'ENDED') return { ok: false, code: 'MATCH_ENDED' };
-      const dayPackage = await this.dayPackageStore.get();
+      const dayPackage = await this.dayPackageStore.dayOf(matchId);
       const match = dayPackage && findPackageMatch(dayPackage, matchId);
       if (!match) throw new NotFoundException('MATCH_NOT_IN_DAY_PACKAGE');
       const now = Date.now();
@@ -272,17 +284,10 @@ export class MatchesService {
         return { ok: false, code: 'STALE_COMMAND' };
       if (current.detail.status !== 'ENDED')
         return { ok: false, code: 'MATCH_NOT_ENDED' };
-      const dayPackage = await this.dayPackageStore.get();
+      const dayPackage = await this.dayPackageStore.dayOf(target);
       const next = dayPackage && findNextPackageMatch(dayPackage, target);
       if (!dayPackage || !next) return { ok: true, next: null };
-      const sessions = await Promise.all(
-        current.detail.judges.map((seat) =>
-          this.redis.hGetAll(judgeSessionKey(seat.judgeId)),
-        ),
-      );
-      const seats = current.detail.judges.filter(
-        (seat, index) => sessions[index].judgeId === seat.judgeId,
-      );
+      const seats = await this.liveSeats(current.detail.judges);
       await this.writeOpenedMatch(
         dayPackage,
         next,
@@ -292,6 +297,70 @@ export class MatchesService {
       this.notify();
       return { ok: true, next: next.id };
     });
+  }
+
+  // Bàn rời sàn: trận đang mở (LIVE) chưa duyệt hiệp nào thì bỏ khỏi venue để mở trận khác (sàn, ngày khác) và quay
+  // lại sau. Xóa mọi khóa của trận (phiếu chưa duyệt, đồng hồ, y tế, nhật ký), bỏ con trỏ sàn, giữ ghế còn phiên ở
+  // SEATS_CARRY_KEY cho trận mở kế, xếp lệnh abort để competition trả trận về SCHEDULED. Đã duyệt hiệp thì phiếu đã
+  // xếp lên cloud, không rút lại được → MATCH_HAS_APPROVED_ROUNDS.
+  leave(matchId: number): Promise<{ matchId: number }> {
+    return this.exclusive(async () => {
+      const current = await this.readCurrent();
+      if (!current) throw new ConflictException('NO_MATCH_OPEN');
+      if (current.matchId !== matchId)
+        throw new ConflictException('STALE_COMMAND');
+      const { detail } = current;
+      if (detail.status === 'ENDED') throw new ConflictException('MATCH_ENDED');
+      if (Object.keys(current.live).length > 0)
+        throw new ConflictException('MATCH_HAS_APPROVED_ROUNDS');
+      const seats = await this.liveSeats(detail.judges);
+      const keys: string[] = [];
+      for await (const batch of this.redis.scanIterator({
+        MATCH: matchKeysPattern(matchId),
+      }))
+        keys.push(...batch);
+      const tx = this.redis.multi();
+      for (const key of keys) tx.del(key);
+      tx.del(SLOT_MATCH_KEY)
+        .set(SEATS_CARRY_KEY, JSON.stringify(seats))
+        .rPush(
+          OUTBOX_KEY,
+          JSON.stringify(abortCommand(detail.open_id, matchId)),
+        );
+      await tx.exec();
+      this.notify();
+      return { matchId };
+    });
+  }
+
+  // Bàn chọn giải (nút "Tải lịch"): kéo lịch mọi ngày rồi ghi đè lịch đang giữ. Từ chối khi đang có lần kéo khác
+  // (EVENT_SWITCH_IN_PROGRESS), còn trận LIVE (ANOTHER_MATCH_OPEN), hàng lên cloud đang dừng vì bị từ chối
+  // (OUTBOX_STOPPED) hoặc còn lệnh chưa gửi (OUTBOX_PENDING). Kiểm trước để báo nhanh; kéo NGOÀI hàng ghi (gọi mạng,
+  // không chặn đồng hồ, giám định); kiểm lại rồi ghi trong hàng, một MULTI. Đổi sang giải khác: bỏ trận đã xong còn
+  // trên sàn và ghế chờ (judgeId gắn với giải cũ, giám định ghép PIN lại); tải lại cùng giải thì giữ cả hai.
+  async switchEvent(eventId: number): Promise<IVenueContext> {
+    if (this.switching) throw new ConflictException('EVENT_SWITCH_IN_PROGRESS');
+    this.switching = true;
+    try {
+      await this.exclusive(() => this.assertCanSwitch());
+      const eventPackage = await this.dayPackageStore.pullEvent(eventId);
+      await this.exclusive(async () => {
+        const current = await this.assertCanSwitch();
+        const sameEvent = (await this.dayPackageStore.eventId()) === eventId;
+        const tx = this.redis.multi();
+        this.dayPackageStore.addSave(tx, eventPackage);
+        if (!sameEvent) {
+          if (current) tx.del(SLOT_MATCH_KEY);
+          tx.del(SEATS_CARRY_KEY);
+        }
+        await tx.exec();
+      });
+      this.dayPackageStore.logSaved(eventPackage);
+      this.notify();
+      return toVenueContext(eventPackage);
+    } finally {
+      this.switching = false;
+    }
   }
 
   // Sự kiện `state` hiện tại để phát cho tab.
@@ -361,10 +430,40 @@ export class MatchesService {
     return toMatchView(records, new Set(this.onlineJudges.keys()));
   }
 
+  // Đổi giải được không: trận trên sàn còn LIVE → 409 ANOTHER_MATCH_OPEN; hàng đang dừng → 409 OUTBOX_STOPPED; còn lệnh
+  // → 409 OUTBOX_PENDING. Trả trận đã có kết quả còn trên sàn (null nếu không có).
+  private async assertCanSwitch(): Promise<IMatchRecords | null> {
+    const current = await this.readCurrent();
+    if (current && current.detail.status !== 'ENDED')
+      throw new ConflictException('ANOTHER_MATCH_OPEN');
+    if ((await this.redis.get(OUTBOX_ERROR_KEY)) !== null)
+      throw new ConflictException('OUTBOX_STOPPED');
+    if ((await this.redis.lLen(OUTBOX_KEY)) > 0)
+      throw new ConflictException('OUTBOX_PENDING');
+    return current;
+  }
+
+  // Ghế còn phiên (phiên ghế chưa hết hạn, chưa bị gỡ) trong `seats`.
+  private async liveSeats(seats: IJudgeSeat[]): Promise<IJudgeSeat[]> {
+    const sessions = await Promise.all(
+      seats.map((seat) => this.redis.hGetAll(judgeSessionKey(seat.judgeId))),
+    );
+    return seats.filter(
+      (seat, index) => sessions[index].judgeId === seat.judgeId,
+    );
+  }
+
+  // Ghế chờ từ lần rời sàn trước (SEATS_CARRY_KEY); không có thì [].
+  private async carriedSeats(): Promise<IJudgeSeat[]> {
+    const stored = await this.redis.get(SEATS_CARRY_KEY);
+    // Chỉ venue ghi khóa này, luôn là JSON.stringify(IJudgeSeat[]).
+    return stored === null ? [] : (JSON.parse(stored) as IJudgeSeat[]);
+  }
+
   // Ghi mọi khóa của lần mở trận trong một MULTI: venue chết giữa chừng thì không có trận mở mà thiếu lệnh open, hay
   // ngược lại. Trận từng mở trên laptop thì xoá điểm đã duyệt và đồng hồ các hiệp cũ để lần mở này bắt đầu sạch.
-  // `seats`: ghế có phiên còn hạn chép từ trận trước (next_match), [] khi bàn mở tay; phiên ghế chỉ đổi matchId (HSET
-  // giữ hạn cũ, không gia hạn), mỗi ghế có phiếu hiệp 1 như lúc bàn duyệt ghép ghế.
+  // `seats`: ghế còn phiên chép từ trận trước hoặc từ ghế chờ; [] khi không có. Phiên ghế chỉ đổi matchId (HSET giữ hạn
+  // cũ, không gia hạn), mỗi ghế có phiếu hiệp 1 như lúc bàn duyệt ghép ghế. Ghế chờ dùng xong thì xóa.
   private async writeOpenedMatch(
     dayPackage: IDayPackage,
     match: IDayPackageMatch,
@@ -379,6 +478,7 @@ export class MatchesService {
     };
     const tx = this.redis
       .multi()
+      .del(SEATS_CARRY_KEY)
       .del(matchAuditKey(matchId))
       .del(matchScoreLiveKey(matchId));
     for (let round = 2; round <= match.round_count + 1; round++)
@@ -454,8 +554,10 @@ export class MatchesService {
     return sheets;
   }
 
-  // Yêu cầu ghép ghế đang chờ (laptop chỉ một sàn nên không lọc theo sàn), cũ trước.
+  // Yêu cầu ghép ghế đang chờ (laptop chỉ một sàn nên không lọc theo sàn), cũ trước. Bỏ yêu cầu gửi từ trước khi bàn
+  // đổi giải (judgeId của giải cũ, hết hạn sau 5 phút): bàn không duyệt được.
   private async readPending(): Promise<IPinPending[]> {
+    const prefix = judgeIdPrefix(await this.dayPackageStore.eventId());
     const keys: string[] = [];
     for await (const batch of this.redis.scanIterator({
       MATCH: PIN_PENDING_PATTERN,
@@ -464,7 +566,7 @@ export class MatchesService {
     const requests = await Promise.all(
       keys.map(async (key) => {
         const hash = await this.redis.hGetAll(key);
-        if (!hash.judgeId) return null;
+        if (!hash.judgeId?.startsWith(prefix)) return null;
         return {
           token: key.slice(key.lastIndexOf(':') + 1),
           judgeId: hash.judgeId,

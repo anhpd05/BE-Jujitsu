@@ -91,11 +91,16 @@ export interface IVenueMatch {
   referee: string | null;
 }
 
-// GET /context: giải và ngày của gói ngày đang giữ trên laptop.
+/** Một ngày thi đấu trong lịch venue đang giữ (tab ngày ở màn chọn sàn). */
+export interface IVenueDay {
+  day: number;
+  date: string;
+}
+
+/** GET /context: giải venue đang giữ và các ngày của giải; chưa chọn giải thì JSON null. */
 export interface IVenueContext {
   eventId: string;
   eventName: string;
-  day: number;
-  date: string;
   publishedAt: string | null;
+  days: IVenueDay[];
 }

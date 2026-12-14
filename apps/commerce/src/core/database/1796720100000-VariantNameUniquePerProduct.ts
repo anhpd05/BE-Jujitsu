@@ -1,6 +1,6 @@
 import { MigrationInterface, QueryRunner } from 'typeorm';
 
-// Viết tay (ngoại lệ của rules/doi-schema-db.md): index theo biểu thức lower(...) decorator không khai được.
+// Viết tay: index theo biểu thức lower(...) decorator không khai được.
 // Tên biến thể không trùng trong cùng sản phẩm, không phân biệt hoa thường ("m" và "M" là một), chỉ xét biến thể chưa xóa.
 export class VariantNameUniquePerProduct1796720100000 implements MigrationInterface {
   name = 'VariantNameUniquePerProduct1796720100000';
