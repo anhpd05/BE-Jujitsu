@@ -18,5 +18,6 @@ import { AthleteProfilesService } from './athlete-profiles.service';
   ],
   controllers: [PublicAthletesController],
   providers: [AthleteProfilesService],
+  exports: [AthleteProfilesService],
 })
 export class AthleteProfilesModule {}

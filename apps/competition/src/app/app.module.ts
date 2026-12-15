@@ -27,6 +27,7 @@ import { RegistrationsModule } from '../features/registrations/registrations.mod
 import { SchedulesModule } from '../features/schedules/schedules.module';
 import { RefereesModule } from '../features/referees/referees.module';
 import { AthleteProfilesModule } from '../features/athlete-profiles/athlete-profiles.module';
+import { HomeModule } from '../features/home/home.module';
 import { ProModule } from '../features/pro/pro.module';
 import { UploadsModule } from '../features/uploads/uploads.module';
 import { VideosModule } from '../features/videos/videos.module';
@@ -77,6 +78,7 @@ import { WeighInModule } from '../features/weigh-in/weigh-in.module';
     UploadsModule,
     ProModule,
     AthleteProfilesModule,
+    HomeModule,
     AnnouncementsModule,
     WeighInModule,
   ],

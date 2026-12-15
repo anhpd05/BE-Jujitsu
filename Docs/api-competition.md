@@ -7,7 +7,7 @@ lấy ngày 09/12/2026, đã cắt bớt cho gọn); ví dụ của route ghi (P
 
 Phạm vi BE: CLB, VĐV, loại hình, giải đấu, hạng mục, đăng ký (nhập, duyệt, từ chối, loại, gỡ), sơ đồ thi đấu (bốc
 thăm, bốc lại, xếp tay, công bố), trận và ghi kết quả chính thức, lịch theo sàn (nháp, chốt), trang kết quả của BTC, và
-route công khai cho fan (giải, hạng mục, lịch, sơ đồ, kết quả). BE còn có cân, huy chương và điều chỉnh huy chương,
+route công khai cho fan (giải, hạng mục, lịch, sơ đồ, kết quả, trang chủ app). BE còn có cân, huy chương và điều chỉnh huy chương,
 trọng tài, trọng tài của giải, phân công trọng tài, video, nhánh PRO, tải ảnh lên Cloudinary; file này không mô tả các
 phần đó, tra Swagger.
 
@@ -1214,6 +1214,7 @@ Chỉ thấy giải có `is_public = true`. Giải ẩn hoặc không có đều
 | `GET /public/events/:eventId/schedule`      | Lịch thi đấu đã công bố: ngày → sàn → trận (mục 5.1)                                   |
 | `GET /public/events/:eventId/results`       | Kết quả, tổng sắp: cùng dạng `GET /admin/events/:eventId/results`                      |
 | `GET /public/categories/:id/bracket`        | Sơ đồ cùng dạng route admin; chưa công bố hoặc giải ẩn thì body rỗng, không có thì 404 |
+| `GET /public/home`                          | Dữ liệu gom cho trang chủ app (mục 5.2), luôn 200                                      |
 
 ```json
 {
@@ -1305,6 +1306,66 @@ Giải ẩn hoặc không có trả `404 EVENT_NOT_FOUND`. Giải chưa công b�
   ]
 }
 ```
+
+### 5.2 Trang chủ app (`GET /public/home`)
+
+Một request lấy đủ dữ liệu màn Home của app khán giả, không cần token. Chỉ lấy dữ liệu của giải `is_public`. Response
+có header `Cache-Control: public, max-age=60`; BE cũng giữ feed trong process 60 giây nên dữ liệu mới có thể trễ tối đa
+1 phút. Ví dụ dựng theo code:
+
+```json
+{
+  "upcoming_event": {
+    "id": 15,
+    "name": "Giải Jujitsu mở rộng Cúp Sông Hàn 2027",
+    "status": "UPCOMING",
+    "start_time": "2027-01-14T01:00:00.000Z",
+    "location_name": "Cung thể thao Tiên Sơn",
+    "location_address": "Đà Nẵng",
+    "poster_url": null
+  },
+  "recent_recap": {
+    "event_id": 9,
+    "name": "Giải vô địch Jujitsu các CLB miền Trung 2026",
+    "start_time": "2026-12-05T01:00:00.000Z",
+    "standings": [{ "rank": 1, "name": "CLB Jujitsu Hải Châu", "short_name": "HCH", "gold": 1, "silver": 1, "bronze": 0 }]
+  },
+  "athlete_spotlight": {
+    "id": 41,
+    "full_name": "Nguyễn Văn An",
+    "club_name": "CLB Jujitsu Hải Châu",
+    "avatar_url": null,
+    "gold_medals": 1,
+    "finished_matches": 2,
+    "first_year": 2026
+  },
+  "featured_videos": [
+    { "id": "65f0c0ffee0000000000000b", "title": "Chung kết Newaza 62kg", "url": "https://youtu.be/…", "view_count": 0, "event_id": 9 }
+  ],
+  "news": [
+    {
+      "id": "65f0c0ffee0000000000000c",
+      "event_id": 9,
+      "type": "RESULT",
+      "title": "Kết quả ngày thi đấu",
+      "body": "…",
+      "image_url": null,
+      "created_at": "2026-12-05T10:00:00.000Z"
+    }
+  ]
+}
+```
+
+| Trường              | Luật chọn                                                                                                                  |
+| ------------------- | -------------------------------------------------------------------------------------------------------------------------- |
+| `upcoming_event`    | Giải `LIVE` bắt đầu muộn nhất; không có thì giải `UPCOMING` có `start_time` từ bây giờ, gần nhất. Không có → `null`        |
+| `recent_recap`      | Giải `ENDED` bắt đầu muộn nhất, 3 CLB đầu bảng tổng sắp (`rank` từ 1). Không có giải hoặc chưa có huy chương → `null`      |
+| `athlete_spotlight` | VĐV giành HCV ở hạng mục đầu tiên có HCV của giải trong `recent_recap`; số HCV, số trận đã đấu, năm thi đầu tính theo hồ sơ VĐV công khai (mục hồ sơ VĐV, có thể khác bục trao giải khi BTC điều chỉnh). Không có → `null` |
+| `featured_videos`   | Tối đa 3 video nổi bật đang hiện, không gắn giải hoặc gắn giải công khai, theo thứ tự hiển thị                             |
+| `news`              | Tối đa 3 tin đang hiện mới nhất của các giải công khai                                                                     |
+
+Phần nào lỗi riêng (DB, Mongo) thì trả `null` hoặc `[]`, các phần khác vẫn có, HTTP vẫn 200. Không bao giờ trả CCCD,
+ngày sinh của VĐV.
 
 ## 6. Mã lỗi
 
