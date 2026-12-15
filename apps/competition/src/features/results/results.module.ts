@@ -25,5 +25,6 @@ import { ResultsService } from './results.service';
   ],
   controllers: [AdminResultsController, PublicResultsController],
   providers: [ResultsService],
+  exports: [ResultsService],
 })
 export class ResultsModule {}

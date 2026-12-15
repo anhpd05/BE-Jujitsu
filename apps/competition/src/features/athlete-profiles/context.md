@@ -27,3 +27,4 @@ Hồ sơ VĐV công khai cho tab Võ sĩ của app khán giả. Chỉ đọc, kh
 
 - `AthletesModule`, `RegistrationsModule`, `MatchesModule` (Repository), `matches.utils` (`formatRoundLabel`).
 - Không đặt trong `athletes`: `videos` đã import `athletes`, thêm chiều ngược lại thành vòng.
+- Được dùng bởi `home` (VĐV nổi bật trên trang chủ app).

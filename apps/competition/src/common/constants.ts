@@ -184,3 +184,8 @@ export const UPLOAD_FOLDERS: Record<UploadKind, string> = {
 // Cloudinary tự từ chối file ngoài các đuôi này (tham số được ký nên FE không đổi được); dung lượng tối đa chỉ để FE báo sớm.
 export const UPLOAD_ALLOWED_FORMATS = 'jpg,jpeg,png,webp';
 export const UPLOAD_MAX_BYTES = 4 * 1024 * 1024;
+// Trang chủ app (GET /public/home): số dòng mỗi phần và thời gian giữ feed trong process.
+export const HOME_RECAP_STANDINGS_LIMIT = 3; // số CLB đầu bảng tổng sắp ở card tổng kết giải
+export const HOME_FEATURED_VIDEO_LIMIT = 3; // số video nổi bật
+export const HOME_NEWS_LIMIT = 3; // số tin mới nhất
+export const HOME_FEED_CACHE_TTL_MS = 60_000; // feed giống nhau cho mọi người, giữ 60 giây
