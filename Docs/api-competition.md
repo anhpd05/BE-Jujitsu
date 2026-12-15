@@ -1328,7 +1328,16 @@ có header `Cache-Control: public, max-age=60`; BE cũng giữ feed trong proces
     "event_id": 9,
     "name": "Giải vô địch Jujitsu các CLB miền Trung 2026",
     "start_time": "2026-12-05T01:00:00.000Z",
-    "standings": [{ "rank": 1, "name": "CLB Jujitsu Hải Châu", "short_name": "HCH", "gold": 1, "silver": 1, "bronze": 0 }]
+    "standings": [
+      {
+        "rank": 1,
+        "name": "CLB Jujitsu Hải Châu",
+        "short_name": "HCH",
+        "gold": 1,
+        "silver": 1,
+        "bronze": 0
+      }
+    ]
   },
   "athlete_spotlight": {
     "id": 41,
@@ -1340,7 +1349,13 @@ có header `Cache-Control: public, max-age=60`; BE cũng giữ feed trong proces
     "first_year": 2026
   },
   "featured_videos": [
-    { "id": "65f0c0ffee0000000000000b", "title": "Chung kết Newaza 62kg", "url": "https://youtu.be/…", "view_count": 0, "event_id": 9 }
+    {
+      "id": "65f0c0ffee0000000000000b",
+      "title": "Chung kết Newaza 62kg",
+      "url": "https://youtu.be/…",
+      "view_count": 0,
+      "event_id": 9
+    }
   ],
   "news": [
     {
@@ -1356,13 +1371,13 @@ có header `Cache-Control: public, max-age=60`; BE cũng giữ feed trong proces
 }
 ```
 
-| Trường              | Luật chọn                                                                                                                  |
-| ------------------- | -------------------------------------------------------------------------------------------------------------------------- |
-| `upcoming_event`    | Giải `LIVE` bắt đầu muộn nhất; không có thì giải `UPCOMING` có `start_time` từ bây giờ, gần nhất. Không có → `null`        |
-| `recent_recap`      | Giải `ENDED` bắt đầu muộn nhất, 3 CLB đầu bảng tổng sắp (`rank` từ 1). Không có giải hoặc chưa có huy chương → `null`      |
+| Trường              | Luật chọn                                                                                                                                                                                                                  |
+| ------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `upcoming_event`    | Giải `LIVE` bắt đầu muộn nhất; không có thì giải `UPCOMING` có `start_time` từ bây giờ, gần nhất. Không có → `null`                                                                                                        |
+| `recent_recap`      | Giải `ENDED` bắt đầu muộn nhất, 3 CLB đầu bảng tổng sắp (`rank` từ 1). Không có giải hoặc chưa có huy chương → `null`                                                                                                      |
 | `athlete_spotlight` | VĐV giành HCV ở hạng mục đầu tiên có HCV của giải trong `recent_recap`; số HCV, số trận đã đấu, năm thi đầu tính theo hồ sơ VĐV công khai (mục hồ sơ VĐV, có thể khác bục trao giải khi BTC điều chỉnh). Không có → `null` |
-| `featured_videos`   | Tối đa 3 video nổi bật đang hiện, không gắn giải hoặc gắn giải công khai, theo thứ tự hiển thị                             |
-| `news`              | Tối đa 3 tin đang hiện mới nhất của các giải công khai                                                                     |
+| `featured_videos`   | Tối đa 3 video nổi bật đang hiện, không gắn giải hoặc gắn giải công khai, theo thứ tự hiển thị                                                                                                                             |
+| `news`              | Tối đa 3 tin đang hiện mới nhất của các giải công khai                                                                                                                                                                     |
 
 Phần nào lỗi riêng (DB, Mongo) thì trả `null` hoặc `[]`, các phần khác vẫn có, HTTP vẫn 200. Không bao giờ trả CCCD,
 ngày sinh của VĐV.

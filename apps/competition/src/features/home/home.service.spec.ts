@@ -106,7 +106,15 @@ function createHomeServiceWithMocks(options: {
     videos as unknown as Model<Video>,
     announcements as unknown as Model<Announcement>,
   );
-  return { service, events, registrations, results, profiles, videos, announcements };
+  return {
+    service,
+    events,
+    registrations,
+    results,
+    profiles,
+    videos,
+    announcements,
+  };
 }
 
 function resultsWith(

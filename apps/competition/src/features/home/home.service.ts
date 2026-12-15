@@ -115,7 +115,10 @@ export class HomeService {
       news,
     };
     if (!hasFailure) {
-      this.cachedFeed = { feed, expiresAt: Date.now() + HOME_FEED_CACHE_TTL_MS };
+      this.cachedFeed = {
+        feed,
+        expiresAt: Date.now() + HOME_FEED_CACHE_TTL_MS,
+      };
     }
     return feed;
   }

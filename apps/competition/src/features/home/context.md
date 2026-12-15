@@ -8,8 +8,8 @@ Gom dữ liệu trang chủ app khán giả vào một request: giải sắp t�
 
 ## API (prefix `/api/competition`, `@Public`)
 
-| Method | Path           | Trả về                                                                                         |
-| ------ | -------------- | ---------------------------------------------------------------------------------------------- |
+| Method | Path           | Trả về                                                                                            |
+| ------ | -------------- | ------------------------------------------------------------------------------------------------- |
 | GET    | `/public/home` | `upcoming_event`, `recent_recap`, `athlete_spotlight`, `featured_videos[]`, `news[]` (max-age 60) |
 
 ## Phụ thuộc
