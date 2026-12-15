@@ -24,4 +24,5 @@ Gom dữ liệu trang chủ app khán giả vào một request: giải sắp t�
 - Tổng kết: giải `ENDED` mới nhất, 3 CLB đầu bảng tổng sắp. VĐV nổi bật: HCV của hạng mục đầu tiên có HCV ở giải đó.
 - VĐV nổi bật chỉ trả tên, CLB, ảnh, số HCV, số trận đã đấu, năm thi đầu (không CCCD, ngày sinh). Số HCV tính theo hồ
   sơ VĐV (sơ đồ đã công bố, chưa áp điều chỉnh BTC) nên có thể khác bục trao giải.
-- Mỗi phần lỗi riêng: ghi log, trả `null`/`[]`, response vẫn 200 và lần đó không lưu cache.
+- Mỗi phần lỗi riêng: ghi log, trả `null`/`[]`, response vẫn 200 và lần đó không lưu cache. Ngoại lệ: chỉ riêng VĐV
+  nổi bật lỗi thì bỏ VĐV, giữ tổng kết và vẫn lưu cache (thử lại sau 60 giây).
