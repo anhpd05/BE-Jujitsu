@@ -82,22 +82,35 @@ export class MatchesGateway
   }
 
   // Kiểm vai trong handshake.auth {role, token}; sai vai hoặc thiếu token còn hạn → báo `auth_error` rồi ngắt.
-  // Lệnh có thể tới trước khi kiểm xong (tab nối lại rồi bấm ngay), nên lệnh chờ chính promise này thay vì đọc vai.
+  // Redis lỗi → đóng đường truyền để tab tự nối lại. Hàm không bao giờ reject (Nest không bắt lỗi của nó).
   async handleConnection(client: Socket): Promise<void> {
+    // Lệnh có thể tới trước khi kiểm xong (tab nối lại rồi bấm ngay), nên lệnh chờ chính promise này thay vì đọc vai.
     const role: Promise<VenueRole | null> = this.authenticate(client);
     client.data.role = role;
-    const resolved = await role;
-    if (!resolved) {
-      client.disconnect(true);
-      return;
+    try {
+      const resolved = await role;
+      if (!resolved) {
+        client.disconnect(true);
+        return;
+      }
+      if (resolved === 'judge')
+        this.matchesService.judgeConnected(client.data.judgeId);
+      client.emit('state', await this.snapshot());
+    } catch (err) {
+      // Nest gọi hàm này rồi bỏ qua promise: lỗi lọt ra là unhandled rejection, Node dừng cả venue (Redis rớt
+      // ECONNRESET đúng lúc tab nối lại). Không disconnect(true): FE coi đó là bị đuổi và không tự nối lại; đóng
+      // đường truyền thì socket.io phía FE thấy "transport close", nối lại sau 1–5 giây khi Redis đã lên.
+      this.logger.warn(`Chưa nhận được tab mới: ${errorText(err)}`);
+      client.conn.close();
     }
-    if (resolved === 'judge')
-      this.matchesService.judgeConnected(client.data.judgeId);
-    client.emit('state', await this.snapshot());
   }
 
+  // Không bao giờ reject, cùng lý do với handleConnection.
   async handleDisconnect(client: Socket): Promise<void> {
-    const role = await (client.data.role as Promise<VenueRole | null>);
+    // Kiểm vai lúc nối đã lỗi (handleConnection đã log): tab chưa được tính online nên không có gì để dọn.
+    const role = await (client.data.role as Promise<VenueRole | null>).catch(
+      () => null,
+    );
     if (role === 'judge')
       this.matchesService.judgeDisconnected(client.data.judgeId);
     if (role === 'pending' && client.data.pendingToken)

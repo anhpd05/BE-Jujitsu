@@ -93,7 +93,7 @@ sequenceDiagram
 `medical_*`, tên lệnh như MMA). Ghi kết quả xong bàn gọi `next_match`: trận kế đủ hai góc đầu tiên trong sàn được mở,
 ghế giám định còn phiên chép sang; hết trận thì ack `next: null`.
 
-**Rời sàn:** trận vừa mở (kể cả trận `next_match` tự mở) chưa duyệt hiệp nào thì bàn bấm "Rời sàn" (`POST
+**Rời sàn:** trận vừa mở (kể cả trận `next_match` tự mở) chưa duyệt hiệp nào thì bàn bấm nút `LEAVE MAT` (`POST
 /matches/:id/leave`): venue xóa trận khỏi Redis, gửi `abort` lên writer (competition trả trận về `SCHEDULED`), ghế
 giám định còn phiên chờ ở `venue:seats:carry` và đi theo sang trận mở kế. Đã duyệt hiệp → 409
 `MATCH_HAS_APPROVED_ROUNDS`, phải chấm hết trận. Quay lại sàn cũ: thẻ sàn hiện trận chờ đấu kế tiếp.
@@ -165,9 +165,9 @@ còn.
 **Lúc demo:** mọi máy mở `https://anhpddev.com`: bàn `/headjudge/scoreSystem` (nhập `VENUE_DESK_CODE`), giám định
 `/judge/login`, màn chiếu `/headjudge/display1..3`, `/headjudge/observer`, Tablet `/headjudge/tablet`.
 
-**Xóa trận đang chấm:** trận vừa mở chưa duyệt hiệp: dùng nút "Rời sàn" trên bàn (venue gửi `abort`, competition trả
-trận về chờ đấu). Lệnh dưới đây chỉ dùng khi venue kẹt; nó **không** gửi `abort`, nên trận còn `FIGHTING` trên cloud:
-sau đó mở lại chính trận đó trên bàn rồi bấm "Rời sàn".
+**Xóa trận đang chấm:** trận vừa mở chưa duyệt hiệp: dùng nút `LEAVE MAT` (rời sàn) trên bàn (venue gửi `abort`,
+competition trả trận về chờ đấu). Lệnh dưới đây chỉ dùng khi venue kẹt; nó **không** gửi `abort`, nên trận còn
+`FIGHTING` trên cloud: sau đó mở lại chính trận đó trên bàn rồi bấm `LEAVE MAT`.
 `venue-redis` không mở cổng nên `scoring-venue-local.mjs reset` không chạy từ máy dev. Làm bằng Coolify → service
 `venue-redis` → Terminal, cùng việc như `reset`:
 
