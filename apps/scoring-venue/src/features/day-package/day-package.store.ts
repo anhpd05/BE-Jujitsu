@@ -105,7 +105,7 @@ export class DayPackageStore implements OnModuleInit {
       : toEventPackage(dayPackage);
     if (stored && (await this.liveMatchOutside(next))) {
       this.logger.warn(
-        `Bỏ qua file ${fullPath}: đang chấm dở một trận không có trong lịch mới. Ghi kết quả hoặc "Rời sàn" rồi khởi động lại.`,
+        `Bỏ qua file ${fullPath}: đang chấm dở một trận không có trong lịch mới. Ghi kết quả hoặc bấm LEAVE MAT rồi khởi động lại.`,
       );
       return;
     }
@@ -228,7 +228,7 @@ export class DayPackageStore implements OnModuleInit {
   }
 
   // Không có file mà Redis còn lịch của giải khác (lần chạy trước) thì xóa cùng con trỏ sàn và ghế chờ, để FE không thấy
-  // trận của giải khác. Đang chấm dở một trận của giải đó thì giữ nguyên, để ghi được kết quả hoặc "Rời sàn".
+  // trận của giải khác. Đang chấm dở một trận của giải đó thì giữ nguyên, để ghi được kết quả hoặc bấm LEAVE MAT.
   private async dropCacheOfOtherEvent(eventId: number) {
     const stored = await this.readStored();
     if (!stored || stored.event_id === eventId) return;

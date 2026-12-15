@@ -51,7 +51,7 @@ accumulated`, `t0 = lastStartedAt` khi chạy) để màn hình không phải đ
 | Method | Path                           | Ai gọi                                             |
 | ------ | ------------------------------ | -------------------------------------------------- |
 | POST   | `/api/venue/matches/:id/open`  | FE bàn TTC (`x-desk-token`)                        |
-| POST   | `/api/venue/matches/:id/leave` | FE bàn TTC (`x-desk-token`): Rời sàn               |
+| POST   | `/api/venue/matches/:id/leave` | FE bàn TTC (`x-desk-token`): nút `LEAVE MAT`       |
 | POST   | `/api/venue/event`             | FE bàn TTC (`x-desk-token`): `{eventId}`, Tải lịch |
 | GET    | `/api/venue/outbox`            | FE bàn TTC, người kiểm (curl)                      |
 | POST   | `/api/venue/outbox/retry`      | FE bàn TTC (`x-desk-token`), nút "Gửi lại"         |
