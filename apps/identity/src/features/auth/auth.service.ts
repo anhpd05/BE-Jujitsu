@@ -1,5 +1,6 @@
 import { randomBytes } from 'node:crypto';
 import {
+  BadRequestException,
   HttpException,
   Injectable,
   Logger,
@@ -84,6 +85,18 @@ export class AuthService implements OnModuleInit {
     );
   }
 
+  // Đổi mật khẩu của admin đang đăng nhập rồi xóa các phiên khác của tài khoản, giữ phiên `user.sid`.
+  // Sai mật khẩu hiện tại → 400 WRONG_CURRENT_PASSWORD (không phải 401: FE sẽ tưởng hết phiên); trùng cũ → 400 SAME_PASSWORD.
+  changeAdminPassword(
+    user: IAuthUser,
+    current: string,
+    next: string,
+  ): Promise<void> {
+    return this.mapInfraErrorTo503(() =>
+      this.replaceAdminPassword(user, current, next),
+    );
+  }
+
   // Băm một chuỗi ngẫu nhiên và lưu lại làm hash giả cho lần so mật khẩu của email không tồn tại.
   private async createDummyPasswordHash() {
     this.dummyPasswordHash = await bcrypt.hash(
@@ -157,6 +170,35 @@ export class AuthService implements OnModuleInit {
       refreshToken: session.refreshToken,
       refreshExpiresAt: session.expiresAt,
     };
+  }
+
+  // Các bước đổi mật khẩu: đọc hash từ DB, so mật khẩu hiện tại, băm mật khẩu mới, xóa phiên khác, lưu hash.
+  private async replaceAdminPassword(
+    user: IAuthUser,
+    current: string,
+    next: string,
+  ): Promise<void> {
+    const admin = await this.admins.findOne({
+      where: { id: user.id },
+      select: { id: true, status: true, passwordHash: true },
+    });
+    // Access token còn hạn nhưng tài khoản đã mất hoặc bị khóa: coi như hết phiên.
+    if (!admin || admin.status !== 'ACTIVE') {
+      throw new UnauthorizedException('UNAUTHORIZED');
+    }
+    // bcrypt chỉ so 72 byte đầu: mật khẩu dài hơn coi như sai, không để phần thừa bị bỏ qua.
+    const currentMatches =
+      Buffer.byteLength(current) <= BCRYPT_MAX_BYTES &&
+      (await bcrypt.compare(current, admin.passwordHash));
+    if (!currentMatches)
+      throw new BadRequestException('WRONG_CURRENT_PASSWORD');
+    if (next === current) throw new BadRequestException('SAME_PASSWORD');
+
+    const passwordHash = await bcrypt.hash(next, BCRYPT_COST);
+    // Xóa phiên trước, lưu hash sau: Redis hoặc DB lỗi giữa chừng thì tệ nhất là máy khác bị đăng xuất thừa,
+    // không có lúc mật khẩu đã đổi mà phiên cũ vẫn sống.
+    await this.sessions.endOtherSessions('admin', admin.id, user.sid);
+    await this.admins.update({ id: admin.id }, { passwordHash });
   }
 
   // Các bước làm mới token: kiểm refresh token, đọc tài khoản từ DB, đổi token, ký access token mới; sai thì 401.
