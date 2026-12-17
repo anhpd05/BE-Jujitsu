@@ -23,6 +23,7 @@ import {
 } from './refresh-token';
 import {
   CREATE_SESSION_SCRIPT,
+  END_OTHER_SESSIONS_SCRIPT,
   END_SESSION_SCRIPT,
   ROTATE_SESSION_SCRIPT,
 } from './session.scripts';
@@ -162,6 +163,19 @@ export class SessionService {
         REDIS_KEYS.accountSessions(type, accountId),
       ],
       arguments: [sid],
+    });
+  }
+
+  // Xóa mọi phiên của tài khoản trừ phiên `keepSid`: refresh token của các máy khác hết dùng được ngay.
+  // Access token đã cấp cho các máy đó vẫn hợp lệ tới hết hạn (JWT không thu hồi được).
+  async endOtherSessions(
+    type: AccountType,
+    accountId: string,
+    keepSid: string,
+  ): Promise<void> {
+    await this.redis.eval(END_OTHER_SESSIONS_SCRIPT, {
+      keys: [REDIS_KEYS.accountSessions(type, accountId)],
+      arguments: [keepSid, SESSION_KEY_PREFIX],
     });
   }
 }

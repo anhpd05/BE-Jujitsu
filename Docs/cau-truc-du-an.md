@@ -260,16 +260,16 @@ Response đi ngược lại; gateway ghi dòng "← 200 POST /api/... identity 1
 
 ### 6.2 API của identity (qua gateway thêm `/api/identity`)
 
-| Method     | Path                                             | Quyền                                    |
-| ---------- | ------------------------------------------------ | ---------------------------------------- |
-| POST       | `/auth/register`, `/auth/login`, `/auth/refresh` | Public                                   |
-| POST       | `/auth/logout`                                   | Fan đã đăng nhập                         |
-| GET, PATCH | `/me`                                            | Fan                                      |
-| POST       | `/admin/auth/login`, `/admin/auth/refresh`       | Public (refresh đọc cookie)              |
-| POST       | `/admin/auth/logout`                             | Mọi admin                                |
-| GET        | `/admin/me`                                      | Mọi admin                                |
-| GET        | `/.well-known/jwks.json`                         | Public (service khác tải khóa công khai) |
-| GET        | `/health`                                        | Public (ping DB)                         |
+| Method     | Path                                                | Quyền                                    |
+| ---------- | --------------------------------------------------- | ---------------------------------------- |
+| POST       | `/auth/register`, `/auth/login`, `/auth/refresh`    | Public                                   |
+| POST       | `/auth/logout`                                      | Fan đã đăng nhập                         |
+| GET, PATCH | `/me`                                               | Fan                                      |
+| POST       | `/admin/auth/login`, `/admin/auth/refresh`          | Public (refresh đọc cookie)              |
+| POST       | `/admin/auth/logout`, `/admin/auth/change-password` | Mọi admin                                |
+| GET        | `/admin/me`                                         | Mọi admin                                |
+| GET        | `/.well-known/jwks.json`                            | Public (service khác tải khóa công khai) |
+| GET        | `/health`                                           | Public (ping DB)                         |
 
 ### 6.3 Vòng đời token và phiên
 

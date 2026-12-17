@@ -1,7 +1,9 @@
 import {
+  BadRequestException,
   ServiceUnavailableException,
   UnauthorizedException,
 } from '@nestjs/common';
+import type { IAuthUser } from '@org/guards/auth.model';
 import * as bcrypt from 'bcrypt';
 import type { Repository } from 'typeorm';
 import type { Admin } from '../admins/entities/admin.entity';
@@ -64,6 +66,7 @@ function createAuthServiceWithMocks() {
   };
   const admins = {
     findOne: jest.fn(async () => adminWithRole('ADMIN') as Admin | null),
+    update: jest.fn(async () => ({ affected: 1 })),
   };
   const sessions = {
     createSession: jest.fn(async () => ({
@@ -82,6 +85,7 @@ function createAuthServiceWithMocks() {
       }),
     ),
     endSession: jest.fn(),
+    endOtherSessions: jest.fn(async () => undefined),
   };
   const loginAttempts = {
     getLockRemainingMs: jest.fn(async () => 0),
@@ -255,5 +259,71 @@ describe('AuthService.refresh', () => {
     await expect(service.refresh('user', 'token')).rejects.toBeInstanceOf(
       ServiceUnavailableException,
     );
+  });
+});
+
+describe('AuthService.changeAdminPassword', () => {
+  const caller = {
+    id: 'ad_1',
+    type: 'admin',
+    sid: 'ses_keep',
+    roles: ['ADMIN'],
+    perms: [],
+  } satisfies IAuthUser;
+
+  it('đúng mật khẩu hiện tại → xóa phiên khác (giữ phiên đang gọi) rồi lưu hash mới', async () => {
+    const { service, admins, sessions } = createAuthServiceWithMocks();
+    await service.changeAdminPassword(caller, PASSWORD, 'new-password');
+    expect(sessions.endOtherSessions).toHaveBeenCalledWith(
+      'admin',
+      'ad_1',
+      'ses_keep',
+    );
+    expect(admins.update).toHaveBeenCalledWith(
+      { id: 'ad_1' },
+      { passwordHash: 'dummy-hash' },
+    );
+    expect(sessions.endSession).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ['sai mật khẩu hiện tại', 'wrong-password', 'WRONG_CURRENT_PASSWORD'],
+    [
+      'mật khẩu hiện tại > 72 byte',
+      `${PASSWORD}${'x'.repeat(72)}`,
+      'WRONG_CURRENT_PASSWORD',
+    ],
+    ['mật khẩu mới trùng mật khẩu hiện tại', PASSWORD, 'SAME_PASSWORD'],
+  ])('%s → 400 %s, không đổi gì', async (_name, current, code) => {
+    const { service, admins, sessions } = createAuthServiceWithMocks();
+    const next = code === 'SAME_PASSWORD' ? PASSWORD : 'new-password';
+    await expect(
+      service.changeAdminPassword(caller, current, next),
+    ).rejects.toThrow(new BadRequestException(code));
+    expect(sessions.endOtherSessions).not.toHaveBeenCalled();
+    expect(admins.update).not.toHaveBeenCalled();
+  });
+
+  it('tài khoản đã bị khóa (access token còn hạn) → 401, không đổi gì', async () => {
+    const { service, admins } = createAuthServiceWithMocks();
+    admins.findOne.mockResolvedValue({
+      ...adminWithRole('ADMIN'),
+      status: 'LOCKED',
+    } as Admin);
+    await expect(
+      service.changeAdminPassword(caller, PASSWORD, 'new-password'),
+    ).rejects.toThrow(new UnauthorizedException('UNAUTHORIZED'));
+    expect(admins.update).not.toHaveBeenCalled();
+  });
+
+  it('Redis lỗi lúc xóa phiên → 503, chưa lưu hash mới', async () => {
+    const { service, admins, sessions } = createAuthServiceWithMocks();
+    sessions.endOtherSessions.mockRejectedValue(
+      new Error('The client is closed'),
+    );
+    await expect(
+      service.changeAdminPassword(caller, PASSWORD, 'new-password'),
+    ).rejects.toBeInstanceOf(ServiceUnavailableException);
+    expect(admins.update).not.toHaveBeenCalled();
   });
 });
