@@ -95,7 +95,41 @@ Client (Web quản trị Next.js, ứng dụng người hâm mộ, ứng dụng 
 
 Sao lưu PostgreSQL và MongoDB hằng ngày lên Cloud Storage.
 
-## Bắt đầu
+## Chạy cả hệ thống bằng một lệnh (máy local, bản bảo vệ)
+
+Chỉ cần Docker (Docker Desktop hoặc Docker Engine có Compose v2). Không cần Node, Tailscale hay VPS.
+
+```bash
+docker compose up --build        # lần đầu build 5 image mất vài phút
+```
+
+Lần đầu `up --build` build 5 image song song, cần Docker được cấp ≥ 4 GB RAM (Docker Desktop → Settings → Resources).
+Máy ít RAM hơn thì build lần lượt rồi mới bật: `docker compose build identity`, lặp lại với `competition`, `commerce`,
+`scoring`, `gateway`, sau đó `docker compose up -d`. Chạy (không build) cả hệ thống dùng khoảng 0,8 GB.
+
+| Thành phần                 | Địa chỉ                                                                          |
+| -------------------------- | -------------------------------------------------------------------------------- |
+| API Gateway (điểm vào duy nhất) | `http://localhost:3100` (đổi bằng biến `GATEWAY_PORT`)                       |
+| Swagger cả hệ thống        | `http://localhost:3100/api/docs`                                                 |
+| Health                     | `GET /api/health` (gateway), `/api/identity/health`, `/api/competition/health`, `/api/commerce/health`, `/api/scoring/health` |
+| Trang quản trị RabbitMQ    | `http://localhost:15672` (`vijj` / `local_rabbit_pw`), xem queue `competition.match-finished` và `.dlq` |
+| Tài khoản SUPER_ADMIN seed | `admin@vijj.local` / `Admin@12345` (đổi bằng `SEED_SUPER_ADMIN_EMAIL`, `SEED_SUPER_ADMIN_PASSWORD`) |
+
+File `docker-compose.yml` chạy PostgreSQL, MongoDB (replica set), Redis, RabbitMQ, 4 service nghiệp vụ và gateway. Mỗi
+service tự chạy migration trước khi khởi động; container `keys-init` sinh khóa ký JWT một lần vào volume. Chỉ gateway mở
+cổng ra máy host. Mật khẩu trong file chỉ dùng cho máy local.
+
+```bash
+docker compose ps                     # trạng thái, cột STATUS phải là healthy
+docker compose stop competition       # demo lỗi: tắt một service, gateway/scoring trả 503
+docker compose start competition
+docker compose down                   # tắt, giữ dữ liệu; thêm -v để xóa sạch
+```
+
+`scoring-venue` (laptop sân) không nằm trong file này, chạy riêng theo [Docs/api-scoring-venue.md](Docs/api-scoring-venue.md).
+`docker-compose.infra.yml` và `docker-compose.apps.yml` là cấu hình VPS (Coolify), không dùng ở máy local.
+
+## Bắt đầu (phát triển)
 
 Yêu cầu: Node.js 24.11+, npm 10+, Tailscale (vào được VPS của nhóm).
 

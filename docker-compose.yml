@@ -1,0 +1,272 @@
+# Chạy CẢ hệ thống trên một máy bằng một lệnh (bản demo/bảo vệ BTL):
+#
+#   docker compose up --build        → API Gateway ở http://localhost:3100 (đổi bằng GATEWAY_PORT)
+#   docker compose down               → tắt, giữ dữ liệu;   docker compose down -v → xóa sạch dữ liệu
+#
+# Khác các file compose còn lại:
+#   docker-compose.infra.yml / .apps.yml ← VPS (Coolify, image GHCR, khóa ở /opt/vijj); KHÔNG dùng file này trên VPS
+#   docker-compose.venue.yml             ← Redis của laptop sân (scoring-venue chạy ngoài Docker)
+#
+# Mật khẩu dưới đây CHỈ cho máy local: DB, Redis, RabbitMQ không publish cổng ra máy host (trừ trang quản trị RabbitMQ
+# bind 127.0.0.1 để xem DLQ khi demo). Điểm vào duy nhất từ máy host là gateway.
+# Thứ tự bật: DB healthy → keys-init sinh khóa JWT → identity (migrate + seed) → service khác → gateway.
+name: vijj-local
+
+x-healthcheck: &hc
+  interval: 10s
+  timeout: 5s
+  retries: 10
+  start_period: 30s
+
+x-common-env: &common-env
+  TZ: Asia/Ho_Chi_Minh
+  NO_COLOR: '1'
+
+# Gateway và mọi service kiểm access token bằng JWKS của identity
+x-jwks: &jwks
+  JWKS_URL: http://identity:3001/api/.well-known/jwks.json
+
+services:
+  # ---------------------------------------------------------------- hạ tầng dữ liệu (mỗi service DB/user riêng)
+  postgresdb:
+    image: postgres:17-trixie
+    restart: unless-stopped
+    environment:
+      POSTGRES_PASSWORD: local_root_pw
+      # 01-create-dbs.sh đọc 3 biến này để tạo identity_db, competition_db, commerce_db và user riêng
+      IDENTITY_DB_PASSWORD: local_identity_pw
+      COMPETITION_DB_PASSWORD: local_competition_pw
+      COMMERCE_DB_PASSWORD: local_commerce_pw
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+      - ./docker/postgres/init:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -h 127.0.0.1 -U postgres -d postgres']
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  mongodb:
+    image: mongo:8.0
+    restart: unless-stopped
+    # Replica set 1 node (rs0) để có transaction; bật đăng nhập + replica set thì bắt buộc keyFile (giống infra.yml)
+    entrypoint:
+      - bash
+      - -c
+      - |
+        openssl rand -base64 756 > /tmp/mongo-keyfile
+        chmod 400 /tmp/mongo-keyfile && chown 999:999 /tmp/mongo-keyfile
+        exec docker-entrypoint.sh mongod --replSet rs0 --keyFile /tmp/mongo-keyfile --bind_ip_all --wiredTigerCacheSizeGB 0.5
+    environment:
+      MONGO_INITDB_ROOT_USERNAME: root
+      MONGO_INITDB_ROOT_PASSWORD: local_root_pw
+      # 01-create-users.js đọc 3 biến này để tạo user riêng cho scoring_db, competition_content_db, commerce_content_db
+      SCORING_DB_PASSWORD: local_scoring_pw
+      COMPETITION_CONTENT_DB_PASSWORD: local_content_pw
+      COMMERCE_CONTENT_DB_PASSWORD: local_commerce_content_pw
+    volumes:
+      - mongo_data:/data/db
+      - ./docker/mongo/init:/docker-entrypoint-initdb.d:ro
+    healthcheck: # lần đầu tự rs.initiate; chỉ healthy khi node là primary
+      test:
+        [
+          'CMD-SHELL',
+          "mongosh -u root -p local_root_pw --quiet --eval \"try { rs.status() } catch (e) { rs.initiate({ _id: 'rs0', members: [{ _id: 0, host: 'mongodb:27017' }] }) }; quit(db.hello().isWritablePrimary ? 0 : 1)\"",
+        ]
+      interval: 5s
+      timeout: 10s
+      retries: 30
+
+  redis-identity:
+    image: redis:7.4
+    restart: unless-stopped
+    command: ['redis-server', '--requirepass', 'local_redis_pw', '--appendonly', 'yes', '--maxmemory', '128mb', '--maxmemory-policy', 'volatile-ttl']
+    volumes:
+      - redis_identity_data:/data
+    healthcheck:
+      test: ['CMD-SHELL', 'redis-cli -a local_redis_pw --no-auth-warning ping | grep -q PONG']
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  redis-commerce:
+    image: redis:7.4
+    restart: unless-stopped
+    command: ['redis-server', '--appendonly', 'no', '--save', '', '--maxmemory', '64mb', '--maxmemory-policy', 'noeviction']
+    healthcheck:
+      test: ['CMD', 'redis-cli', 'ping']
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  rabbitmq:
+    image: rabbitmq:4.4-management
+    restart: unless-stopped
+    hostname: rabbitmq # RabbitMQ lưu dữ liệu theo tên máy
+    environment:
+      RABBITMQ_DEFAULT_USER: vijj
+      RABBITMQ_DEFAULT_PASS: local_rabbit_pw
+    ports:
+      - '127.0.0.1:15672:15672' # trang quản trị: xem queue competition.match-finished và .dlq khi demo
+    volumes:
+      - rabbitmq_data:/var/lib/rabbitmq
+      - ./docker/rabbitmq/20-memory.conf:/etc/rabbitmq/conf.d/20-memory.conf:ro
+    healthcheck:
+      test: ['CMD', 'rabbitmq-diagnostics', '-q', 'check_port_connectivity']
+      interval: 10s
+      timeout: 10s
+      retries: 12
+
+  # ---------------------------------------------------------------- khóa ký JWT (chạy một lần rồi thoát)
+  # Sinh cặp khóa RS256 vào volume nếu chưa có, nên token vẫn hợp lệ sau khi identity khởi động lại (demo tắt/bật
+  # service). Dùng crypto của Node (cùng image nền với service, không cần build); chown cho user node (uid 1000) của identity.
+  keys-init:
+    image: node:24-bookworm-slim
+    volumes:
+      - jwt_keys:/keys
+    command:
+      - node
+      - -e
+      - |
+        const fs = require('fs'), { generateKeyPairSync } = require('crypto');
+        const priv = '/keys/jwt-private.pem', pub = '/keys/jwt-public.pem';
+        if (!fs.existsSync(priv)) {
+          const k = generateKeyPairSync('rsa', { modulusLength: 2048,
+            publicKeyEncoding: { type: 'spki', format: 'pem' },
+            privateKeyEncoding: { type: 'pkcs8', format: 'pem' } });
+          fs.writeFileSync(priv, k.privateKey, { mode: 0o600 });
+          fs.writeFileSync(pub, k.publicKey);
+          console.log('Da sinh cap khoa JWT');
+        } else console.log('Khoa JWT da co, giu nguyen');
+        fs.chownSync(priv, 1000, 1000); fs.chownSync(pub, 1000, 1000);
+
+  # ---------------------------------------------------------------- 4 service nghiệp vụ
+  identity:
+    image: vijj-local/identity
+    build: { context: ., args: { APP: identity } }
+    restart: unless-stopped
+    init: true
+    # migrate + seed chạy lại vô hại (bỏ qua migration đã áp, SUPER_ADMIN đã có)
+    command: ['sh', '-c', 'node cli.js migrate && node cli.js seed && exec node main.js']
+    environment:
+      <<: *common-env
+      PORT: 3001
+      DATABASE_URL: postgresql://identity_user:local_identity_pw@postgresdb:5432/identity_db
+      REDIS_URL: redis://:local_redis_pw@redis-identity:6379
+      # Trong nháy: không có thì YAML đọc thành số và mất số 0 ở đầu
+      REFRESH_TOKEN_HMAC_KEY: '6c6f63616c2d6f6e6c792d686d61632d6b65792d666f722d646f636b65722d31'
+      JWT_PRIVATE_KEY_PATH: /run/keys/jwt-private.pem
+      JWT_PUBLIC_KEY_PATH: /run/keys/jwt-public.pem
+      TRUST_PROXY_HOPS: 1 # chỉ gateway đứng trước
+      SEED_SUPER_ADMIN_EMAIL: ${SEED_SUPER_ADMIN_EMAIL:-admin@vijj.local}
+      SEED_SUPER_ADMIN_PASSWORD: ${SEED_SUPER_ADMIN_PASSWORD:-Admin@12345}
+    volumes:
+      - jwt_keys:/run/keys:ro
+    depends_on:
+      keys-init: { condition: service_completed_successfully }
+      postgresdb: { condition: service_healthy }
+      redis-identity: { condition: service_healthy }
+    healthcheck:
+      <<: *hc
+      test: ['CMD', 'node', '-e', "fetch('http://localhost:3001/api/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+
+  competition:
+    image: vijj-local/competition
+    build: { context: ., args: { APP: competition } }
+    restart: unless-stopped
+    init: true
+    command: ['sh', '-c', 'node cli.js migrate && exec node main.js']
+    environment:
+      <<: [*common-env, *jwks]
+      PORT: 3002
+      DATABASE_URL: postgresql://competition_user:local_competition_pw@postgresdb:5432/competition_db
+      MONGO_URL: mongodb://competition_content_user:local_content_pw@mongodb:27017/competition_content_db?authSource=competition_content_db&replicaSet=rs0
+      RABBITMQ_URL: amqp://vijj:local_rabbit_pw@rabbitmq:5672
+      TCP_HOST: '0.0.0.0' # cổng TCP 4002 cho scoring gọi (S1), chỉ trong mạng Docker
+      PUSH_ENABLED: 'false'
+    depends_on:
+      postgresdb: { condition: service_healthy }
+      mongodb: { condition: service_healthy }
+      rabbitmq: { condition: service_healthy }
+      identity: { condition: service_healthy }
+    healthcheck:
+      <<: *hc
+      test: ['CMD', 'node', '-e', "fetch('http://localhost:3002/api/competition/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+
+  commerce:
+    image: vijj-local/commerce
+    build: { context: ., args: { APP: commerce } }
+    restart: unless-stopped
+    init: true
+    command: ['sh', '-c', 'node cli.js migrate && exec node main.js']
+    environment:
+      <<: [*common-env, *jwks]
+      PORT: 3004
+      DATABASE_URL: postgresql://commerce_user:local_commerce_pw@postgresdb:5432/commerce_db
+      REDIS_URL: redis://redis-commerce:6379
+      PUBLIC_API_URL: http://localhost:${GATEWAY_PORT:-3100}
+      # SePay sandbox với key giả: đặt hàng được, trang thanh toán thật thì cần key sandbox của nhóm
+      SEPAY_ENV: sandbox
+      SEPAY_MERCHANT_ID: ${SEPAY_MERCHANT_ID:-local-merchant}
+      SEPAY_SECRET_KEY: ${SEPAY_SECRET_KEY:-spsk_test_local}
+      SEPAY_IPN_SECRET: ${SEPAY_IPN_SECRET:-local-ipn-secret-0001}
+    depends_on:
+      postgresdb: { condition: service_healthy }
+      redis-commerce: { condition: service_healthy }
+      identity: { condition: service_healthy }
+    healthcheck:
+      <<: *hc
+      test: ['CMD', 'node', '-e', "fetch('http://localhost:3004/api/commerce/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+
+  scoring:
+    image: vijj-local/scoring
+    build: { context: ., args: { APP: scoring } }
+    restart: unless-stopped
+    init: true
+    environment:
+      <<: [*common-env, *jwks]
+      PORT: 3005
+      MONGO_URL: mongodb://scoring_user:local_scoring_pw@mongodb:27017/scoring_db?authSource=scoring_db&replicaSet=rs0
+      RABBITMQ_URL: amqp://vijj:local_rabbit_pw@rabbitmq:5672
+      COMPETITION_TCP_HOST: competition
+      COMPETITION_TCP_PORT: 4002
+      VENUE_API_KEY: ${VENUE_API_KEY:-local-venue-key-0123456789abcdef0123456789}
+    # Không chờ competition healthy: tắt competition khi demo lỗi thì scoring vẫn phải chạy (trả 503/504)
+    depends_on:
+      mongodb: { condition: service_healthy }
+      rabbitmq: { condition: service_healthy }
+      identity: { condition: service_healthy }
+    healthcheck:
+      <<: *hc
+      test: ['CMD', 'node', '-e', "fetch('http://localhost:3005/api/scoring/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+
+  # ---------------------------------------------------------------- điểm vào duy nhất
+  gateway:
+    image: vijj-local/gateway
+    build: { context: ., args: { APP: gateway } }
+    restart: unless-stopped
+    init: true
+    ports:
+      - '${GATEWAY_PORT:-3100}:3000' # cổng duy nhất mở ra máy host
+    environment:
+      <<: [*common-env, *jwks]
+      PORT: 3000
+      IDENTITY_URL: http://identity:3001
+      COMPETITION_URL: http://competition:3002
+      COMMERCE_URL: http://commerce:3004
+      SCORING_URL: http://scoring:3005
+      CORS_ORIGINS: http://localhost:3000
+      TRUST_PROXY_HOPS: 0
+    # Chỉ chờ identity (cần JWKS); service khác tắt thì gateway trả 503 đúng như thiết kế
+    depends_on:
+      identity: { condition: service_healthy }
+    healthcheck:
+      <<: *hc
+      test: ['CMD', 'node', '-e', "fetch('http://localhost:3000/api/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+
+volumes:
+  postgres_data:
+  mongo_data:
+  redis_identity_data:
+  rabbitmq_data:
+  jwt_keys:
