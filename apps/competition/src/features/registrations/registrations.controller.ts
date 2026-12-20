@@ -12,6 +12,7 @@ import { AdminRoute, CurrentUser } from '@org/guards/auth.guard';
 import type { IAuthUser } from '@org/guards/auth.model';
 import { ParseDbIdPipe } from '../../common/db-id.pipe';
 import { formatAgeGroup } from '../categories/category-order';
+import { CccdImageService } from '../uploads/cccd-image.service';
 import { CreateIndividualRegistrationDto } from './dto/create-individual-registration.dto';
 import { CreateTeamRegistrationDto } from './dto/create-team-registration.dto';
 import { RemoveRegistrationDto } from './dto/remove-registration.dto';
@@ -27,7 +28,10 @@ import type { IRegistrationView } from './types/registrations.types';
 // nằm trong danh mục @org/contracts/permissions.
 @Controller('admin')
 export class AdminRegistrationsController {
-  constructor(private readonly registrations: RegistrationsService) {}
+  constructor(
+    private readonly registrations: RegistrationsService,
+    private readonly cccdImages: CccdImageService,
+  ) {}
 
   // Trả hồ sơ chưa xóa của giải (cá nhân, trưởng đội kèm thành viên), mới nhất trước; giải không có thì 404.
   @AdminRoute('REGISTRATIONS_LIST')
@@ -36,7 +40,7 @@ export class AdminRegistrationsController {
     @Param('eventId', ParseDbIdPipe) eventId: number,
   ) {
     const views = await this.registrations.listEventRegistrations(eventId);
-    return views.map(toRegistrationResponse);
+    return views.map((view) => toRegistrationResponse(view, this.cccdImages));
   }
 
   // Trả hồ sơ của VĐV thuộc CLB trong giải, có cả hồ sơ đã gỡ (removed, removed_reason); giải không có thì 404.
@@ -50,7 +54,9 @@ export class AdminRegistrationsController {
       eventId,
       clubId,
     );
-    return views.map(toClubRegistrationResponse);
+    return views.map((view) =>
+      toClubRegistrationResponse(view, this.cccdImages),
+    );
   }
 
   // Trả mọi dòng hồ sơ (cả thành viên đội) của VĐV thuộc CLB trong giải, để biết VĐV đã có ở hạng mục nào.
@@ -76,6 +82,7 @@ export class AdminRegistrationsController {
   ) {
     return toRegistrationResponse(
       await this.registrations.registerIndividual(eventId, dto),
+      this.cccdImages,
     );
   }
 
@@ -88,6 +95,7 @@ export class AdminRegistrationsController {
   ) {
     return toRegistrationResponse(
       await this.registrations.registerTeam(eventId, dto),
+      this.cccdImages,
     );
   }
 
@@ -158,13 +166,26 @@ export class AdminRegistrationsController {
   }
 }
 
-// Hồ sơ VĐV hiển thị của một dòng: bản chụp của giải nếu đã duyệt, chưa duyệt thì hồ sơ gốc (đã nạp quan hệ athlete).
-function toPersonResponse(registration: Registration) {
-  return registration.snapshot ?? toAthleteSnapshot(registration.athlete);
+// Hồ sơ VĐV hiển thị của một dòng: bản chụp của giải nếu đã duyệt, chưa duyệt thì hồ sơ gốc (đã nạp quan hệ athlete);
+// kèm link xem ảnh CCCD (ảnh riêng tư không mở thẳng link đã lưu được).
+function toPersonResponse(
+  registration: Registration,
+  cccdImages: CccdImageService,
+) {
+  const person =
+    registration.snapshot ?? toAthleteSnapshot(registration.athlete);
+  return {
+    ...person,
+    cccd_front_view_url: cccdImages.toViewUrl(person.cccd_front_url),
+    cccd_back_view_url: cccdImages.toViewUrl(person.cccd_back_url),
+  };
 }
 
 // Đổi hồ sơ (đã nạp giải, VĐV + CLB, hạng mục + loại hình, thành viên) sang response (snake_case).
-function toRegistrationResponse(view: IRegistrationView) {
+function toRegistrationResponse(
+  view: IRegistrationView,
+  cccdImages: CccdImageService,
+) {
   const { registration, otherEntries } = view;
   const { category } = registration;
   const club = registration.athlete.club;
@@ -174,8 +195,10 @@ function toRegistrationResponse(view: IRegistrationView) {
     event_start: registration.event.startTime,
     status: registration.status,
     registered_at: registration.createdAt,
-    athlete: toPersonResponse(registration),
-    members: (registration.members ?? []).map(toPersonResponse),
+    athlete: toPersonResponse(registration, cccdImages),
+    members: (registration.members ?? []).map((member) =>
+      toPersonResponse(member, cccdImages),
+    ),
     is_team: registration.isLead === true,
     club: {
       id: club.id,
@@ -203,9 +226,12 @@ function toRegistrationResponse(view: IRegistrationView) {
 }
 
 // Như toRegistrationResponse, thêm hồ sơ đã gỡ chưa và lý do gỡ; không trả removed_by (id nội bộ của admin).
-function toClubRegistrationResponse(view: IRegistrationView) {
+function toClubRegistrationResponse(
+  view: IRegistrationView,
+  cccdImages: CccdImageService,
+) {
   return {
-    ...toRegistrationResponse(view),
+    ...toRegistrationResponse(view, cccdImages),
     removed: view.registration.deletedAt !== null,
     removed_reason: view.registration.removedReason,
   };

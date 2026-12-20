@@ -12,6 +12,7 @@ import {
 import { AdminRoute } from '@org/guards/auth.guard';
 import { LIST_DEFAULT_PAGE_SIZE } from '../../common/constants';
 import { ParseDbIdPipe } from '../../common/db-id.pipe';
+import { CccdImageService } from '../uploads/cccd-image.service';
 import { AthletesService } from './athletes.service';
 import { CreateAthleteDto } from './dto/create-athlete.dto';
 import { ListAthletesQueryDto } from './dto/list-athletes-query.dto';
@@ -22,7 +23,10 @@ import type { IAthleteChanges } from './types/athletes.types';
 // CMS của BTC quản lý hồ sơ VĐV; chỉ admin vì hồ sơ có số CCCD. Quyền nằm trong danh mục @org/contracts/permissions.
 @Controller('admin/athletes')
 export class AdminAthletesController {
-  constructor(private readonly athletes: AthletesService) {}
+  constructor(
+    private readonly athletes: AthletesService,
+    private readonly cccdImages: CccdImageService,
+  ) {}
 
   // Trả một trang VĐV (mặc định 20 dòng, mới tạo trước), lọc theo club_id, is_active; search tìm trong họ tên, CCCD.
   @AdminRoute('ATHLETES_LIST')
@@ -36,7 +40,7 @@ export class AdminAthletesController {
       isActive: query.is_active,
     });
     return {
-      items: result.items.map(toAthleteResponse),
+      items: result.items.map((athlete) => this.toResponse(athlete)),
       total: result.total,
       page: result.page,
       limit: result.limit,
@@ -47,14 +51,14 @@ export class AdminAthletesController {
   @AdminRoute('ATHLETES_DETAIL')
   @Get(':id')
   async getAthlete(@Param('id', ParseDbIdPipe) id: number) {
-    return toAthleteResponse(await this.athletes.getAthlete(id));
+    return this.toResponse(await this.athletes.getAthlete(id));
   }
 
   // Thêm VĐV vào CLB club_id, trả VĐV vừa tạo (201); CLB không có thì 404.
   @AdminRoute('ATHLETES_CREATE')
   @Post()
   async createAthlete(@Body() dto: CreateAthleteDto) {
-    return toAthleteResponse(await this.athletes.createAthlete(dto));
+    return this.toResponse(await this.athletes.createAthlete(dto));
   }
 
   // Sửa VĐV (không đổi CLB), trả VĐV sau khi sửa; body rỗng thì 400, không có thì 404.
@@ -74,7 +78,7 @@ export class AdminAthletesController {
     if (dto.cccd_back_url !== undefined) changes.cccdBack = dto.cccd_back_url;
     if (dto.avatar_url !== undefined) changes.avatar = dto.avatar_url;
     if (dto.is_active !== undefined) changes.isActive = dto.is_active;
-    return toAthleteResponse(await this.athletes.updateAthlete(id, changes));
+    return this.toResponse(await this.athletes.updateAthlete(id, changes));
   }
 
   // Xóa mềm VĐV, trả 204; không có thì 404.
@@ -83,6 +87,15 @@ export class AdminAthletesController {
   @HttpCode(204)
   async deleteAthlete(@Param('id', ParseDbIdPipe) id: number) {
     await this.athletes.deleteAthlete(id);
+  }
+
+  // Response của VĐV kèm link xem ảnh CCCD (ảnh riêng tư không mở thẳng link đã lưu được).
+  private toResponse(athlete: Athlete) {
+    return {
+      ...toAthleteResponse(athlete),
+      cccd_front_view_url: this.cccdImages.toViewUrl(athlete.cccdFront),
+      cccd_back_view_url: this.cccdImages.toViewUrl(athlete.cccdBack),
+    };
   }
 }
 
