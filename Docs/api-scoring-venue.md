@@ -20,12 +20,8 @@ Hợp đồng đầy đủ (khóa Redis, sự kiện socket, payload, mã lỗi,
 
 ## 1. Dựng trên laptop
 
-1. Redis local (AOF, cổng `127.0.0.1:6390`):
-
-   ```bash
-   docker compose -f docker-compose.venue.yml up -d
-   ```
-
+1. Cần Docker Desktop đang chạy. Redis local (AOF, cổng `127.0.0.1:6390`) nằm trong `docker-compose.venue.yml`, bật
+   cùng venue ở bước 4.
 2. Chép `apps/scoring-venue/.env.example` thành `apps/scoring-venue/.env`, điền theo chú thích trong file:
    `VENUE_API_KEY` (khóa kênh V, không in, không đưa xuống FE), `VENUE_DESK_CODE` (mã bàn), `EVENT_ID` (chỉ cần khi có
    `DAY_PACKAGE_FILE`), `DAY_PACKAGE_FILE`, `OUTBOX_SEND`, `CORS_ORIGIN` (một hoặc nhiều origin cách nhau dấu phẩy), `HOST`.
@@ -35,12 +31,37 @@ Hợp đồng đầy đủ (khóa Redis, sự kiện socket, payload, mã lỗi,
    node scripts/scoring-venue-local.mjs pull <eventId> <day>
    ```
 
-4. Chạy venue: `npx nx serve scoring-venue` (cổng 3006, prefix `/api/venue`, kiểm `GET /api/venue/health`).
-5. FE (`BaseWeb-Jujitsu`): `NEXT_PUBLIC_VENUE_URL=http://localhost:3006/api/venue` và thêm `venue` vào
+4. Chạy venue (cổng 3006, prefix `/api/venue`, kiểm `GET /api/venue/health`), chọn một trong hai cách:
+
+   | Cách              | Dùng khi                              | Lệnh                                                                                            |
+   | ----------------- | ------------------------------------- | ----------------------------------------------------------------------------------------------- |
+   | Docker (một lệnh) | Thi đấu, demo, bảo vệ                 | `docker compose -f docker-compose.venue.yml up -d --build`                                      |
+   | `nx serve`        | Sửa code venue (tự build lại khi lưu) | `docker compose -f docker-compose.venue.yml up -d venue-redis` rồi `npx nx serve scoring-venue` |
+
+   Cách Docker build image từ code đang có trên máy (`Dockerfile`, `APP=scoring-venue`; lần đầu lâu vì `npm ci` cả
+   monorepo, nên build trước ngày thi đấu khi còn mạng), đọc biến từ `apps/scoring-venue/.env` và chỉ ghi đè
+   `REDIS_URL=redis://venue-redis:6379`, `HOST=0.0.0.0`, `PORT=3006`, `CORS_ORIGIN` (web của gói, xem bước 6). Cổng
+   3006, 3010 mở trên mọi địa chỉ của laptop. Sửa code thì chạy lại lệnh có `--build`.
+
+   | Việc                                         | Lệnh                                                               |
+   | -------------------------------------------- | ------------------------------------------------------------------ |
+   | Trạng thái (`healthy` là venue đã nối Redis) | `docker compose -f docker-compose.venue.yml ps`                    |
+   | Log venue, gồm outbox gửi lên writer         | `docker compose -f docker-compose.venue.yml logs -f scoring-venue` |
+   | Tắt (giữ dữ liệu)                            | `docker compose -f docker-compose.venue.yml down`                  |
+
+   Hai cách dùng chung cổng 3006: tắt cách này trước khi bật cách kia.
+
+   Cách Docker bật luôn web chấm điểm (service `web`, build từ `../BaseWeb-Jujitsu`) ở `http://localhost:3010`, nên bỏ
+   qua bước 5. Web gọi venue ở `http://localhost:3006/api/venue` và chuyển `/api/*` (đăng nhập, danh sách giải) tới
+   gateway production qua máy chủ Next, giống `npm run dev`.
+
+5. FE khi chạy venue bằng `nx serve` (`BaseWeb-Jujitsu`, `npm run dev`): `NEXT_PUBLIC_VENUE_URL=http://localhost:3006/api/venue` và thêm `venue` vào
    `NEXT_PUBLIC_REAL_SERVICES` (xem `.env.example` của FE). Màn bàn: `/headjudge/scoreSystem`; giám định:
    `/judge/login`; màn chiếu: `/headjudge/display1..3`, `/headjudge/observer`; Tablet: `/headjudge/tablet`.
 6. Chấm qua LAN (điện thoại, tablet giám định cùng Wi-Fi với laptop): mặc định venue chỉ nghe `127.0.0.1`, máy khác
-   không nối được. Lấy IP LAN của laptop (`ipconfig`, ví dụ `192.168.50.10`) rồi đặt:
+   không nối được. Lấy IP LAN của laptop (`ipconfig`, ví dụ `192.168.50.10`) rồi đặt (chạy bằng Docker thì bỏ cả bảng
+   dưới, chỉ cần một biến: `$env:VENUE_LAN_IP="192.168.50.10"` trong PowerShell rồi
+   `docker compose -f docker-compose.venue.yml up -d --build`; compose tự đặt địa chỉ venue cho web và `CORS_ORIGIN`):
 
    | File                                        | Dòng                                                        |
    | ------------------------------------------- | ----------------------------------------------------------- |
