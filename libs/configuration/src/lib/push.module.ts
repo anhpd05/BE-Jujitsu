@@ -3,7 +3,7 @@
 // App mobile tự đăng ký topic (subscribeToTopic) nên BE không cần lưu token thiết bị.
 import { Global, Logger, Module } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
-import { cert, initializeApp } from 'firebase-admin/app';
+import { cert, initializeApp, type ServiceAccount } from 'firebase-admin/app';
 import { getMessaging, type Messaging } from 'firebase-admin/messaging';
 
 // Một thông báo đẩy. `data` chỉ nhận chuỗi (luật của FCM); app đọc data để mở đúng màn khi fan bấm vào thông báo.
@@ -53,12 +53,50 @@ export class LogOnlyPushSender extends PushSender {
   }
 }
 
-// Tạo PushSender theo env: PUSH_ENABLED=true thì đọc file service account ở FIREBASE_SERVICE_ACCOUNT_PATH và gửi thật.
+// Các trường của file service account mà firebase-admin cần để ký request.
+const SERVICE_ACCOUNT_FIELDS = [
+  'project_id',
+  'client_email',
+  'private_key',
+] as const;
+
+// Đọc service account từ chuỗi base64 của cả file JSON (biến FIREBASE_SERVICE_ACCOUNT_BASE64, điền trong Coolify nên
+// VPS không cần đặt file). Chuỗi hỏng hoặc thiếu trường thì ném lỗi nói rõ lý do nhưng không lộ nội dung khóa.
+export function parseServiceAccountBase64(value: string): ServiceAccount {
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(Buffer.from(value, 'base64').toString('utf8'));
+  } catch {
+    throw new Error(
+      'FIREBASE_SERVICE_ACCOUNT_BASE64 không phải base64 của một file JSON',
+    );
+  }
+  const account = (parsed ?? {}) as Record<string, unknown>;
+  const missing = SERVICE_ACCOUNT_FIELDS.filter(
+    (field) => typeof account[field] !== 'string' || account[field] === '',
+  );
+  if (missing.length > 0) {
+    throw new Error(
+      `FIREBASE_SERVICE_ACCOUNT_BASE64 thiếu trường ${missing.join(', ')}`,
+    );
+  }
+  return {
+    projectId: account['project_id'] as string,
+    clientEmail: account['client_email'] as string,
+    privateKey: account['private_key'] as string,
+  };
+}
+
+// Tạo PushSender theo env: PUSH_ENABLED=true thì gửi thật bằng service account. Ưu tiên FIREBASE_SERVICE_ACCOUNT_BASE64
+// (VPS, điền trong Coolify), không có thì đọc file ở FIREBASE_SERVICE_ACCOUNT_PATH (máy dev).
 export function createPushSender(config: ConfigService): PushSender {
   if (!config.get<boolean>('PUSH_ENABLED')) return new LogOnlyPushSender();
+  const base64 = config.get<string>('FIREBASE_SERVICE_ACCOUNT_BASE64');
   const app = initializeApp({
     credential: cert(
-      config.getOrThrow<string>('FIREBASE_SERVICE_ACCOUNT_PATH'),
+      base64
+        ? parseServiceAccountBase64(base64)
+        : config.getOrThrow<string>('FIREBASE_SERVICE_ACCOUNT_PATH'),
     ),
   });
   return new FcmPushSender(getMessaging(app));

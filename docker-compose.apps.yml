@@ -119,9 +119,12 @@ services:
       # được. KHÔNG thêm `ports:` cho 4002: cổng này không có xác thực, không được lộ ra host.
       TCP_HOST: '0.0.0.0'
       # Thông báo đẩy qua Firebase: false (mặc định) = chỉ ghi log. Bật bằng COMPETITION_PUSH_ENABLED=true trong Coolify
-      # sau khi đã đặt file service account vào /opt/vijj/keys/competition/firebase-sa.json.
+      # sau khi đã điền khóa (một trong hai cách dưới).
       PUSH_ENABLED: ${COMPETITION_PUSH_ENABLED:-false}
-      # Đường dẫn trong container, không bí mật; chỉ đọc khi PUSH_ENABLED=true.
+      # Cách 1 (khuyên dùng, không cần SSH): base64 của cả file service account JSON ← điền trong Coolify
+      # (COMPETITION_FIREBASE_SERVICE_ACCOUNT_BASE64). Có biến này thì competition dùng nó, bỏ qua file ở dưới.
+      FIREBASE_SERVICE_ACCOUNT_BASE64: ${COMPETITION_FIREBASE_SERVICE_ACCOUNT_BASE64:-}
+      # Cách 2: file đặt ở /opt/vijj/keys/competition/firebase-sa.json trên VPS. Đường dẫn trong container, không bí mật.
       FIREBASE_SERVICE_ACCOUNT_PATH: /run/keys/firebase-sa.json
       # Cloudinary lưu ảnh CMS tải lên (poster giải, thông báo, VĐV, CCCD, sản phẩm). Không bắt buộc: để trống thì
       # competition vẫn chạy, chỉ POST /admin/uploads/signature trả 503. Điền trong Coolify: cloudinary.com → Settings → API Keys.

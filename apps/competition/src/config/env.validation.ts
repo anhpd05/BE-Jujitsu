@@ -6,6 +6,7 @@ import {
 } from '@org/configuration/env-validation';
 import { Transform, Type } from 'class-transformer';
 import {
+  IsBase64,
   IsBoolean,
   IsInt,
   IsIP,
@@ -74,11 +75,26 @@ class CompetitionEnv {
   @IsBoolean()
   PUSH_ENABLED = false;
 
-  // Đường dẫn file JSON service account của Firebase; chỉ bắt buộc khi PUSH_ENABLED=true.
-  @ValidateIf((env: CompetitionEnv) => env.PUSH_ENABLED)
+  // Khóa service account Firebase dạng base64 của cả file JSON; VPS điền trong Coolify nên không cần đặt file. Có biến
+  // này thì dùng nó, bỏ qua FIREBASE_SERVICE_ACCOUNT_PATH. Chuỗi rỗng (compose truyền khi chưa điền) coi như không đặt.
+  @Transform(({ value }: { value: unknown }) =>
+    value === '' ? undefined : value,
+  )
+  @IsOptional()
+  @IsBase64(undefined, {
+    message: 'FIREBASE_SERVICE_ACCOUNT_BASE64 phải là chuỗi base64',
+  })
+  FIREBASE_SERVICE_ACCOUNT_BASE64?: string;
+
+  // Đường dẫn file JSON service account của Firebase (máy dev); bắt buộc khi PUSH_ENABLED=true mà không có biến base64.
+  @ValidateIf(
+    (env: CompetitionEnv) =>
+      env.PUSH_ENABLED && !env.FIREBASE_SERVICE_ACCOUNT_BASE64,
+  )
   @IsString()
   @MinLength(1, {
-    message: 'FIREBASE_SERVICE_ACCOUNT_PATH bắt buộc khi PUSH_ENABLED=true',
+    message:
+      'PUSH_ENABLED=true cần FIREBASE_SERVICE_ACCOUNT_BASE64 hoặc FIREBASE_SERVICE_ACCOUNT_PATH',
   })
   FIREBASE_SERVICE_ACCOUNT_PATH?: string;
 
