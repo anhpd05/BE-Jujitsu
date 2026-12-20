@@ -67,10 +67,44 @@ describe('validateEnv · thông báo đẩy', () => {
     expect(validateEnv(VALID).PUSH_ENABLED).toBe(false);
   });
 
-  it('PUSH_ENABLED=true mà thiếu đường dẫn khóa → lỗi', () => {
+  it('PUSH_ENABLED=true mà thiếu cả khóa base64 lẫn đường dẫn → lỗi', () => {
     expect(() => validateEnv({ ...VALID, PUSH_ENABLED: 'true' })).toThrow(
-      /FIREBASE_SERVICE_ACCOUNT_PATH/,
+      /FIREBASE_SERVICE_ACCOUNT_BASE64 hoặc FIREBASE_SERVICE_ACCOUNT_PATH/,
     );
+  });
+
+  it('PUSH_ENABLED=true chỉ có khóa base64 (VPS) → hợp lệ', () => {
+    const env = validateEnv({
+      ...VALID,
+      PUSH_ENABLED: 'true',
+      FIREBASE_SERVICE_ACCOUNT_BASE64: Buffer.from('{}').toString('base64'),
+    });
+    expect(env.PUSH_ENABLED).toBe(true);
+    expect(env.FIREBASE_SERVICE_ACCOUNT_BASE64).toBe('e30=');
+  });
+
+  it('PUSH_ENABLED=true chỉ có đường dẫn file (máy dev) → hợp lệ', () => {
+    const env = validateEnv({
+      ...VALID,
+      PUSH_ENABLED: 'true',
+      FIREBASE_SERVICE_ACCOUNT_PATH: 'keys/competition/firebase-sa.json',
+    });
+    expect(env.FIREBASE_SERVICE_ACCOUNT_PATH).toBe(
+      'keys/competition/firebase-sa.json',
+    );
+  });
+
+  it('khóa base64 rỗng (compose chưa điền) coi như không đặt', () => {
+    expect(
+      validateEnv({ ...VALID, FIREBASE_SERVICE_ACCOUNT_BASE64: '' })
+        .FIREBASE_SERVICE_ACCOUNT_BASE64,
+    ).toBeUndefined();
+  });
+
+  it('khóa base64 không phải base64 → lỗi', () => {
+    expect(() =>
+      validateEnv({ ...VALID, FIREBASE_SERVICE_ACCOUNT_BASE64: 'không phải!' }),
+    ).toThrow(/FIREBASE_SERVICE_ACCOUNT_BASE64/);
   });
 
   it('PUSH_ENABLED sai chữ (yes) → lỗi, không âm thầm thành false', () => {

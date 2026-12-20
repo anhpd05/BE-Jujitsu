@@ -24,7 +24,9 @@ Thông báo của giải do BTC soạn; fan đọc ở app/trang công khai và 
 
 - `EventsModule` (Repository<Event>, Postgres) để kiểm giải tồn tại. Lib: `@org/configuration/push.module`
   (`PushSender`), `@org/guards`.
-- Env: `MONGO_URL`, `PUSH_ENABLED` (false = chỉ ghi log), `FIREBASE_SERVICE_ACCOUNT_PATH` (bắt buộc khi bật).
+- Env: `MONGO_URL`, `PUSH_ENABLED` (false = chỉ ghi log). Bật thì cần khóa service account:
+  `FIREBASE_SERVICE_ACCOUNT_BASE64` (base64 của file JSON, VPS điền trong Coolify) hoặc `FIREBASE_SERVICE_ACCOUNT_PATH`
+  (file, máy dev); có cả hai thì dùng base64.
 
 ## Luật nghiệp vụ chính
 
