@@ -9,12 +9,12 @@ TCP (S1). Đây là bước đầu của luồng nhiều bước mở trận (S1
 
 Cơ chế chịu lỗi trên đường đi:
 
-| Tầng | Cơ chế |
-|---|---|
-| gateway → scoring | timeout 10 s; service tắt → 503 `SERVICE_UNAVAILABLE`, quá giờ → 504 `GATEWAY_TIMEOUT` |
-| scoring → competition (S1) | timeout 3 s → 504 `COMPETITION_TIMEOUT`; không nối được → 503 `COMPETITION_UNAVAILABLE`; lỗi nghiệp vụ giữ nguyên 4xx |
+| Tầng                       | Cơ chế                                                                                                                          |
+| -------------------------- | ------------------------------------------------------------------------------------------------------------------------------- |
+| gateway → scoring          | timeout 10 s; service tắt → 503 `SERVICE_UNAVAILABLE`, quá giờ → 504 `GATEWAY_TIMEOUT`                                          |
+| scoring → competition (S1) | timeout 3 s → 504 `COMPETITION_TIMEOUT`; không nối được → 503 `COMPETITION_UNAVAILABLE`; lỗi nghiệp vụ giữ nguyên 4xx           |
 | scoring → competition (S1) | **circuit breaker**: 5 lần liên tiếp 503/504 → mở mạch 10 s, trả ngay 503 `COMPETITION_CIRCUIT_OPEN`; hết 10 s cho một lượt thử |
-| laptop sân | thử lại: gửi lại lệnh khi nhận 5xx (outbox), không gửi lại khi nhận 4xx; mọi lệnh idempotent theo `openId` |
+| laptop sân                 | thử lại: gửi lại lệnh khi nhận 5xx (outbox), không gửi lại khi nhận 4xx; mọi lệnh idempotent theo `openId`                      |
 
 "Trước" và "sau" chạy trên **cùng một bản code**: "trước" đặt `S1_CIRCUIT_BREAKER=false` (mạch không bao giờ mở, như
 trước khi có breaker), "sau" là mặc định `true`.
@@ -37,16 +37,16 @@ Mỗi lượt gửi 40 lệnh mở trận, 4 lệnh song song (4 thảm). DB m�
 
 Độ trễ tính bằng ms, đo từ phía sân (qua gateway).
 
-| Kịch bản | Breaker | Mã trả về (số request) | p50 | p95 | max | Tổng 40 lệnh |
-|---|---|---|---:|---:|---:|---:|
-| Bình thường | tắt | 404 `MATCH_NOT_FOUND`: 40 | 56 | 484 | 516 | 1,2 s |
-| Bình thường | bật | 404 `MATCH_NOT_FOUND`: 40 | 23 | 89 | 129 | 0,5 s |
-| **1. competition TẮT** (`docker compose stop`) | tắt | 504 `COMPETITION_TIMEOUT`: 20, 503 `COMPETITION_UNAVAILABLE`: 20 | 3023 | 3092 | 3120 | **19,8 s** |
-| **1. competition TẮT** | bật | 504: 4, 503 `UNAVAILABLE`: 4, 503 `COMPETITION_CIRCUIT_OPEN`: 32 | **20** | 3075 | 3111 | **4,2 s** |
-| **2. competition TREO** (`docker compose pause`) | tắt | 504 `COMPETITION_TIMEOUT`: 40 | 3031 | 3107 | 3129 | **30,5 s** |
-| **2. competition TREO** | bật | 504 `COMPETITION_TIMEOUT`: 8, 503 `COMPETITION_CIRCUIT_OPEN`: 32 | **16** | 3066 | 3096 | **6,3 s** |
-| Sau khi competition hồi phục | tắt | 404 `MATCH_NOT_FOUND`: 40 | 50 | 175 | 263 | 1,0 s |
-| Sau khi competition hồi phục | bật | 404 `MATCH_NOT_FOUND`: 40 | 39 | 71 | 88 | 0,6 s |
+| Kịch bản                                         | Breaker | Mã trả về (số request)                                           |    p50 |  p95 |  max | Tổng 40 lệnh |
+| ------------------------------------------------ | ------- | ---------------------------------------------------------------- | -----: | ---: | ---: | -----------: |
+| Bình thường                                      | tắt     | 404 `MATCH_NOT_FOUND`: 40                                        |     56 |  484 |  516 |        1,2 s |
+| Bình thường                                      | bật     | 404 `MATCH_NOT_FOUND`: 40                                        |     23 |   89 |  129 |        0,5 s |
+| **1. competition TẮT** (`docker compose stop`)   | tắt     | 504 `COMPETITION_TIMEOUT`: 20, 503 `COMPETITION_UNAVAILABLE`: 20 |   3023 | 3092 | 3120 |   **19,8 s** |
+| **1. competition TẮT**                           | bật     | 504: 4, 503 `UNAVAILABLE`: 4, 503 `COMPETITION_CIRCUIT_OPEN`: 32 | **20** | 3075 | 3111 |    **4,2 s** |
+| **2. competition TREO** (`docker compose pause`) | tắt     | 504 `COMPETITION_TIMEOUT`: 40                                    |   3031 | 3107 | 3129 |   **30,5 s** |
+| **2. competition TREO**                          | bật     | 504 `COMPETITION_TIMEOUT`: 8, 503 `COMPETITION_CIRCUIT_OPEN`: 32 | **16** | 3066 | 3096 |    **6,3 s** |
+| Sau khi competition hồi phục                     | tắt     | 404 `MATCH_NOT_FOUND`: 40                                        |     50 |  175 |  263 |        1,0 s |
+| Sau khi competition hồi phục                     | bật     | 404 `MATCH_NOT_FOUND`: 40                                        |     39 |   71 |   88 |        0,6 s |
 
 Trong **mọi** lượt đo, `identity`, `commerce`, `scoring` đều trả `/health` 200: lỗi của competition không lan sang
 service khác. Log của scoring có đúng một dòng "mở mạch" cho mỗi lần mạch mở.

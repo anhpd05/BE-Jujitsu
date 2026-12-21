@@ -37,13 +37,8 @@
             "header": [],
             "url": {
               "raw": "{{baseUrl}}/api/health",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "api",
-                "health"
-              ]
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "health"]
             }
           }
         },
@@ -71,15 +66,8 @@
             ],
             "url": {
               "raw": "{{baseUrl}}/api/competition/admin/clubs",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "api",
-                "competition",
-                "admin",
-                "clubs"
-              ]
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "competition", "admin", "clubs"]
             }
           }
         }
@@ -112,16 +100,8 @@
             ],
             "url": {
               "raw": "{{baseUrl}}/api/identity/admin/auth/login",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "api",
-                "identity",
-                "admin",
-                "auth",
-                "login"
-              ]
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "identity", "admin", "auth", "login"]
             },
             "body": {
               "mode": "raw",
@@ -152,15 +132,8 @@
             ],
             "url": {
               "raw": "{{baseUrl}}/api/identity/auth/register",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "api",
-                "identity",
-                "auth",
-                "register"
-              ]
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "identity", "auth", "register"]
             },
             "body": {
               "mode": "raw",
@@ -192,15 +165,8 @@
             ],
             "url": {
               "raw": "{{baseUrl}}/api/identity/auth/register",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "api",
-                "identity",
-                "auth",
-                "register"
-              ]
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "identity", "auth", "register"]
             },
             "body": {
               "mode": "raw",
@@ -232,15 +198,8 @@
             ],
             "url": {
               "raw": "{{baseUrl}}/api/identity/auth/login",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "api",
-                "identity",
-                "auth",
-                "login"
-              ]
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "identity", "auth", "login"]
             },
             "body": {
               "mode": "raw",
@@ -272,15 +231,8 @@
             ],
             "url": {
               "raw": "{{baseUrl}}/api/identity/auth/login",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "api",
-                "identity",
-                "auth",
-                "login"
-              ]
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "identity", "auth", "login"]
             },
             "body": {
               "mode": "raw",
@@ -321,15 +273,8 @@
             ],
             "url": {
               "raw": "{{baseUrl}}/api/competition/admin/clubs",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "api",
-                "competition",
-                "admin",
-                "clubs"
-              ]
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "competition", "admin", "clubs"]
             },
             "body": {
               "mode": "raw",
@@ -365,15 +310,8 @@
             ],
             "url": {
               "raw": "{{baseUrl}}/api/competition/admin/clubs",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "api",
-                "competition",
-                "admin",
-                "clubs"
-              ]
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "competition", "admin", "clubs"]
             },
             "body": {
               "mode": "raw",
@@ -405,16 +343,8 @@
             ],
             "url": {
               "raw": "{{baseUrl}}/api/competition/admin/clubs/999999999",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "api",
-                "competition",
-                "admin",
-                "clubs",
-                "999999999"
-              ]
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "competition", "admin", "clubs", "999999999"]
             }
           }
         },
@@ -441,16 +371,8 @@
             ],
             "url": {
               "raw": "{{baseUrl}}/api/competition/admin/clubs/{{clubId}}",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "api",
-                "competition",
-                "admin",
-                "clubs",
-                "{{clubId}}"
-              ]
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "competition", "admin", "clubs", "{{clubId}}"]
             }
           }
         }
@@ -487,15 +409,8 @@
             ],
             "url": {
               "raw": "{{baseUrl}}/api/commerce/admin/products",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "api",
-                "commerce",
-                "admin",
-                "products"
-              ]
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "commerce", "admin", "products"]
             },
             "body": {
               "mode": "raw",
@@ -531,15 +446,8 @@
             ],
             "url": {
               "raw": "{{baseUrl}}/api/commerce/me/orders",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "api",
-                "commerce",
-                "me",
-                "orders"
-              ]
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "commerce", "me", "orders"]
             },
             "body": {
               "mode": "raw",
@@ -579,15 +487,8 @@
             ],
             "url": {
               "raw": "{{baseUrl}}/api/commerce/me/orders",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "api",
-                "commerce",
-                "me",
-                "orders"
-              ]
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "commerce", "me", "orders"]
             },
             "body": {
               "mode": "raw",
@@ -623,9 +524,7 @@
             ],
             "url": {
               "raw": "{{baseUrl}}/api/commerce/me/cart/items/{{variantId}}",
-              "host": [
-                "{{baseUrl}}"
-              ],
+              "host": ["{{baseUrl}}"],
               "path": [
                 "api",
                 "commerce",
@@ -668,9 +567,7 @@
             ],
             "url": {
               "raw": "{{baseUrl}}/api/commerce/me/cart/items/{{variantId}}",
-              "host": [
-                "{{baseUrl}}"
-              ],
+              "host": ["{{baseUrl}}"],
               "path": [
                 "api",
                 "commerce",
@@ -719,15 +616,8 @@
             ],
             "url": {
               "raw": "{{baseUrl}}/api/commerce/me/orders",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "api",
-                "commerce",
-                "me",
-                "orders"
-              ]
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "commerce", "me", "orders"]
             },
             "body": {
               "mode": "raw",
@@ -767,15 +657,8 @@
             ],
             "url": {
               "raw": "{{baseUrl}}/api/commerce/me/orders",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "api",
-                "commerce",
-                "me",
-                "orders"
-              ]
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "commerce", "me", "orders"]
             },
             "body": {
               "mode": "raw",
@@ -806,14 +689,8 @@
             "header": [],
             "url": {
               "raw": "{{baseUrl}}/api/scoring/health",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "api",
-                "scoring",
-                "health"
-              ]
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "scoring", "health"]
             }
           }
         },
@@ -840,17 +717,8 @@
             ],
             "url": {
               "raw": "{{baseUrl}}/api/scoring/venue/matches/1/open",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "api",
-                "scoring",
-                "venue",
-                "matches",
-                "1",
-                "open"
-              ]
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "scoring", "venue", "matches", "1", "open"]
             },
             "body": {
               "mode": "raw",

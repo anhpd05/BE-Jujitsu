@@ -26,9 +26,7 @@
                       },
                       "additionalProperties": {
                         "type": "object",
-                        "required": [
-                          "status"
-                        ],
+                        "required": ["status"],
                         "properties": {
                           "status": {
                             "type": "string"
@@ -43,9 +41,7 @@
                       "example": {},
                       "additionalProperties": {
                         "type": "object",
-                        "required": [
-                          "status"
-                        ],
+                        "required": ["status"],
                         "properties": {
                           "status": {
                             "type": "string"
@@ -64,9 +60,7 @@
                       },
                       "additionalProperties": {
                         "type": "object",
-                        "required": [
-                          "status"
-                        ],
+                        "required": ["status"],
                         "properties": {
                           "status": {
                             "type": "string"
@@ -100,9 +94,7 @@
                       },
                       "additionalProperties": {
                         "type": "object",
-                        "required": [
-                          "status"
-                        ],
+                        "required": ["status"],
                         "properties": {
                           "status": {
                             "type": "string"
@@ -122,9 +114,7 @@
                       },
                       "additionalProperties": {
                         "type": "object",
-                        "required": [
-                          "status"
-                        ],
+                        "required": ["status"],
                         "properties": {
                           "status": {
                             "type": "string"
@@ -147,9 +137,7 @@
                       },
                       "additionalProperties": {
                         "type": "object",
-                        "required": [
-                          "status"
-                        ],
+                        "required": ["status"],
                         "properties": {
                           "status": {
                             "type": "string"
@@ -164,9 +152,7 @@
             }
           }
         },
-        "tags": [
-          "Health"
-        ]
+        "tags": ["Health"]
       }
     },
     "/.well-known/jwks.json": {
@@ -178,9 +164,7 @@
             "description": ""
           }
         },
-        "tags": [
-          "Jwks"
-        ]
+        "tags": ["Jwks"]
       }
     },
     "/auth/register": {
@@ -205,9 +189,7 @@
             "description": "EMAIL_EXISTS: email đã có tài khoản"
           }
         },
-        "tags": [
-          "Auth"
-        ]
+        "tags": ["Auth"]
       }
     },
     "/auth/login": {
@@ -235,9 +217,7 @@
             "description": "LOGIN_LOCKED: sai nhiều lần, chờ theo header Retry-After"
           }
         },
-        "tags": [
-          "Auth"
-        ]
+        "tags": ["Auth"]
       }
     },
     "/auth/refresh": {
@@ -259,9 +239,7 @@
             "description": ""
           }
         },
-        "tags": [
-          "Auth"
-        ]
+        "tags": ["Auth"]
       }
     },
     "/auth/logout": {
@@ -273,9 +251,7 @@
             "description": ""
           }
         },
-        "tags": [
-          "Auth"
-        ]
+        "tags": ["Auth"]
       }
     },
     "/admin/auth/login": {
@@ -297,9 +273,7 @@
             "description": ""
           }
         },
-        "tags": [
-          "AdminAuth"
-        ]
+        "tags": ["AdminAuth"]
       }
     },
     "/admin/auth/refresh": {
@@ -311,9 +285,7 @@
             "description": ""
           }
         },
-        "tags": [
-          "AdminAuth"
-        ]
+        "tags": ["AdminAuth"]
       }
     },
     "/admin/auth/logout": {
@@ -325,9 +297,7 @@
             "description": ""
           }
         },
-        "tags": [
-          "AdminAuth"
-        ]
+        "tags": ["AdminAuth"]
       }
     },
     "/me": {
@@ -346,9 +316,7 @@
             }
           }
         },
-        "tags": [
-          "Me"
-        ]
+        "tags": ["Me"]
       },
       "patch": {
         "operationId": "MeController_updateMyProfile",
@@ -375,9 +343,7 @@
             }
           }
         },
-        "tags": [
-          "Me"
-        ]
+        "tags": ["Me"]
       }
     },
     "/admin/me": {
@@ -396,9 +362,7 @@
             }
           }
         },
-        "tags": [
-          "AdminMe"
-        ]
+        "tags": ["AdminMe"]
       }
     },
     "/admin/users": {
@@ -445,10 +409,7 @@
             "description": "Lọc theo trạng thái: ACTIVE hoặc LOCKED",
             "schema": {
               "type": "string",
-              "enum": [
-                "ACTIVE",
-                "LOCKED"
-              ]
+              "enum": ["ACTIVE", "LOCKED"]
             }
           },
           {
@@ -466,9 +427,7 @@
             "description": ""
           }
         },
-        "tags": [
-          "AdminUsers"
-        ]
+        "tags": ["AdminUsers"]
       },
       "post": {
         "operationId": "AdminUsersController_createUser",
@@ -488,9 +447,7 @@
             "description": ""
           }
         },
-        "tags": [
-          "AdminUsers"
-        ]
+        "tags": ["AdminUsers"]
       }
     },
     "/admin/users/{id}": {
@@ -512,9 +469,7 @@
             "description": ""
           }
         },
-        "tags": [
-          "AdminUsers"
-        ]
+        "tags": ["AdminUsers"]
       },
       "patch": {
         "operationId": "AdminUsersController_updateUser",
@@ -544,9 +499,7 @@
             "description": ""
           }
         },
-        "tags": [
-          "AdminUsers"
-        ]
+        "tags": ["AdminUsers"]
       },
       "delete": {
         "operationId": "AdminUsersController_deleteUser",
@@ -566,9 +519,7 @@
             "description": ""
           }
         },
-        "tags": [
-          "AdminUsers"
-        ]
+        "tags": ["AdminUsers"]
       }
     },
     "/admin/users/{id}/restore": {
@@ -590,9 +541,7 @@
             "description": ""
           }
         },
-        "tags": [
-          "AdminUsers"
-        ]
+        "tags": ["AdminUsers"]
       }
     },
     "/admin/admins": {
@@ -604,9 +553,7 @@
             "description": ""
           }
         },
-        "tags": [
-          "AdminAccounts"
-        ]
+        "tags": ["AdminAccounts"]
       },
       "post": {
         "operationId": "AdminAccountsController_createAdmin",
@@ -626,9 +573,7 @@
             "description": ""
           }
         },
-        "tags": [
-          "AdminAccounts"
-        ]
+        "tags": ["AdminAccounts"]
       }
     },
     "/admin/admins/{id}": {
@@ -660,9 +605,7 @@
             "description": ""
           }
         },
-        "tags": [
-          "AdminAccounts"
-        ]
+        "tags": ["AdminAccounts"]
       }
     },
     "/admin/roles": {
@@ -674,9 +617,7 @@
             "description": ""
           }
         },
-        "tags": [
-          "AdminRoles"
-        ]
+        "tags": ["AdminRoles"]
       },
       "post": {
         "operationId": "AdminRolesController_createRole",
@@ -696,9 +637,7 @@
             "description": ""
           }
         },
-        "tags": [
-          "AdminRoles"
-        ]
+        "tags": ["AdminRoles"]
       }
     },
     "/admin/roles/{id}": {
@@ -730,9 +669,7 @@
             "description": ""
           }
         },
-        "tags": [
-          "AdminRoles"
-        ]
+        "tags": ["AdminRoles"]
       },
       "delete": {
         "operationId": "AdminRolesController_deleteRole",
@@ -752,9 +689,7 @@
             "description": ""
           }
         },
-        "tags": [
-          "AdminRoles"
-        ]
+        "tags": ["AdminRoles"]
       }
     },
     "/admin/roles/{id}/permissions": {
@@ -786,9 +721,7 @@
             "description": ""
           }
         },
-        "tags": [
-          "AdminRoles"
-        ]
+        "tags": ["AdminRoles"]
       }
     },
     "/admin/permissions": {
@@ -800,9 +733,7 @@
             "description": ""
           }
         },
-        "tags": [
-          "AdminPermissions"
-        ]
+        "tags": ["AdminPermissions"]
       }
     },
     "/admin/missions": {
@@ -814,9 +745,7 @@
             "description": ""
           }
         },
-        "tags": [
-          "AdminMissions"
-        ]
+        "tags": ["AdminMissions"]
       },
       "post": {
         "operationId": "AdminMissionsController_createMission",
@@ -836,9 +765,7 @@
             "description": ""
           }
         },
-        "tags": [
-          "AdminMissions"
-        ]
+        "tags": ["AdminMissions"]
       }
     },
     "/admin/missions/{id}": {
@@ -869,9 +796,7 @@
             "description": ""
           }
         },
-        "tags": [
-          "AdminMissions"
-        ]
+        "tags": ["AdminMissions"]
       },
       "delete": {
         "operationId": "AdminMissionsController_deleteMission",
@@ -890,9 +815,7 @@
             "description": ""
           }
         },
-        "tags": [
-          "AdminMissions"
-        ]
+        "tags": ["AdminMissions"]
       }
     },
     "/admin/users/{id}/wallet": {
@@ -913,9 +836,7 @@
             "description": ""
           }
         },
-        "tags": [
-          "AdminUserWallet"
-        ]
+        "tags": ["AdminUserWallet"]
       }
     },
     "/me/missions": {
@@ -929,10 +850,7 @@
             "description": "DAILY (mặc định) hoặc WEEKLY",
             "schema": {
               "type": "string",
-              "enum": [
-                "DAILY",
-                "WEEKLY"
-              ]
+              "enum": ["DAILY", "WEEKLY"]
             }
           }
         ],
@@ -941,9 +859,7 @@
             "description": ""
           }
         },
-        "tags": [
-          "MeMissions"
-        ]
+        "tags": ["MeMissions"]
       }
     },
     "/me/missions/{code}/progress": {
@@ -974,9 +890,7 @@
             "description": ""
           }
         },
-        "tags": [
-          "MeMissions"
-        ]
+        "tags": ["MeMissions"]
       }
     },
     "/me/missions/{code}/claim": {
@@ -997,9 +911,7 @@
             "description": ""
           }
         },
-        "tags": [
-          "MeMissions"
-        ]
+        "tags": ["MeMissions"]
       }
     },
     "/me/wallet": {
@@ -1011,9 +923,7 @@
             "description": ""
           }
         },
-        "tags": [
-          "MeMissions"
-        ]
+        "tags": ["MeMissions"]
       }
     },
     "/me/streak": {
@@ -1025,9 +935,7 @@
             "description": ""
           }
         },
-        "tags": [
-          "MeMissions"
-        ]
+        "tags": ["MeMissions"]
       }
     },
     "/me/streak/claim": {
@@ -1039,9 +947,7 @@
             "description": ""
           }
         },
-        "tags": [
-          "MeMissions"
-        ]
+        "tags": ["MeMissions"]
       }
     }
   },
@@ -1096,11 +1002,7 @@
             "pattern": "^\\+?[0-9]{8,15}$"
           }
         },
-        "required": [
-          "email",
-          "password",
-          "full_name"
-        ]
+        "required": ["email", "password", "full_name"]
       },
       "LoginDto": {
         "type": "object",
@@ -1120,10 +1022,7 @@
             "maxLength": 200
           }
         },
-        "required": [
-          "email",
-          "password"
-        ]
+        "required": ["email", "password"]
       },
       "RefreshDto": {
         "type": "object",
@@ -1135,9 +1034,7 @@
             "maxLength": 200
           }
         },
-        "required": [
-          "refresh_token"
-        ]
+        "required": ["refresh_token"]
       },
       "UpdateMeDto": {
         "type": "object",
@@ -1187,11 +1084,7 @@
             "pattern": "^\\+?[0-9]{8,15}$"
           }
         },
-        "required": [
-          "email",
-          "password",
-          "full_name"
-        ]
+        "required": ["email", "password", "full_name"]
       },
       "UpdateUserDto": {
         "type": "object",
@@ -1212,10 +1105,7 @@
           "status": {
             "type": "string",
             "description": "Trạng thái mới: ACTIVE (mở khóa) hoặc LOCKED (khóa)",
-            "enum": [
-              "ACTIVE",
-              "LOCKED"
-            ]
+            "enum": ["ACTIVE", "LOCKED"]
           }
         }
       },
@@ -1250,12 +1140,7 @@
             "maximum": 2147483647
           }
         },
-        "required": [
-          "email",
-          "password",
-          "full_name",
-          "role_id"
-        ]
+        "required": ["email", "password", "full_name", "role_id"]
       },
       "UpdateAdminDto": {
         "type": "object",
@@ -1270,10 +1155,7 @@
           "status": {
             "type": "string",
             "description": "ACTIVE hoặc LOCKED; LOCKED thì không đăng nhập, không làm mới token được",
-            "enum": [
-              "ACTIVE",
-              "LOCKED"
-            ]
+            "enum": ["ACTIVE", "LOCKED"]
           }
         }
       },
@@ -1296,10 +1178,7 @@
             "maxLength": 100
           }
         },
-        "required": [
-          "code",
-          "name"
-        ]
+        "required": ["code", "name"]
       },
       "UpdateRoleDto": {
         "type": "object",
@@ -1312,19 +1191,14 @@
             "maxLength": 100
           }
         },
-        "required": [
-          "name"
-        ]
+        "required": ["name"]
       },
       "SetRolePermissionsDto": {
         "type": "object",
         "properties": {
           "permission_ids": {
             "description": "Id mọi quyền của role sau khi lưu (thay toàn bộ); thiếu quyền phụ thuộc thì 400",
-            "example": [
-              1,
-              2
-            ],
+            "example": [1, 2],
             "uniqueItems": true,
             "maxItems": 500,
             "type": "array",
@@ -1335,9 +1209,7 @@
             }
           }
         },
-        "required": [
-          "permission_ids"
-        ]
+        "required": ["permission_ids"]
       },
       "SaveMissionDto": {
         "type": "object",
@@ -1378,10 +1250,7 @@
           },
           "period": {
             "description": "Kỳ: DAILY hoặc WEEKLY",
-            "enum": [
-              "DAILY",
-              "WEEKLY"
-            ],
+            "enum": ["DAILY", "WEEKLY"],
             "type": "string"
           },
           "action": {
@@ -1398,10 +1267,7 @@
           },
           "tracking": {
             "description": "CLIENT = app báo tiến độ, SYSTEM = server tự cộng",
-            "enum": [
-              "CLIENT",
-              "SYSTEM"
-            ],
+            "enum": ["CLIENT", "SYSTEM"],
             "type": "string"
           },
           "display_order": {
@@ -1439,9 +1305,7 @@
             "pattern": "^[A-Za-z0-9_.:-]{1,64}$"
           }
         },
-        "required": [
-          "ref"
-        ]
+        "required": ["ref"]
       }
     }
   },

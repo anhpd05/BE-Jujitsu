@@ -71,7 +71,7 @@ services:
       test:
         [
           'CMD-SHELL',
-          "mongosh -u root -p local_root_pw --quiet --eval \"try { rs.status() } catch (e) { rs.initiate({ _id: 'rs0', members: [{ _id: 0, host: 'mongodb:27017' }] }) }; quit(db.hello().isWritablePrimary ? 0 : 1)\"",
+          'mongosh -u root -p local_root_pw --quiet --eval "try { rs.status() } catch (e) { rs.initiate({ _id: ''rs0'', members: [{ _id: 0, host: ''mongodb:27017'' }] }) }; quit(db.hello().isWritablePrimary ? 0 : 1)"',
         ]
       interval: 5s
       timeout: 10s
@@ -80,11 +80,26 @@ services:
   redis-identity:
     image: redis:7.4
     restart: unless-stopped
-    command: ['redis-server', '--requirepass', 'local_redis_pw', '--appendonly', 'yes', '--maxmemory', '128mb', '--maxmemory-policy', 'volatile-ttl']
+    command:
+      [
+        'redis-server',
+        '--requirepass',
+        'local_redis_pw',
+        '--appendonly',
+        'yes',
+        '--maxmemory',
+        '128mb',
+        '--maxmemory-policy',
+        'volatile-ttl',
+      ]
     volumes:
       - redis_identity_data:/data
     healthcheck:
-      test: ['CMD-SHELL', 'redis-cli -a local_redis_pw --no-auth-warning ping | grep -q PONG']
+      test:
+        [
+          'CMD-SHELL',
+          'redis-cli -a local_redis_pw --no-auth-warning ping | grep -q PONG',
+        ]
       interval: 5s
       timeout: 3s
       retries: 10
@@ -92,7 +107,18 @@ services:
   redis-commerce:
     image: redis:7.4
     restart: unless-stopped
-    command: ['redis-server', '--appendonly', 'no', '--save', '', '--maxmemory', '64mb', '--maxmemory-policy', 'noeviction']
+    command:
+      [
+        'redis-server',
+        '--appendonly',
+        'no',
+        '--save',
+        '',
+        '--maxmemory',
+        '64mb',
+        '--maxmemory-policy',
+        'noeviction',
+      ]
     healthcheck:
       test: ['CMD', 'redis-cli', 'ping']
       interval: 5s
@@ -147,7 +173,12 @@ services:
     restart: unless-stopped
     init: true
     # migrate + seed chạy lại vô hại (bỏ qua migration đã áp, SUPER_ADMIN đã có)
-    command: ['sh', '-c', 'node cli.js migrate && node cli.js seed && exec node main.js']
+    command:
+      [
+        'sh',
+        '-c',
+        'node cli.js migrate && node cli.js seed && exec node main.js',
+      ]
     environment:
       <<: *common-env
       PORT: 3001
@@ -168,7 +199,13 @@ services:
       redis-identity: { condition: service_healthy }
     healthcheck:
       <<: *hc
-      test: ['CMD', 'node', '-e', "fetch('http://localhost:3001/api/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      test:
+        [
+          'CMD',
+          'node',
+          '-e',
+          "fetch('http://localhost:3001/api/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))",
+        ]
 
   competition:
     image: vijj-local/competition
@@ -191,7 +228,13 @@ services:
       identity: { condition: service_healthy }
     healthcheck:
       <<: *hc
-      test: ['CMD', 'node', '-e', "fetch('http://localhost:3002/api/competition/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      test:
+        [
+          'CMD',
+          'node',
+          '-e',
+          "fetch('http://localhost:3002/api/competition/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))",
+        ]
 
   commerce:
     image: vijj-local/commerce
@@ -216,7 +259,13 @@ services:
       identity: { condition: service_healthy }
     healthcheck:
       <<: *hc
-      test: ['CMD', 'node', '-e', "fetch('http://localhost:3004/api/commerce/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      test:
+        [
+          'CMD',
+          'node',
+          '-e',
+          "fetch('http://localhost:3004/api/commerce/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))",
+        ]
 
   scoring:
     image: vijj-local/scoring
@@ -240,7 +289,13 @@ services:
       identity: { condition: service_healthy }
     healthcheck:
       <<: *hc
-      test: ['CMD', 'node', '-e', "fetch('http://localhost:3005/api/scoring/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      test:
+        [
+          'CMD',
+          'node',
+          '-e',
+          "fetch('http://localhost:3005/api/scoring/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))",
+        ]
 
   # ---------------------------------------------------------------- điểm vào duy nhất
   gateway:
@@ -264,7 +319,13 @@ services:
       identity: { condition: service_healthy }
     healthcheck:
       <<: *hc
-      test: ['CMD', 'node', '-e', "fetch('http://localhost:3000/api/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      test:
+        [
+          'CMD',
+          'node',
+          '-e',
+          "fetch('http://localhost:3000/api/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))",
+        ]
 
 volumes:
   postgres_data:

@@ -14,7 +14,13 @@ for (const service of SERVICES) {
   });
   if (!res.ok) throw new Error(`${service}: gateway trả ${res.status}`);
   const spec = await res.json();
-  if (!spec.openapi || !spec.paths) throw new Error(`${service}: không phải OpenAPI`);
-  await writeFile(`openapi/${service}.json`, `${JSON.stringify(spec, null, 2)}\n`);
-  console.log(`openapi/${service}.json: ${Object.keys(spec.paths).length} path`);
+  if (!spec.openapi || !spec.paths)
+    throw new Error(`${service}: không phải OpenAPI`);
+  await writeFile(
+    `openapi/${service}.json`,
+    `${JSON.stringify(spec, null, 2)}\n`,
+  );
+  console.log(
+    `openapi/${service}.json: ${Object.keys(spec.paths).length} path`,
+  );
 }

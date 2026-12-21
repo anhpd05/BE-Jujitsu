@@ -26,37 +26,54 @@ const body = JSON.stringify({
 async function openOnce(i) {
   const start = performance.now();
   try {
-    const res = await fetch(`${GATEWAY_URL}/api/scoring/venue/matches/${i + 1}/open`, {
-      method: 'POST',
-      headers: { 'content-type': 'application/json', 'x-venue-key': VENUE_API_KEY },
-      body,
-      signal: AbortSignal.timeout(15_000),
-    });
+    const res = await fetch(
+      `${GATEWAY_URL}/api/scoring/venue/matches/${i + 1}/open`,
+      {
+        method: 'POST',
+        headers: {
+          'content-type': 'application/json',
+          'x-venue-key': VENUE_API_KEY,
+        },
+        body,
+        signal: AbortSignal.timeout(15_000),
+      },
+    );
     const json = await res.json().catch(() => ({}));
-    return { status: res.status, code: json.code ?? json.message ?? '', ms: performance.now() - start };
+    return {
+      status: res.status,
+      code: json.code ?? json.message ?? '',
+      ms: performance.now() - start,
+    };
   } catch (error) {
     return { status: 'treo', code: error.name, ms: performance.now() - start };
   }
 }
 
-const pct = (sorted, p) => sorted[Math.min(sorted.length - 1, Math.ceil((p / 100) * sorted.length) - 1)];
+const pct = (sorted, p) =>
+  sorted[Math.min(sorted.length - 1, Math.ceil((p / 100) * sorted.length) - 1)];
 
 const results = [];
 const t0 = performance.now();
 for (let i = 0; i < N; i += CONCURRENCY) {
-  const batch = Array.from({ length: Math.min(CONCURRENCY, N - i) }, (_, k) => openOnce(i + k));
+  const batch = Array.from({ length: Math.min(CONCURRENCY, N - i) }, (_, k) =>
+    openOnce(i + k),
+  );
   results.push(...(await Promise.all(batch)));
 }
 const total = performance.now() - t0;
 
 const byCode = {};
-for (const r of results) byCode[`${r.status} ${r.code}`] = (byCode[`${r.status} ${r.code}`] ?? 0) + 1;
+for (const r of results)
+  byCode[`${r.status} ${r.code}`] = (byCode[`${r.status} ${r.code}`] ?? 0) + 1;
 const ms = results.map((r) => r.ms).sort((a, b) => a - b);
 
 // Service khác vẫn phải trả lời trong lúc competition lỗi (lỗi không lan).
 const probe = async (path) =>
-  (await fetch(`${GATEWAY_URL}${path}`, { signal: AbortSignal.timeout(5000) }).catch(() => ({ status: 'lỗi' })))
-    .status;
+  (
+    await fetch(`${GATEWAY_URL}${path}`, {
+      signal: AbortSignal.timeout(5000),
+    }).catch(() => ({ status: 'lỗi' }))
+  ).status;
 const others = {
   identity: await probe('/api/identity/health'),
   commerce: await probe('/api/commerce/health'),
@@ -71,5 +88,9 @@ console.log(
 console.log(`service khác: ${JSON.stringify(others)}`);
 // Dòng markdown để chép vào Docs/thu-nghiem-loi.md
 console.log(
-  `| ${label} | ${Object.entries(byCode).map(([k, v]) => `${k}: ${v}`).join('<br>')} | ${ms[Math.floor(ms.length / 2)].toFixed(0)} | ${pct(ms, 95).toFixed(0)} | ${ms.at(-1).toFixed(0)} | ${(total / 1000).toFixed(1)} |`,
+  `| ${label} | ${Object.entries(byCode)
+    .map(([k, v]) => `${k}: ${v}`)
+    .join(
+      '<br>',
+    )} | ${ms[Math.floor(ms.length / 2)].toFixed(0)} | ${pct(ms, 95).toFixed(0)} | ${ms.at(-1).toFixed(0)} | ${(total / 1000).toFixed(1)} |`,
 );

@@ -26,9 +26,7 @@
                       },
                       "additionalProperties": {
                         "type": "object",
-                        "required": [
-                          "status"
-                        ],
+                        "required": ["status"],
                         "properties": {
                           "status": {
                             "type": "string"
@@ -43,9 +41,7 @@
                       "example": {},
                       "additionalProperties": {
                         "type": "object",
-                        "required": [
-                          "status"
-                        ],
+                        "required": ["status"],
                         "properties": {
                           "status": {
                             "type": "string"
@@ -64,9 +60,7 @@
                       },
                       "additionalProperties": {
                         "type": "object",
-                        "required": [
-                          "status"
-                        ],
+                        "required": ["status"],
                         "properties": {
                           "status": {
                             "type": "string"
@@ -100,9 +94,7 @@
                       },
                       "additionalProperties": {
                         "type": "object",
-                        "required": [
-                          "status"
-                        ],
+                        "required": ["status"],
                         "properties": {
                           "status": {
                             "type": "string"
@@ -122,9 +114,7 @@
                       },
                       "additionalProperties": {
                         "type": "object",
-                        "required": [
-                          "status"
-                        ],
+                        "required": ["status"],
                         "properties": {
                           "status": {
                             "type": "string"
@@ -147,9 +137,7 @@
                       },
                       "additionalProperties": {
                         "type": "object",
-                        "required": [
-                          "status"
-                        ],
+                        "required": ["status"],
                         "properties": {
                           "status": {
                             "type": "string"
@@ -164,9 +152,7 @@
             }
           }
         },
-        "tags": [
-          "Health"
-        ]
+        "tags": ["Health"]
       }
     },
     "/admin/clubs": {
@@ -178,9 +164,7 @@
             "description": ""
           }
         },
-        "tags": [
-          "AdminClubs"
-        ]
+        "tags": ["AdminClubs"]
       },
       "post": {
         "operationId": "AdminClubsController_createClub",
@@ -203,9 +187,7 @@
             "description": "CLUB_SHORT_NAME_EXISTS: tên viết tắt trùng CLB khác"
           }
         },
-        "tags": [
-          "AdminClubs"
-        ]
+        "tags": ["AdminClubs"]
       }
     },
     "/admin/clubs/{id}": {
@@ -236,9 +218,7 @@
             "description": ""
           }
         },
-        "tags": [
-          "AdminClubs"
-        ]
+        "tags": ["AdminClubs"]
       },
       "delete": {
         "operationId": "AdminClubsController_deleteClub",
@@ -263,9 +243,7 @@
             "description": "CLUB_IN_USE: CLB còn vận động viên, không xóa được"
           }
         },
-        "tags": [
-          "AdminClubs"
-        ]
+        "tags": ["AdminClubs"]
       }
     },
     "/admin/athletes": {
@@ -331,9 +309,7 @@
             "description": ""
           }
         },
-        "tags": [
-          "AdminAthletes"
-        ]
+        "tags": ["AdminAthletes"]
       },
       "post": {
         "operationId": "AdminAthletesController_createAthlete",
@@ -353,9 +329,7 @@
             "description": ""
           }
         },
-        "tags": [
-          "AdminAthletes"
-        ]
+        "tags": ["AdminAthletes"]
       }
     },
     "/admin/athletes/{id}": {
@@ -376,9 +350,7 @@
             "description": ""
           }
         },
-        "tags": [
-          "AdminAthletes"
-        ]
+        "tags": ["AdminAthletes"]
       },
       "patch": {
         "operationId": "AdminAthletesController_updateAthlete",
@@ -407,9 +379,7 @@
             "description": ""
           }
         },
-        "tags": [
-          "AdminAthletes"
-        ]
+        "tags": ["AdminAthletes"]
       },
       "delete": {
         "operationId": "AdminAthletesController_deleteAthlete",
@@ -428,9 +398,7 @@
             "description": ""
           }
         },
-        "tags": [
-          "AdminAthletes"
-        ]
+        "tags": ["AdminAthletes"]
       }
     },
     "/admin/disciplines": {
@@ -452,9 +420,7 @@
             "description": ""
           }
         },
-        "tags": [
-          "AdminDisciplines"
-        ]
+        "tags": ["AdminDisciplines"]
       },
       "post": {
         "operationId": "AdminDisciplinesController_createDiscipline",
@@ -474,9 +440,7 @@
             "description": ""
           }
         },
-        "tags": [
-          "AdminDisciplines"
-        ]
+        "tags": ["AdminDisciplines"]
       }
     },
     "/admin/disciplines/{id}": {
@@ -507,9 +471,7 @@
             "description": ""
           }
         },
-        "tags": [
-          "AdminDisciplines"
-        ]
+        "tags": ["AdminDisciplines"]
       },
       "delete": {
         "operationId": "AdminDisciplinesController_deleteDiscipline",
@@ -528,9 +490,7 @@
             "description": ""
           }
         },
-        "tags": [
-          "AdminDisciplines"
-        ]
+        "tags": ["AdminDisciplines"]
       }
     },
     "/public/events": {
@@ -542,9 +502,7 @@
             "description": ""
           }
         },
-        "tags": [
-          "PublicEvents"
-        ]
+        "tags": ["PublicEvents"]
       }
     },
     "/public/events/{id}": {
@@ -565,9 +523,7 @@
             "description": ""
           }
         },
-        "tags": [
-          "PublicEvents"
-        ]
+        "tags": ["PublicEvents"]
       }
     },
     "/admin/events": {
@@ -592,11 +548,7 @@
             "description": "Lọc theo trạng thái: UPCOMING, LIVE hoặc ENDED",
             "schema": {
               "type": "string",
-              "enum": [
-                "UPCOMING",
-                "LIVE",
-                "ENDED"
-              ]
+              "enum": ["UPCOMING", "LIVE", "ENDED"]
             }
           },
           {
@@ -636,9 +588,7 @@
             "description": ""
           }
         },
-        "tags": [
-          "AdminEvents"
-        ]
+        "tags": ["AdminEvents"]
       },
       "post": {
         "operationId": "AdminEventsController_createEvent",
@@ -658,9 +608,7 @@
             "description": ""
           }
         },
-        "tags": [
-          "AdminEvents"
-        ]
+        "tags": ["AdminEvents"]
       }
     },
     "/admin/events/{id}": {
@@ -681,9 +629,7 @@
             "description": ""
           }
         },
-        "tags": [
-          "AdminEvents"
-        ]
+        "tags": ["AdminEvents"]
       },
       "patch": {
         "operationId": "AdminEventsController_updateEvent",
@@ -712,9 +658,7 @@
             "description": ""
           }
         },
-        "tags": [
-          "AdminEvents"
-        ]
+        "tags": ["AdminEvents"]
       },
       "delete": {
         "operationId": "AdminEventsController_deleteEvent",
@@ -733,9 +677,7 @@
             "description": ""
           }
         },
-        "tags": [
-          "AdminEvents"
-        ]
+        "tags": ["AdminEvents"]
       }
     },
     "/public/events/{eventId}/categories": {
@@ -756,9 +698,7 @@
             "description": ""
           }
         },
-        "tags": [
-          "PublicCategories"
-        ]
+        "tags": ["PublicCategories"]
       }
     },
     "/admin/events/{eventId}/categories": {
@@ -779,9 +719,7 @@
             "description": ""
           }
         },
-        "tags": [
-          "AdminCategories"
-        ]
+        "tags": ["AdminCategories"]
       }
     },
     "/admin/events/{eventId}/categories/bulk": {
@@ -812,9 +750,7 @@
             "description": ""
           }
         },
-        "tags": [
-          "AdminCategories"
-        ]
+        "tags": ["AdminCategories"]
       }
     },
     "/admin/categories/{id}": {
@@ -835,9 +771,7 @@
             "description": ""
           }
         },
-        "tags": [
-          "AdminCategories"
-        ]
+        "tags": ["AdminCategories"]
       },
       "patch": {
         "operationId": "AdminCategoriesController_updateCategory",
@@ -866,9 +800,7 @@
             "description": ""
           }
         },
-        "tags": [
-          "AdminCategories"
-        ]
+        "tags": ["AdminCategories"]
       },
       "delete": {
         "operationId": "AdminCategoriesController_deleteCategory",
@@ -887,9 +819,7 @@
             "description": ""
           }
         },
-        "tags": [
-          "AdminCategories"
-        ]
+        "tags": ["AdminCategories"]
       }
     },
     "/admin/categories/{id}/lock": {
@@ -910,9 +840,7 @@
             "description": ""
           }
         },
-        "tags": [
-          "AdminCategories"
-        ]
+        "tags": ["AdminCategories"]
       }
     },
     "/admin/categories/{id}/unlock": {
@@ -933,9 +861,7 @@
             "description": ""
           }
         },
-        "tags": [
-          "AdminCategories"
-        ]
+        "tags": ["AdminCategories"]
       }
     },
     "/admin/events/{eventId}/matches": {
@@ -957,9 +883,7 @@
             "description": "1 chỉ lấy trận của hạng mục đã công bố sơ đồ; không gửi là mọi hạng mục",
             "schema": {
               "type": "string",
-              "enum": [
-                "1"
-              ]
+              "enum": ["1"]
             }
           }
         ],
@@ -968,9 +892,7 @@
             "description": ""
           }
         },
-        "tags": [
-          "AdminMatches"
-        ]
+        "tags": ["AdminMatches"]
       }
     },
     "/admin/matches/{id}": {
@@ -991,9 +913,7 @@
             "description": ""
           }
         },
-        "tags": [
-          "AdminMatches"
-        ]
+        "tags": ["AdminMatches"]
       }
     },
     "/admin/matches/{id}/result": {
@@ -1024,9 +944,7 @@
             "description": ""
           }
         },
-        "tags": [
-          "AdminMatches"
-        ]
+        "tags": ["AdminMatches"]
       }
     },
     "/admin/categories/{id}/bracket": {
@@ -1054,9 +972,7 @@
             }
           }
         },
-        "tags": [
-          "AdminBrackets"
-        ]
+        "tags": ["AdminBrackets"]
       },
       "post": {
         "operationId": "AdminBracketsController_createBracket",
@@ -1092,9 +1008,7 @@
             }
           }
         },
-        "tags": [
-          "AdminBrackets"
-        ]
+        "tags": ["AdminBrackets"]
       }
     },
     "/admin/categories/{id}/bracket/setup": {
@@ -1115,9 +1029,7 @@
             "description": ""
           }
         },
-        "tags": [
-          "AdminBrackets"
-        ]
+        "tags": ["AdminBrackets"]
       }
     },
     "/admin/categories/{id}/bracket/redraw": {
@@ -1145,9 +1057,7 @@
             }
           }
         },
-        "tags": [
-          "AdminBrackets"
-        ]
+        "tags": ["AdminBrackets"]
       }
     },
     "/admin/categories/{id}/bracket/publish": {
@@ -1175,9 +1085,7 @@
             }
           }
         },
-        "tags": [
-          "AdminBrackets"
-        ]
+        "tags": ["AdminBrackets"]
       }
     },
     "/admin/categories/{id}/bracket/slots": {
@@ -1215,9 +1123,7 @@
             }
           }
         },
-        "tags": [
-          "AdminBrackets"
-        ]
+        "tags": ["AdminBrackets"]
       }
     },
     "/admin/categories/{id}/bracket/corners": {
@@ -1255,9 +1161,7 @@
             }
           }
         },
-        "tags": [
-          "AdminBrackets"
-        ]
+        "tags": ["AdminBrackets"]
       }
     },
     "/public/categories/{id}/bracket": {
@@ -1285,9 +1189,7 @@
             }
           }
         },
-        "tags": [
-          "PublicBrackets"
-        ]
+        "tags": ["PublicBrackets"]
       }
     },
     "/admin/events/{eventId}/registrations": {
@@ -1308,9 +1210,7 @@
             "description": ""
           }
         },
-        "tags": [
-          "AdminRegistrations"
-        ]
+        "tags": ["AdminRegistrations"]
       }
     },
     "/admin/events/{eventId}/clubs/{clubId}/registrations": {
@@ -1339,9 +1239,7 @@
             "description": ""
           }
         },
-        "tags": [
-          "AdminRegistrations"
-        ]
+        "tags": ["AdminRegistrations"]
       }
     },
     "/admin/events/{eventId}/clubs/{clubId}/athlete-entries": {
@@ -1370,9 +1268,7 @@
             "description": ""
           }
         },
-        "tags": [
-          "AdminRegistrations"
-        ]
+        "tags": ["AdminRegistrations"]
       }
     },
     "/admin/events/{eventId}/registrations/individual": {
@@ -1403,9 +1299,7 @@
             "description": ""
           }
         },
-        "tags": [
-          "AdminRegistrations"
-        ]
+        "tags": ["AdminRegistrations"]
       }
     },
     "/admin/events/{eventId}/registrations/team": {
@@ -1436,9 +1330,7 @@
             "description": ""
           }
         },
-        "tags": [
-          "AdminRegistrations"
-        ]
+        "tags": ["AdminRegistrations"]
       }
     },
     "/admin/events/{eventId}/registrations/approve-all": {
@@ -1459,9 +1351,7 @@
             "description": ""
           }
         },
-        "tags": [
-          "AdminRegistrations"
-        ]
+        "tags": ["AdminRegistrations"]
       }
     },
     "/admin/registrations/{id}/approve": {
@@ -1482,9 +1372,7 @@
             "description": ""
           }
         },
-        "tags": [
-          "AdminRegistrations"
-        ]
+        "tags": ["AdminRegistrations"]
       }
     },
     "/admin/registrations/{id}/reject": {
@@ -1505,9 +1393,7 @@
             "description": ""
           }
         },
-        "tags": [
-          "AdminRegistrations"
-        ]
+        "tags": ["AdminRegistrations"]
       }
     },
     "/admin/registrations/{id}/disqualify": {
@@ -1528,9 +1414,7 @@
             "description": ""
           }
         },
-        "tags": [
-          "AdminRegistrations"
-        ]
+        "tags": ["AdminRegistrations"]
       }
     },
     "/admin/registrations/{id}/cancel": {
@@ -1551,9 +1435,7 @@
             "description": ""
           }
         },
-        "tags": [
-          "AdminRegistrations"
-        ]
+        "tags": ["AdminRegistrations"]
       }
     },
     "/admin/registrations/{id}": {
@@ -1584,9 +1466,7 @@
             "description": ""
           }
         },
-        "tags": [
-          "AdminRegistrations"
-        ]
+        "tags": ["AdminRegistrations"]
       }
     },
     "/admin/registrations/{id}/snapshot": {
@@ -1617,9 +1497,7 @@
             "description": ""
           }
         },
-        "tags": [
-          "AdminRegistrations"
-        ]
+        "tags": ["AdminRegistrations"]
       }
     },
     "/admin/events/{eventId}/results": {
@@ -1640,9 +1518,7 @@
             "description": ""
           }
         },
-        "tags": [
-          "AdminResults"
-        ]
+        "tags": ["AdminResults"]
       }
     },
     "/admin/categories/{id}/medals": {
@@ -1663,9 +1539,7 @@
             "description": ""
           }
         },
-        "tags": [
-          "AdminResults"
-        ]
+        "tags": ["AdminResults"]
       },
       "put": {
         "operationId": "AdminResultsController_saveMedals",
@@ -1694,9 +1568,7 @@
             "description": ""
           }
         },
-        "tags": [
-          "AdminResults"
-        ]
+        "tags": ["AdminResults"]
       }
     },
     "/public/events/{eventId}/results": {
@@ -1717,9 +1589,7 @@
             "description": ""
           }
         },
-        "tags": [
-          "PublicResults"
-        ]
+        "tags": ["PublicResults"]
       }
     },
     "/admin/events/{eventId}/schedule": {
@@ -1740,9 +1610,7 @@
             "description": ""
           }
         },
-        "tags": [
-          "AdminSchedules"
-        ]
+        "tags": ["AdminSchedules"]
       },
       "put": {
         "operationId": "AdminSchedulesController_saveSchedule",
@@ -1771,9 +1639,7 @@
             "description": ""
           }
         },
-        "tags": [
-          "AdminSchedules"
-        ]
+        "tags": ["AdminSchedules"]
       }
     },
     "/admin/events/{eventId}/schedule/publish": {
@@ -1811,9 +1677,7 @@
             }
           }
         },
-        "tags": [
-          "AdminSchedules"
-        ]
+        "tags": ["AdminSchedules"]
       }
     },
     "/admin/events/{eventId}/days": {
@@ -1834,9 +1698,7 @@
             "description": ""
           }
         },
-        "tags": [
-          "AdminSchedules"
-        ]
+        "tags": ["AdminSchedules"]
       }
     },
     "/public/events/{eventId}/schedule": {
@@ -1864,9 +1726,7 @@
             }
           }
         },
-        "tags": [
-          "PublicSchedules"
-        ]
+        "tags": ["PublicSchedules"]
       }
     },
     "/admin/referees": {
@@ -1878,9 +1738,7 @@
             "description": ""
           }
         },
-        "tags": [
-          "AdminReferees"
-        ]
+        "tags": ["AdminReferees"]
       },
       "post": {
         "operationId": "AdminRefereesController_createReferee",
@@ -1900,9 +1758,7 @@
             "description": ""
           }
         },
-        "tags": [
-          "AdminReferees"
-        ]
+        "tags": ["AdminReferees"]
       }
     },
     "/admin/referees/{id}": {
@@ -1923,9 +1779,7 @@
             "description": ""
           }
         },
-        "tags": [
-          "AdminReferees"
-        ]
+        "tags": ["AdminReferees"]
       },
       "patch": {
         "operationId": "AdminRefereesController_updateReferee",
@@ -1954,9 +1808,7 @@
             "description": ""
           }
         },
-        "tags": [
-          "AdminReferees"
-        ]
+        "tags": ["AdminReferees"]
       },
       "delete": {
         "operationId": "AdminRefereesController_deleteReferee",
@@ -1975,9 +1827,7 @@
             "description": ""
           }
         },
-        "tags": [
-          "AdminReferees"
-        ]
+        "tags": ["AdminReferees"]
       }
     },
     "/admin/events/{eventId}/referees": {
@@ -1998,9 +1848,7 @@
             "description": ""
           }
         },
-        "tags": [
-          "AdminEventReferees"
-        ]
+        "tags": ["AdminEventReferees"]
       },
       "post": {
         "operationId": "AdminEventRefereesController_addReferees",
@@ -2029,9 +1877,7 @@
             "description": ""
           }
         },
-        "tags": [
-          "AdminEventReferees"
-        ]
+        "tags": ["AdminEventReferees"]
       }
     },
     "/admin/events/{eventId}/referee-candidates": {
@@ -2052,9 +1898,7 @@
             "description": ""
           }
         },
-        "tags": [
-          "AdminEventReferees"
-        ]
+        "tags": ["AdminEventReferees"]
       }
     },
     "/admin/event-referees/{id}": {
@@ -2085,9 +1929,7 @@
             "description": ""
           }
         },
-        "tags": [
-          "AdminEventReferee"
-        ]
+        "tags": ["AdminEventReferee"]
       },
       "delete": {
         "operationId": "AdminEventRefereeController_removeEventReferee",
@@ -2106,9 +1948,7 @@
             "description": ""
           }
         },
-        "tags": [
-          "AdminEventReferee"
-        ]
+        "tags": ["AdminEventReferee"]
       }
     },
     "/admin/event-referees/{id}/accept-unit": {
@@ -2129,9 +1969,7 @@
             "description": ""
           }
         },
-        "tags": [
-          "AdminEventReferee"
-        ]
+        "tags": ["AdminEventReferee"]
       }
     },
     "/admin/events/{eventId}/referee-assignment": {
@@ -2164,9 +2002,7 @@
             "description": ""
           }
         },
-        "tags": [
-          "RefereeAssignments"
-        ]
+        "tags": ["RefereeAssignments"]
       }
     },
     "/admin/matches/{matchId}/referee-draw": {
@@ -2197,9 +2033,7 @@
             "description": ""
           }
         },
-        "tags": [
-          "RefereeAssignments"
-        ]
+        "tags": ["RefereeAssignments"]
       }
     },
     "/admin/videos": {
@@ -2211,9 +2045,7 @@
             "description": ""
           }
         },
-        "tags": [
-          "AdminVideos"
-        ]
+        "tags": ["AdminVideos"]
       },
       "post": {
         "operationId": "AdminVideosController_createVideo",
@@ -2233,9 +2065,7 @@
             "description": ""
           }
         },
-        "tags": [
-          "AdminVideos"
-        ]
+        "tags": ["AdminVideos"]
       }
     },
     "/admin/videos/metadata": {
@@ -2259,9 +2089,7 @@
             "description": ""
           }
         },
-        "tags": [
-          "AdminVideos"
-        ]
+        "tags": ["AdminVideos"]
       }
     },
     "/admin/videos/{id}": {
@@ -2292,9 +2120,7 @@
             "description": ""
           }
         },
-        "tags": [
-          "AdminVideos"
-        ]
+        "tags": ["AdminVideos"]
       },
       "delete": {
         "operationId": "AdminVideosController_deleteVideo",
@@ -2313,9 +2139,7 @@
             "description": ""
           }
         },
-        "tags": [
-          "AdminVideos"
-        ]
+        "tags": ["AdminVideos"]
       }
     },
     "/admin/uploads/signature": {
@@ -2344,9 +2168,7 @@
             }
           }
         },
-        "tags": [
-          "AdminUploads"
-        ]
+        "tags": ["AdminUploads"]
       }
     },
     "/admin/pro/leagues": {
@@ -2358,9 +2180,7 @@
             "description": ""
           }
         },
-        "tags": [
-          "AdminProLeagues"
-        ]
+        "tags": ["AdminProLeagues"]
       },
       "post": {
         "operationId": "AdminProLeaguesController_createLeague",
@@ -2380,9 +2200,7 @@
             "description": ""
           }
         },
-        "tags": [
-          "AdminProLeagues"
-        ]
+        "tags": ["AdminProLeagues"]
       }
     },
     "/admin/pro/leagues/{id}": {
@@ -2413,9 +2231,7 @@
             "description": ""
           }
         },
-        "tags": [
-          "AdminProLeagues"
-        ]
+        "tags": ["AdminProLeagues"]
       },
       "delete": {
         "operationId": "AdminProLeaguesController_deleteLeague",
@@ -2434,9 +2250,7 @@
             "description": ""
           }
         },
-        "tags": [
-          "AdminProLeagues"
-        ]
+        "tags": ["AdminProLeagues"]
       }
     },
     "/admin/pro/fighters": {
@@ -2448,9 +2262,7 @@
             "description": ""
           }
         },
-        "tags": [
-          "AdminProFighters"
-        ]
+        "tags": ["AdminProFighters"]
       },
       "post": {
         "operationId": "AdminProFightersController_createFighter",
@@ -2470,9 +2282,7 @@
             "description": ""
           }
         },
-        "tags": [
-          "AdminProFighters"
-        ]
+        "tags": ["AdminProFighters"]
       }
     },
     "/admin/pro/fighters/{id}": {
@@ -2503,9 +2313,7 @@
             "description": ""
           }
         },
-        "tags": [
-          "AdminProFighters"
-        ]
+        "tags": ["AdminProFighters"]
       },
       "delete": {
         "operationId": "AdminProFightersController_deleteFighter",
@@ -2524,9 +2332,7 @@
             "description": ""
           }
         },
-        "tags": [
-          "AdminProFighters"
-        ]
+        "tags": ["AdminProFighters"]
       }
     },
     "/admin/pro/events": {
@@ -2538,9 +2344,7 @@
             "description": ""
           }
         },
-        "tags": [
-          "AdminProEvents"
-        ]
+        "tags": ["AdminProEvents"]
       },
       "post": {
         "operationId": "AdminProEventsController_createEvent",
@@ -2560,9 +2364,7 @@
             "description": ""
           }
         },
-        "tags": [
-          "AdminProEvents"
-        ]
+        "tags": ["AdminProEvents"]
       }
     },
     "/admin/pro/events/{id}": {
@@ -2593,9 +2395,7 @@
             "description": ""
           }
         },
-        "tags": [
-          "AdminProEvents"
-        ]
+        "tags": ["AdminProEvents"]
       },
       "delete": {
         "operationId": "AdminProEventsController_deleteEvent",
@@ -2614,9 +2414,7 @@
             "description": ""
           }
         },
-        "tags": [
-          "AdminProEvents"
-        ]
+        "tags": ["AdminProEvents"]
       }
     },
     "/admin/pro/events/{id}/bouts": {
@@ -2647,9 +2445,7 @@
             "description": ""
           }
         },
-        "tags": [
-          "AdminProEvents"
-        ]
+        "tags": ["AdminProEvents"]
       }
     },
     "/admin/pro/events/{id}/bouts/{boutId}": {
@@ -2678,9 +2474,7 @@
             "description": ""
           }
         },
-        "tags": [
-          "AdminProEvents"
-        ]
+        "tags": ["AdminProEvents"]
       }
     },
     "/admin/pro/events/{id}/bouts/{boutId}/move": {
@@ -2719,9 +2513,7 @@
             "description": ""
           }
         },
-        "tags": [
-          "AdminProEvents"
-        ]
+        "tags": ["AdminProEvents"]
       }
     },
     "/admin/pro/events/{id}/bouts/{boutId}/result": {
@@ -2760,9 +2552,7 @@
             "description": ""
           }
         },
-        "tags": [
-          "AdminProEvents"
-        ]
+        "tags": ["AdminProEvents"]
       }
     },
     "/admin/pro/rankings": {
@@ -2774,9 +2564,7 @@
             "description": ""
           }
         },
-        "tags": [
-          "AdminProRankings"
-        ]
+        "tags": ["AdminProRankings"]
       },
       "post": {
         "operationId": "AdminProRankingsController_createTable",
@@ -2796,9 +2584,7 @@
             "description": ""
           }
         },
-        "tags": [
-          "AdminProRankings"
-        ]
+        "tags": ["AdminProRankings"]
       }
     },
     "/admin/pro/point-rules": {
@@ -2810,9 +2596,7 @@
             "description": ""
           }
         },
-        "tags": [
-          "AdminProRankings"
-        ]
+        "tags": ["AdminProRankings"]
       }
     },
     "/admin/pro/rankings/{id}/recalculate": {
@@ -2833,9 +2617,7 @@
             "description": ""
           }
         },
-        "tags": [
-          "AdminProRankings"
-        ]
+        "tags": ["AdminProRankings"]
       }
     },
     "/admin/pro/rankings/{id}/publish": {
@@ -2866,9 +2648,7 @@
             "description": ""
           }
         },
-        "tags": [
-          "AdminProRankings"
-        ]
+        "tags": ["AdminProRankings"]
       }
     },
     "/admin/pro/rankings/{id}/rows/{rowId}": {
@@ -2907,9 +2687,7 @@
             "description": ""
           }
         },
-        "tags": [
-          "AdminProRankings"
-        ]
+        "tags": ["AdminProRankings"]
       },
       "delete": {
         "operationId": "AdminProRankingsController_removeRow",
@@ -2936,9 +2714,7 @@
             "description": ""
           }
         },
-        "tags": [
-          "AdminProRankings"
-        ]
+        "tags": ["AdminProRankings"]
       }
     },
     "/admin/pro/rankings/{id}/rows": {
@@ -2969,9 +2745,7 @@
             "description": ""
           }
         },
-        "tags": [
-          "AdminProRankings"
-        ]
+        "tags": ["AdminProRankings"]
       }
     },
     "/public/athletes": {
@@ -3028,9 +2802,7 @@
             "description": ""
           }
         },
-        "tags": [
-          "PublicAthletes"
-        ]
+        "tags": ["PublicAthletes"]
       }
     },
     "/public/athletes/{id}": {
@@ -3051,9 +2823,7 @@
             "description": ""
           }
         },
-        "tags": [
-          "PublicAthletes"
-        ]
+        "tags": ["PublicAthletes"]
       }
     },
     "/public/home": {
@@ -3065,9 +2835,7 @@
             "description": ""
           }
         },
-        "tags": [
-          "PublicHome"
-        ]
+        "tags": ["PublicHome"]
       }
     },
     "/public/events/{eventId}/announcements": {
@@ -3088,9 +2856,7 @@
             "description": ""
           }
         },
-        "tags": [
-          "PublicAnnouncements"
-        ]
+        "tags": ["PublicAnnouncements"]
       }
     },
     "/admin/events/{eventId}/announcements": {
@@ -3111,9 +2877,7 @@
             "description": ""
           }
         },
-        "tags": [
-          "AdminEventAnnouncements"
-        ]
+        "tags": ["AdminEventAnnouncements"]
       },
       "post": {
         "operationId": "AdminEventAnnouncementsController_createAnnouncement",
@@ -3142,9 +2906,7 @@
             "description": ""
           }
         },
-        "tags": [
-          "AdminEventAnnouncements"
-        ]
+        "tags": ["AdminEventAnnouncements"]
       }
     },
     "/admin/announcements/{id}": {
@@ -3175,9 +2937,7 @@
             "description": ""
           }
         },
-        "tags": [
-          "AdminAnnouncements"
-        ]
+        "tags": ["AdminAnnouncements"]
       },
       "delete": {
         "operationId": "AdminAnnouncementsController_deleteAnnouncement",
@@ -3196,9 +2956,7 @@
             "description": ""
           }
         },
-        "tags": [
-          "AdminAnnouncements"
-        ]
+        "tags": ["AdminAnnouncements"]
       }
     },
     "/admin/announcements/{id}/push": {
@@ -3219,9 +2977,7 @@
             "description": ""
           }
         },
-        "tags": [
-          "AdminAnnouncements"
-        ]
+        "tags": ["AdminAnnouncements"]
       }
     },
     "/admin/events/{eventId}/weigh-in/days": {
@@ -3249,9 +3005,7 @@
             }
           }
         },
-        "tags": [
-          "AdminWeighIn"
-        ]
+        "tags": ["AdminWeighIn"]
       }
     },
     "/admin/events/{eventId}/weigh-in/days/{day}": {
@@ -3280,9 +3034,7 @@
             "description": ""
           }
         },
-        "tags": [
-          "AdminWeighIn"
-        ]
+        "tags": ["AdminWeighIn"]
       }
     },
     "/admin/events/{eventId}/weigh-in/days/{day}/entries": {
@@ -3321,9 +3073,7 @@
             "description": ""
           }
         },
-        "tags": [
-          "AdminWeighIn"
-        ]
+        "tags": ["AdminWeighIn"]
       }
     },
     "/admin/events/{eventId}/weigh-in/days/{day}/commit": {
@@ -3352,9 +3102,7 @@
             "description": ""
           }
         },
-        "tags": [
-          "AdminWeighIn"
-        ]
+        "tags": ["AdminWeighIn"]
       }
     }
   },
@@ -3421,9 +3169,7 @@
             "format": "email"
           }
         },
-        "required": [
-          "name"
-        ]
+        "required": ["name"]
       },
       "UpdateClubDto": {
         "type": "object",
@@ -3488,10 +3234,7 @@
           "gender": {
             "type": "string",
             "description": "Giới tính: M (nam) hoặc F (nữ)",
-            "enum": [
-              "M",
-              "F"
-            ]
+            "enum": ["M", "F"]
           },
           "dob": {
             "type": "string",
@@ -3531,11 +3274,7 @@
             "description": "Đang hoạt động (mặc định true); false = ngừng hoạt động, vẫn giữ hồ sơ"
           }
         },
-        "required": [
-          "club_id",
-          "full_name",
-          "gender"
-        ]
+        "required": ["club_id", "full_name", "gender"]
       },
       "UpdateAthleteDto": {
         "type": "object",
@@ -3550,10 +3289,7 @@
           "gender": {
             "type": "string",
             "description": "Giới tính mới: M (nam) hoặc F (nữ)",
-            "enum": [
-              "M",
-              "F"
-            ]
+            "enum": ["M", "F"]
           },
           "dob": {
             "type": "string",
@@ -3648,10 +3384,7 @@
             "description": "Đang dùng (mặc định true); tắt thì không chọn được khi tạo hạng mục mới"
           }
         },
-        "required": [
-          "code",
-          "name"
-        ]
+        "required": ["code", "name"]
       },
       "UpdateDisciplineDto": {
         "type": "object",
@@ -3744,11 +3477,7 @@
           "status": {
             "type": "string",
             "description": "Trạng thái: UPCOMING (sắp diễn ra, mặc định), LIVE (đang diễn ra), ENDED (đã kết thúc)",
-            "enum": [
-              "UPCOMING",
-              "LIVE",
-              "ENDED"
-            ]
+            "enum": ["UPCOMING", "LIVE", "ENDED"]
           },
           "is_public": {
             "type": "boolean",
@@ -3767,10 +3496,7 @@
             "example": "2027-03-10T23:59:00+07:00"
           }
         },
-        "required": [
-          "name",
-          "start_time"
-        ]
+        "required": ["name", "start_time"]
       },
       "UpdateEventDto": {
         "type": "object",
@@ -3808,11 +3534,7 @@
           "status": {
             "type": "string",
             "description": "Trạng thái mới: UPCOMING, LIVE hoặc ENDED (ENDED là kết thúc giải)",
-            "enum": [
-              "UPCOMING",
-              "LIVE",
-              "ENDED"
-            ]
+            "enum": ["UPCOMING", "LIVE", "ENDED"]
           },
           "is_public": {
             "type": "boolean",
@@ -3856,9 +3578,7 @@
             "maxLength": 50
           }
         },
-        "required": [
-          "name"
-        ]
+        "required": ["name"]
       },
       "BulkCreateCategoriesDto": {
         "type": "object",
@@ -3874,10 +3594,7 @@
             "type": "string",
             "nullable": true,
             "description": "Giới tính của cả lô: M, F; không gửi hoặc null là hỗn hợp",
-            "enum": [
-              "M",
-              "F"
-            ]
+            "enum": ["M", "F"]
           },
           "age_min": {
             "type": "number",
@@ -3898,18 +3615,12 @@
           "type": {
             "type": "string",
             "description": "Hình thức: INDIVIDUAL (cá nhân, mặc định) hoặc TEAM (đồng đội)",
-            "enum": [
-              "INDIVIDUAL",
-              "TEAM"
-            ]
+            "enum": ["INDIVIDUAL", "TEAM"]
           },
           "bracket_type": {
             "type": "string",
             "description": "Thể thức sơ đồ: SINGLE_ELIMINATION (loại trực tiếp, mặc định) hoặc ROUND_ROBIN (vòng tròn)",
-            "enum": [
-              "SINGLE_ELIMINATION",
-              "ROUND_ROBIN"
-            ]
+            "enum": ["SINGLE_ELIMINATION", "ROUND_ROBIN"]
           },
           "max_participants": {
             "type": "number",
@@ -3927,10 +3638,7 @@
             }
           }
         },
-        "required": [
-          "discipline_id",
-          "rows"
-        ]
+        "required": ["discipline_id", "rows"]
       },
       "UpdateCategoryDto": {
         "type": "object",
@@ -3966,10 +3674,7 @@
             "type": "string",
             "nullable": true,
             "description": "Giới tính mới: M, F; null là hỗn hợp",
-            "enum": [
-              "M",
-              "F"
-            ]
+            "enum": ["M", "F"]
           },
           "age_min": {
             "type": "number",
@@ -3990,18 +3695,12 @@
           "type": {
             "type": "string",
             "description": "Hình thức mới: INDIVIDUAL hoặc TEAM",
-            "enum": [
-              "INDIVIDUAL",
-              "TEAM"
-            ]
+            "enum": ["INDIVIDUAL", "TEAM"]
           },
           "bracket_type": {
             "type": "string",
             "description": "Thể thức sơ đồ mới: SINGLE_ELIMINATION hoặc ROUND_ROBIN",
-            "enum": [
-              "SINGLE_ELIMINATION",
-              "ROUND_ROBIN"
-            ]
+            "enum": ["SINGLE_ELIMINATION", "ROUND_ROBIN"]
           },
           "max_participants": {
             "type": "number",
@@ -4019,23 +3718,14 @@
             "type": "string",
             "description": "Góc thắng: RED (đỏ) hoặc BLUE (xanh)",
             "example": "RED",
-            "enum": [
-              "RED",
-              "BLUE"
-            ]
+            "enum": ["RED", "BLUE"]
           },
           "result_type": {
             "type": "string",
             "nullable": true,
             "description": "Cách thắng: KO, TKO, SUBMISSION, DECISION, WALKOVER; null là chưa ghi",
             "example": "SUBMISSION",
-            "enum": [
-              "KO",
-              "TKO",
-              "SUBMISSION",
-              "DECISION",
-              "WALKOVER"
-            ]
+            "enum": ["KO", "TKO", "SUBMISSION", "DECISION", "WALKOVER"]
           },
           "finish_round": {
             "type": "number",
@@ -4060,9 +3750,7 @@
             "maxLength": 1000
           }
         },
-        "required": [
-          "win_corner"
-        ]
+        "required": ["win_corner"]
       },
       "MatchOpeningDto": {
         "type": "object",
@@ -4080,10 +3768,7 @@
             "maxLength": 64
           }
         },
-        "required": [
-          "matchId",
-          "openId"
-        ]
+        "required": ["matchId", "openId"]
       },
       "MatchFinishedDto": {
         "type": "object",
@@ -4103,22 +3788,13 @@
           "winCorner": {
             "type": "string",
             "description": "Góc thắng: RED (đỏ) hoặc BLUE (xanh); không có hòa.",
-            "enum": [
-              "RED",
-              "BLUE"
-            ]
+            "enum": ["RED", "BLUE"]
           },
           "resultType": {
             "type": "string",
             "nullable": true,
             "description": "Cách thắng: KO, TKO, SUBMISSION, DECISION, WALKOVER; null là không ghi.",
-            "enum": [
-              "KO",
-              "TKO",
-              "SUBMISSION",
-              "DECISION",
-              "WALKOVER"
-            ]
+            "enum": ["KO", "TKO", "SUBMISSION", "DECISION", "WALKOVER"]
           },
           "finishRound": {
             "type": "number",
@@ -4157,10 +3833,7 @@
             "type": "string",
             "description": "Kiểu sơ đồ: SINGLE_ELIMINATION (loại trực tiếp) hoặc ROUND_ROBIN (vòng tròn)",
             "example": "SINGLE_ELIMINATION",
-            "enum": [
-              "SINGLE_ELIMINATION",
-              "ROUND_ROBIN"
-            ]
+            "enum": ["SINGLE_ELIMINATION", "ROUND_ROBIN"]
           },
           "avoid_same_club": {
             "type": "boolean",
@@ -4168,22 +3841,14 @@
             "example": true
           }
         },
-        "required": [
-          "type",
-          "avoid_same_club"
-        ]
+        "required": ["type", "avoid_same_club"]
       },
       "SaveKnockoutSlotsDto": {
         "type": "object",
         "properties": {
           "slots": {
             "description": "Ô vòng 1 theo thứ tự (cặp i là ô 2i, 2i+1): id hồ sơ đã duyệt hoặc null (BYE); đúng cỡ nhánh, mỗi người một ô",
-            "example": [
-              12,
-              15,
-              18,
-              null
-            ],
+            "example": [12, 15, 18, null],
             "minItems": 2,
             "type": "array",
             "items": {
@@ -4191,19 +3856,14 @@
             }
           }
         },
-        "required": [
-          "slots"
-        ]
+        "required": ["slots"]
       },
       "SwapRoundRobinCornersDto": {
         "type": "object",
         "properties": {
           "match_ids": {
             "description": "Id các trận vòng tròn của hạng mục, ở trạng thái chờ đấu",
-            "example": [
-              101,
-              102
-            ],
+            "example": [101, 102],
             "minItems": 1,
             "type": "array",
             "items": {
@@ -4213,9 +3873,7 @@
             }
           }
         },
-        "required": [
-          "match_ids"
-        ]
+        "required": ["match_ids"]
       },
       "CreateIndividualRegistrationDto": {
         "type": "object",
@@ -4235,10 +3893,7 @@
             "maximum": 2147483647
           }
         },
-        "required": [
-          "category_id",
-          "athlete_id"
-        ]
+        "required": ["category_id", "athlete_id"]
       },
       "CreateTeamRegistrationDto": {
         "type": "object",
@@ -4259,9 +3914,7 @@
           },
           "member_athlete_ids": {
             "description": "Id các VĐV thành viên (không gồm trưởng đội, không trùng nhau), 1–20 người",
-            "example": [
-              2
-            ],
+            "example": [2],
             "minItems": 1,
             "type": "array",
             "items": {
@@ -4271,11 +3924,7 @@
             }
           }
         },
-        "required": [
-          "category_id",
-          "lead_athlete_id",
-          "member_athlete_ids"
-        ]
+        "required": ["category_id", "lead_athlete_id", "member_athlete_ids"]
       },
       "RemoveRegistrationDto": {
         "type": "object",
@@ -4300,10 +3949,7 @@
           "gender": {
             "type": "string",
             "description": "Giới tính: M (nam) hoặc F (nữ)",
-            "enum": [
-              "M",
-              "F"
-            ]
+            "enum": ["M", "F"]
           },
           "dob": {
             "type": "string",
@@ -4339,9 +3985,7 @@
             "maxLength": 500
           }
         },
-        "required": [
-          "full_name"
-        ]
+        "required": ["full_name"]
       },
       "MedalAdjustmentRowDto": {
         "type": "object",
@@ -4370,18 +4014,10 @@
             "type": "string",
             "nullable": true,
             "description": "NONE: không trao huy chương; WAIVED: miễn trừ quy định bỏ cuộc; null: theo kết quả thi đấu",
-            "enum": [
-              "NONE",
-              "WAIVED"
-            ]
+            "enum": ["NONE", "WAIVED"]
           }
         },
-        "required": [
-          "registration_id",
-          "eligible",
-          "btc_points",
-          "decision"
-        ]
+        "required": ["registration_id", "eligible", "btc_points", "decision"]
       },
       "SaveMedalAdjustmentsDto": {
         "type": "object",
@@ -4393,9 +4029,7 @@
             }
           }
         },
-        "required": [
-          "rows"
-        ]
+        "required": ["rows"]
       },
       "ScheduleDayDto": {
         "type": "object",
@@ -4414,10 +4048,7 @@
             "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
           }
         },
-        "required": [
-          "day",
-          "date"
-        ]
+        "required": ["day", "date"]
       },
       "ScheduleSlotDto": {
         "type": "object",
@@ -4487,10 +4118,7 @@
           },
           "queue": {
             "description": "Id trận theo thứ tự trong hàng chờ nháp",
-            "example": [
-              101,
-              102
-            ],
+            "example": [101, 102],
             "type": "array",
             "items": {
               "type": "number",
@@ -4528,10 +4156,7 @@
             }
           }
         },
-        "required": [
-          "days",
-          "slots"
-        ]
+        "required": ["days", "slots"]
       },
       "PublishScheduleDto": {
         "type": "object",
@@ -4548,10 +4173,7 @@
             "type": "string",
             "description": "Phạm vi công bố: day (một ngày) hoặc all (cả giải)",
             "example": "day",
-            "enum": [
-              "day",
-              "all"
-            ]
+            "enum": ["day", "all"]
           },
           "day": {
             "type": "number",
@@ -4561,11 +4183,7 @@
             "maximum": 30
           }
         },
-        "required": [
-          "board",
-          "scope",
-          "day"
-        ]
+        "required": ["board", "scope", "day"]
       },
       "DayPackageQueryDto": {
         "type": "object",
@@ -4583,10 +4201,7 @@
             "maximum": 366
           }
         },
-        "required": [
-          "eventId",
-          "day"
-        ]
+        "required": ["eventId", "day"]
       },
       "CreateRefereeDto": {
         "type": "object",
@@ -4627,9 +4242,7 @@
             "maximum": 2147483647
           }
         },
-        "required": [
-          "name"
-        ]
+        "required": ["name"]
       },
       "UpdateRefereeDto": {
         "type": "object",
@@ -4693,9 +4306,7 @@
             "maxLength": 255
           }
         },
-        "required": [
-          "referee_id"
-        ]
+        "required": ["referee_id"]
       },
       "AddEventRefereesDto": {
         "type": "object",
@@ -4709,9 +4320,7 @@
             }
           }
         },
-        "required": [
-          "picks"
-        ]
+        "required": ["picks"]
       },
       "UpdateEventRefereeDto": {
         "type": "object",
@@ -4767,9 +4376,7 @@
             "maximum": 2147483647
           }
         },
-        "required": [
-          "referee_id"
-        ]
+        "required": ["referee_id"]
       },
       "CreateVideoDto": {
         "type": "object",
@@ -4835,10 +4442,7 @@
             "maxLength": 50
           }
         },
-        "required": [
-          "url",
-          "title"
-        ]
+        "required": ["url", "title"]
       },
       "UpdateVideoDto": {
         "type": "object",
@@ -4923,9 +4527,7 @@
             ]
           }
         },
-        "required": [
-          "kind"
-        ]
+        "required": ["kind"]
       },
       "SaveProLeagueDto": {
         "type": "object",
@@ -4960,12 +4562,7 @@
             "description": "Đang hoạt động"
           }
         },
-        "required": [
-          "name",
-          "kind",
-          "season",
-          "is_active"
-        ]
+        "required": ["name", "kind", "season", "is_active"]
       },
       "SaveProFighterDto": {
         "type": "object",
@@ -5001,10 +4598,7 @@
           "corner": {
             "description": "Màu thẻ: RED hoặc BLUE",
             "example": "RED",
-            "enum": [
-              "RED",
-              "BLUE"
-            ],
+            "enum": ["RED", "BLUE"],
             "type": "string"
           },
           "rank": {
@@ -5092,11 +4686,7 @@
           "status": {
             "description": "Trạng thái: UPCOMING, LIVE, ENDED",
             "example": "UPCOMING",
-            "enum": [
-              "UPCOMING",
-              "LIVE",
-              "ENDED"
-            ],
+            "enum": ["UPCOMING", "LIVE", "ENDED"],
             "type": "string"
           },
           "poster_url": {
@@ -5107,13 +4697,7 @@
             "maxLength": 500
           }
         },
-        "required": [
-          "name",
-          "league_id",
-          "start",
-          "venue",
-          "status"
-        ]
+        "required": ["name", "league_id", "start", "venue", "status"]
       },
       "AddProBoutDto": {
         "type": "object",
@@ -5135,11 +4719,7 @@
             "description": "Là main event (đứng cuối thẻ; main event cũ thành trận thường)"
           }
         },
-        "required": [
-          "red_fighter_id",
-          "blue_fighter_id",
-          "main_event"
-        ]
+        "required": ["red_fighter_id", "blue_fighter_id", "main_event"]
       },
       "MoveProBoutDto": {
         "type": "object",
@@ -5153,30 +4733,17 @@
             "nullable": true,
             "description": "Góc thắng: RED, BLUE, DRAW; null = xóa kết quả",
             "example": "RED",
-            "enum": [
-              "RED",
-              "BLUE",
-              "DRAW"
-            ]
+            "enum": ["RED", "BLUE", "DRAW"]
           },
           "method": {
             "type": "string",
             "nullable": true,
             "description": "Hình thức: DECISION, SUBMISSION, KO, TKO, DRAW; null = xóa kết quả",
             "example": "SUBMISSION",
-            "enum": [
-              "DECISION",
-              "SUBMISSION",
-              "KO",
-              "TKO",
-              "DRAW"
-            ]
+            "enum": ["DECISION", "SUBMISSION", "KO", "TKO", "DRAW"]
           }
         },
-        "required": [
-          "winner",
-          "method"
-        ]
+        "required": ["winner", "method"]
       },
       "CreateProRankTableDto": {
         "type": "object",
@@ -5196,10 +4763,7 @@
             "maxLength": 255
           }
         },
-        "required": [
-          "code",
-          "label"
-        ]
+        "required": ["code", "label"]
       },
       "PublishProRankTableDto": {
         "type": "object",
@@ -5209,9 +4773,7 @@
             "description": "true = công khai, false = gỡ"
           }
         },
-        "required": [
-          "published"
-        ]
+        "required": ["published"]
       },
       "SetProRankPointsDto": {
         "type": "object",
@@ -5224,9 +4786,7 @@
             "maximum": 1000000
           }
         },
-        "required": [
-          "points"
-        ]
+        "required": ["points"]
       },
       "AddProRankRowDto": {
         "type": "object",
@@ -5238,9 +4798,7 @@
             "minimum": 1
           }
         },
-        "required": [
-          "fighter_id"
-        ]
+        "required": ["fighter_id"]
       },
       "CreateAnnouncementDto": {
         "type": "object",
@@ -5248,12 +4806,7 @@
           "type": {
             "type": "string",
             "description": "Loại: SCHEDULE (lịch hoạt động), RESULT (kết quả), GENERAL (chung, mặc định), RULE (điều lệ)",
-            "enum": [
-              "SCHEDULE",
-              "RESULT",
-              "GENERAL",
-              "RULE"
-            ]
+            "enum": ["SCHEDULE", "RESULT", "GENERAL", "RULE"]
           },
           "title": {
             "type": "string",
@@ -5291,9 +4844,7 @@
             "description": "true = gửi thông báo đẩy tới người theo dõi giải ngay sau khi lưu (thông báo phải đang hiện, giải phải công khai)"
           }
         },
-        "required": [
-          "title"
-        ]
+        "required": ["title"]
       },
       "UpdateAnnouncementDto": {
         "type": "object",
@@ -5301,12 +4852,7 @@
           "type": {
             "type": "string",
             "description": "Loại mới: SCHEDULE, RESULT, GENERAL, RULE",
-            "enum": [
-              "SCHEDULE",
-              "RESULT",
-              "GENERAL",
-              "RULE"
-            ]
+            "enum": ["SCHEDULE", "RESULT", "GENERAL", "RULE"]
           },
           "title": {
             "type": "string",
@@ -5368,15 +4914,10 @@
             "nullable": true,
             "description": "Kết quả cân: PASS (đạt) hoặc FAIL (rớt cân); null là xóa phán quyết",
             "example": "PASS",
-            "enum": [
-              "PASS",
-              "FAIL"
-            ]
+            "enum": ["PASS", "FAIL"]
           }
         },
-        "required": [
-          "registration_id"
-        ]
+        "required": ["registration_id"]
       },
       "SaveWeighEntriesDto": {
         "type": "object",
@@ -5390,9 +4931,7 @@
             }
           }
         },
-        "required": [
-          "entries"
-        ]
+        "required": ["entries"]
       }
     }
   },
