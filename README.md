@@ -17,12 +17,12 @@ ViJJ phục vụ hai nhóm người dùng trên cùng một nền tảng:
 | Vận hành giải đấu (B2B)     | Ban tổ chức, trọng tài, giám định, nhân viên | Quản lý giải, vận động viên, sơ đồ nhánh, lịch thi đấu; chấm điểm tại sân; chốt kết quả, xếp hạng |
 | Ứng dụng người hâm mộ (B2C) | Người hâm mộ                                 | Xem lịch, sơ đồ, điểm trực tiếp; mua vé, mua hàng (thanh toán SePay); tin tức, video              |
 
-Các bài toán kỹ thuật trọng tâm:
+Các bài toán kỹ thuật trọng tâm của thiết kế (phần đã làm trong BTL: mục [Trạng thái](#trạng-thái)):
 
 - **Chấm điểm không phụ thuộc Internet.** Tablet chấm điểm kết nối máy chủ tại sân qua LAN. Máy chủ sân lưu thao tác
   vào hàng đợi cục bộ và đồng bộ lên cloud khi có mạng, nên mất kết nối không làm mất điểm.
 - **Phát điểm trực tiếp cho hàng nghìn người xem** qua WebSocket, tách biệt với luồng ghi điểm.
-- **Mở bán vé đồng loạt không bán vượt số chỗ.** Giữ chỗ có thẩm quyền trong PostgreSQL, chặn sớm bằng Redis, giới hạn
+- **Mở bán vé đồng loạt không bán vượt số chỗ** (thiết kế, chưa làm). Giữ chỗ có thẩm quyền trong PostgreSQL, chặn sớm bằng Redis, giới hạn
   tần suất tại nginx; webhook thanh toán xử lý idempotent và có đối soát định kỳ.
 
 ## Năng lực thiết kế
@@ -37,7 +37,7 @@ Các bài toán kỹ thuật trọng tâm:
 | Chấm điểm                         | 16 thao tác/s mỗi giải (4 thảm × 4 giám định)                   |
 
 Số bản chạy theo mô hình **N+1** (12 instance): `gateway` 2, `identity` 2, `competition` 2, `commerce` 2,
-`scoring` live 3, `scoring` writer 1. Các chỉ số là ước tính thiết kế và được kiểm chứng bằng load test.
+`scoring` live 3, `scoring` writer 1. Các chỉ số là ước tính thiết kế cho production, chưa đo bằng load test.
 
 ## Kiến trúc
 
@@ -45,28 +45,46 @@ Bốn service nghiệp vụ chia theo bounded context, đứng sau nginx và API
 
 | Service       | Cổng                                    | Trách nhiệm                                                                                                                       | Lưu trữ                                                        |
 | ------------- | --------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------- |
-| `gateway`     | 3000                                    | Điểm vào duy nhất của API: xác thực JWT và token thiết bị, rate limit, proxy HTTP/WebSocket, timeout 10 s. Không chứa nghiệp vụ   | —                                                              |
+| `gateway`     | 3000                                    | Điểm vào duy nhất của API: xác thực JWT, proxy HTTP, timeout 10 s. Không chứa nghiệp vụ. Rate limit để ở nginx (production)       | —                                                              |
 | `identity`    | 3001                                    | Tài khoản, vai trò, phân quyền, cấp JWT RS256, công bố JWKS (`/api/.well-known/jwks.json`), giữ phiên đăng nhập, chặn dò mật khẩu | PostgreSQL `identity_db`, Redis `redis-identity` (có mật khẩu) |
 | `competition` | 3002, TCP 4002                          | Giải đấu, vận động viên, sơ đồ nhánh, lịch, kết quả chính thức, nội dung                                                          | PostgreSQL `competition_db`, MongoDB `competition_content_db`  |
-| `scoring`     | writer 3005, live 3003, venue (tại sân) | Một codebase, ba vai trò: ghi điểm, phát điểm trực tiếp (Socket.IO), chấm điểm offline tại sân                                    | MongoDB `scoring_db`, Redis                                    |
-| `commerce`    | 3004                                    | Vé, giữ chỗ, đơn hàng, saga thanh toán SePay, hoàn tiền                                                                           | PostgreSQL `commerce_db`, Redis                                |
+| `scoring`     | writer 3005, live 3003, venue (tại sân) | Ghi điểm (writer) và chấm điểm offline tại sân (`scoring-venue`, Socket.IO); vai phát điểm trực tiếp chưa làm                     | MongoDB `scoring_db`; venue: Redis cục bộ                      |
+| `commerce`    | 3004                                    | Cửa hàng: sản phẩm, giỏ, đơn hàng (Idempotency-Key), thanh toán SePay, hủy đơn hết hạn, hoàn tiền                                 | PostgreSQL `commerce_db`, Redis                                |
 
-Giao tiếp giữa service là một danh sách đóng:
+Giao tiếp giữa service là một danh sách đóng (S2, E2 có trong thiết kế, chưa làm vì phụ thuộc bán vé):
 
-| Mã  | Kiểu                           | Hướng                                  | Mục đích                          |
-| --- | ------------------------------ | -------------------------------------- | --------------------------------- |
-| S1  | TCP, đồng bộ (3 s)             | scoring writer → competition           | Mở trận, hủy lần mở trận          |
-| S2  | TCP, đồng bộ (3 s)             | commerce → competition                 | Truy vấn trạng thái ngày thi đấu  |
-| E1  | RabbitMQ                       | scoring → competition                  | Trận đã chốt kết quả              |
-| E2  | RabbitMQ, transactional outbox | competition → commerce                 | Ngày thi đấu bị hủy hoặc đổi lịch |
-| V   | HTTPS                          | máy chủ sân → gateway → scoring writer | Đồng bộ thao tác chấm điểm        |
-| W1  | Webhook                        | SePay → gateway → commerce             | Thông báo thanh toán (IPN)        |
+| Mã  | Kiểu                           | Hướng                                  | Mục đích                                     |
+| --- | ------------------------------ | -------------------------------------- | -------------------------------------------- |
+| S1  | TCP, đồng bộ (3 s)             | scoring writer → competition           | Mở trận, hủy lần mở trận                     |
+| S2  | TCP, đồng bộ (3 s)             | commerce → competition                 | Truy vấn trạng thái ngày thi đấu (chưa làm)  |
+| E1  | RabbitMQ                       | scoring → competition                  | Trận đã chốt kết quả                         |
+| E2  | RabbitMQ, transactional outbox | competition → commerce                 | Ngày thi đấu bị hủy hoặc đổi lịch (chưa làm) |
+| V   | HTTPS                          | máy chủ sân → gateway → scoring writer | Đồng bộ thao tác chấm điểm                   |
+| W1  | Webhook                        | SePay → gateway → commerce             | Thông báo thanh toán (IPN)                   |
 
 Nguyên tắc thiết kế:
 
 - Không truy vấn chéo cơ sở dữ liệu giữa các service.
 - Mọi lời gọi ra ngoài service đều có timeout; chỉ retry ở một tầng.
-- Luồng nhiều bước (mua vé, mở trận, hủy ngày thi đấu) có saga hoặc bước bù trừ.
+- Luồng nhiều bước có bước bù trừ hoặc trạng thái chờ (mở trận, đặt đơn).
+
+### Gọi giữa service tin cậy (đã làm)
+
+| Chỗ                                  | Timeout             | Lỗi trả về                                                                                                         | Retry                                                                                                                                      |
+| ------------------------------------ | ------------------- | ------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------ |
+| gateway → service                    | 10 s                | service tắt 503 `SERVICE_UNAVAILABLE`, quá giờ 504 `GATEWAY_TIMEOUT`; lỗi 4xx của service chuyển nguyên            | không                                                                                                                                      |
+| scoring → competition (S1, TCP)      | 3 s                 | 504 `COMPETITION_TIMEOUT`, 503 `COMPETITION_UNAVAILABLE`, 503 `COMPETITION_CIRCUIT_OPEN`; 4xx nghiệp vụ giữ nguyên | không                                                                                                                                      |
+| scoring → competition (E1, RabbitMQ) | xác nhận broker 5 s | 503 `BROKER_UNAVAILABLE`                                                                                           | broker giao lại tối đa 3 lần rồi đưa vào `competition.match-finished.dlq`; consumer idempotent                                             |
+| laptop sân → gateway                 | —                   | —                                                                                                                  | **tầng retry duy nhất**: outbox gửi lại khi 5xx, 408, 429 hoặc mất mạng (lùi dần 1–15 s), dừng khi 4xx khác; lệnh idempotent theo `openId` |
+
+- **Circuit breaker S1**: 5 lần liên tiếp 503/504 thì mở mạch 10 s, trả 503 ngay không gọi competition; hết 10 s cho một
+  lượt thử (`apps/scoring/src/common/circuit-breaker.ts`). Tắt bằng `S1_CIRCUIT_BREAKER=false` chỉ để đo so sánh.
+- **Hoàn tác khi mở trận**: S1 (competition đánh dấu trận đang đấu) rồi ghi Mongo; Mongo lỗi thì gọi hủy S1 cùng
+  `openId` (thứ tự ngược) rồi trả 5xx để sân gửi lại.
+- **Đặt đơn**: đơn tạo ở `PENDING_PAYMENT`, giữ hàng 15 phút; job mỗi phút hỏi lại SePay trước khi hủy đơn hết hạn và
+  trả hàng về kho.
+- Địa chỉ service lấy từ biến môi trường (`*_URL`, `COMPETITION_TCP_HOST`); mỗi service có `GET /health`.
+- Số liệu thử lỗi (tắt và treo competition, trước/sau breaker): [Docs/thu-nghiem-loi.md](Docs/thu-nghiem-loi.md).
 
 ## Tech stack
 
@@ -107,13 +125,13 @@ Lần đầu `up --build` build 5 image song song, cần Docker được cấp �
 Máy ít RAM hơn thì build lần lượt rồi mới bật: `docker compose build identity`, lặp lại với `competition`, `commerce`,
 `scoring`, `gateway`, sau đó `docker compose up -d`. Chạy (không build) cả hệ thống dùng khoảng 0,8 GB.
 
-| Thành phần                 | Địa chỉ                                                                          |
-| -------------------------- | -------------------------------------------------------------------------------- |
-| API Gateway (điểm vào duy nhất) | `http://localhost:3100` (đổi bằng biến `GATEWAY_PORT`)                       |
-| Swagger cả hệ thống        | `http://localhost:3100/api/docs`                                                 |
-| Health                     | `GET /api/health` (gateway), `/api/identity/health`, `/api/competition/health`, `/api/commerce/health`, `/api/scoring/health` |
-| Trang quản trị RabbitMQ    | `http://localhost:15672` (`vijj` / `local_rabbit_pw`), xem queue `competition.match-finished` và `.dlq` |
-| Tài khoản SUPER_ADMIN seed | `admin@vijj.local` / `Admin@12345` (đổi bằng `SEED_SUPER_ADMIN_EMAIL`, `SEED_SUPER_ADMIN_PASSWORD`) |
+| Thành phần                      | Địa chỉ                                                                                                                       |
+| ------------------------------- | ----------------------------------------------------------------------------------------------------------------------------- |
+| API Gateway (điểm vào duy nhất) | `http://localhost:3100` (đổi bằng biến `GATEWAY_PORT`)                                                                        |
+| Swagger cả hệ thống             | `http://localhost:3100/api/docs`                                                                                              |
+| Health                          | `GET /api/health` (gateway), `/api/identity/health`, `/api/competition/health`, `/api/commerce/health`, `/api/scoring/health` |
+| Trang quản trị RabbitMQ         | `http://localhost:15672` (`vijj` / `local_rabbit_pw`), xem queue `competition.match-finished` và `.dlq`                       |
+| Tài khoản SUPER_ADMIN seed      | `admin@vijj.local` / `Admin@12345` (đổi bằng `SEED_SUPER_ADMIN_EMAIL`, `SEED_SUPER_ADMIN_PASSWORD`)                           |
 
 File `docker-compose.yml` chạy PostgreSQL, MongoDB (replica set), Redis, RabbitMQ, 4 service nghiệp vụ và gateway. Mỗi
 service tự chạy migration trước khi khởi động; container `keys-init` sinh khóa ký JWT một lần vào volume. Chỉ gateway mở
@@ -180,7 +198,7 @@ docker compose up -d
 npx newman run postman/ViJJ.postman_collection.json -e postman/local.postman_environment.json
 ```
 
-Một trang xem API của cả dự án, có ô chọn service (identity, competition, commerce):
+Một trang xem API của cả dự án, có ô chọn service (identity, competition, commerce, scoring):
 
 | Chạy ở đâu                                                                    | Địa chỉ                             |
 | ----------------------------------------------------------------------------- | ----------------------------------- |
@@ -238,7 +256,10 @@ BE-Jujitsu/
 ├── libs/      thư viện dùng chung: constants, contracts, configuration, guards, decorators,
 │              interceptors, middlewares, utils, messaging
 ├── docker/    script khởi tạo MongoDB, PostgreSQL (chạy khi volume còn trống)
-└── Docs/      tài liệu kỹ thuật về Nx workspace, hình ảnh
+├── openapi/   tệp OpenAPI xuất từ từng service
+├── postman/   collection và environment Postman
+├── scripts/   seed dữ liệu demo, smoke test, xuất OpenAPI, thử lỗi
+└── Docs/      tài liệu API từng service, thử nghiệm lỗi, Nx workspace, hình ảnh
 ```
 
 Thư viện được import theo từng file, ví dụ `import { X } from '@org/configuration/tcp.config'`.
@@ -257,8 +278,11 @@ Thư viện được import theo từng file, ví dụ `import { X } from '@org/
 - **scoring** (vai writer): kênh V cho laptop sân, mở trận qua S1, chốt kết quả qua E1, tra phiếu điểm cho CMS.
 - **scoring-venue**: chấm điểm tại sân qua LAN (Socket.IO, Redis, đồng hồ, PIN), đồng bộ lên cloud khi có mạng.
 
-Hướng mở rộng (đã có trong thiết kế ở mục Tổng quan, nằm ngoài phạm vi BTL): bán vé theo ngày thi đấu và soát vé QR;
-vai live của scoring phát điểm trực tiếp cho người xem.
+Hướng mở rộng (có trong thiết kế ở các mục trên, chưa làm, nằm ngoài phạm vi BTL):
+
+- Bán vé theo ngày thi đấu, giữ chỗ, soát vé QR; kéo theo S2 và E2 (outbox) giữa commerce và competition.
+- Vai live của scoring phát điểm trực tiếp cho người xem; gateway chưa proxy WebSocket.
+- Rate limit và cache ở nginx; chạy nhiều instance (N+1).
 
 ## Đóng góp
 
