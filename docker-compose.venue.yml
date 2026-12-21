@@ -35,9 +35,10 @@ services:
       retries: 10
 
   scoring-venue:
-    # Một Dockerfile cho mọi service, chọn service bằng APP; build từ code đang có trên máy.
+    # Mỗi app có Dockerfile riêng cùng khuôn, chọn app bằng APP; build từ code đang có trên máy.
     build:
       context: .
+      dockerfile: apps/scoring-venue/Dockerfile
       args:
         APP: scoring-venue
     image: vijj/scoring-venue:local
