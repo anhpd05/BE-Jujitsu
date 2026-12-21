@@ -133,6 +133,9 @@ Máy ít RAM hơn thì build lần lượt rồi mới bật: `docker compose bu
 | Trang quản trị RabbitMQ         | `http://localhost:15672` (`vijj` / `local_rabbit_pw`), xem queue `competition.match-finished` và `.dlq`                       |
 | Tài khoản SUPER_ADMIN seed      | `admin@vijj.local` / `Admin@12345` (đổi bằng `SEED_SUPER_ADMIN_EMAIL`, `SEED_SUPER_ADMIN_PASSWORD`)                           |
 
+Mỗi service có Dockerfile riêng ở `apps/<service>/Dockerfile` (build từ thư mục gốc:
+`docker build -f apps/identity/Dockerfile .`); `node scripts/check-dockerfiles.mjs` kiểm 6 file không lệch nhau.
+
 File `docker-compose.yml` chạy PostgreSQL, MongoDB (replica set), Redis, RabbitMQ, 4 service nghiệp vụ và gateway. Mỗi
 service tự chạy migration trước khi khởi động; container `keys-init` sinh khóa ký JWT một lần vào volume. Chỉ gateway mở
 cổng ra máy host. Mật khẩu trong file chỉ dùng cho máy local.

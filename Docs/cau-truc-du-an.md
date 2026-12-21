@@ -85,7 +85,6 @@ BE-Jujitsu/
 │   ├── gen-jwt-keys.sh      sinh cặp khóa RSA ký JWT cho máy dev
 │   └── identity-smoke.sh    kiểm nhanh toàn bộ API identity đang chạy
 ├── .github/workflows/ci.yml lint, test, build, build image, gọi Coolify deploy
-├── Dockerfile               một file cho cả 6 service (--build-arg APP=<service>)
 ├── docker-compose.apps.yml  6 service + Redis của venue chạy trên VPS (Coolify đọc file này)
 ├── docker-compose.infra.yml hạ tầng DB trên VPS (Postgres, Mongo, 4 Redis, RabbitMQ, pgAdmin, RedisInsight)
 ├── nx.json                  cấu hình Nx: plugin tự sinh task build/serve/test/lint/typecheck
@@ -739,14 +738,17 @@ Traefik       https://api... → gateway:3000 → các service trong mạng Dock
 
 PR chỉ chạy job `main`, không build image, không deploy.
 
-### 12.2 Dockerfile (một file cho cả 6 service)
+### 12.2 Dockerfile (`apps/<service>/Dockerfile`, mỗi service một file)
+
+Build từ thư mục gốc: `docker build -f apps/identity/Dockerfile .`. Sáu file cùng khuôn, chỉ khác dòng `ARG APP`;
+`scripts/check-dockerfiles.mjs` báo lỗi nếu chúng lệch nhau.
 
 Hai tầng:
 
 1. **build**: `npm ci`, rồi `nx run $APP:prune`. Task `prune` = build app + ghi `package.json` chỉ chứa thư viện app đó dùng
    - chép các lib `@org/*` nó import vào `dist/workspace_modules/`.
 2. **run**: chỉ nhận `apps/$APP/dist`, `npm install --omit=dev` theo lockfile thu gọn (không dùng `npm ci`: lockfile do
-   Nx prune sinh ra có thể đặt sai gói lồng nhau, xem chú thích trong `Dockerfile`), chạy bằng user `node` (không phải
+   Nx prune sinh ra có thể đặt sai gói lồng nhau, xem chú thích trong Dockerfile), chạy bằng user `node` (không phải
    root): `node main.js`.
 
 Image nền `node:24-bookworm-slim` (Debian, không dùng alpine vì `bcrypt` là module native). Image cuối không có source

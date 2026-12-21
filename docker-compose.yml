@@ -143,7 +143,7 @@ services:
   # ---------------------------------------------------------------- 4 service nghiệp vụ
   identity:
     image: vijj-local/identity
-    build: { context: ., args: { APP: identity } }
+    build: { context: ., dockerfile: apps/identity/Dockerfile }
     restart: unless-stopped
     init: true
     # migrate + seed chạy lại vô hại (bỏ qua migration đã áp, SUPER_ADMIN đã có)
@@ -172,7 +172,7 @@ services:
 
   competition:
     image: vijj-local/competition
-    build: { context: ., args: { APP: competition } }
+    build: { context: ., dockerfile: apps/competition/Dockerfile }
     restart: unless-stopped
     init: true
     command: ['sh', '-c', 'node cli.js migrate && exec node main.js']
@@ -195,7 +195,7 @@ services:
 
   commerce:
     image: vijj-local/commerce
-    build: { context: ., args: { APP: commerce } }
+    build: { context: ., dockerfile: apps/commerce/Dockerfile }
     restart: unless-stopped
     init: true
     command: ['sh', '-c', 'node cli.js migrate && exec node main.js']
@@ -220,7 +220,7 @@ services:
 
   scoring:
     image: vijj-local/scoring
-    build: { context: ., args: { APP: scoring } }
+    build: { context: ., dockerfile: apps/scoring/Dockerfile }
     restart: unless-stopped
     init: true
     environment:
@@ -245,7 +245,7 @@ services:
   # ---------------------------------------------------------------- điểm vào duy nhất
   gateway:
     image: vijj-local/gateway
-    build: { context: ., args: { APP: gateway } }
+    build: { context: ., dockerfile: apps/gateway/Dockerfile }
     restart: unless-stopped
     init: true
     ports:
