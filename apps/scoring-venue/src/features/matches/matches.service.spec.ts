@@ -1471,19 +1471,18 @@ describe('MatchesService.switchEvent (chọn giải)', () => {
     expect(store.pullEvent).not.toHaveBeenCalled();
   });
 
-  it('còn lệnh chưa gửi → OUTBOX_PENDING; hàng đang dừng → OUTBOX_STOPPED', async () => {
-    const pending = setup();
-    await pending.service.open(21, 'open-a');
-    await pending.service.updateResult(21, finish);
-    await expect(pending.service.switchEvent(15)).rejects.toThrow(
-      'OUTBOX_PENDING',
-    );
+  it('còn lệnh chưa gửi, hàng đang dừng: vẫn tải lịch, lệnh và lỗi giữ nguyên', async () => {
+    const { redis, service } = setup();
+    await service.open(21, 'open-a');
+    await service.updateResult(21, finish);
+    redis.strings.set(OUTBOX_ERROR_KEY, 'bị từ chối');
+    const before = await service.outboxItems();
 
-    const stopped = setup();
-    stopped.redis.strings.set(OUTBOX_ERROR_KEY, 'bị từ chối');
-    await expect(stopped.service.switchEvent(15)).rejects.toThrow(
-      'OUTBOX_STOPPED',
-    );
+    await expect(service.switchEvent(15)).resolves.toMatchObject({
+      eventId: '15',
+    });
+    expect(await service.outboxItems()).toEqual(before);
+    expect(redis.strings.get(OUTBOX_ERROR_KEY)).toBe('bị từ chối');
   });
 
   it('sàn trống, hàng rỗng: ghi lịch giải mới, trả context mọi ngày', async () => {
@@ -1516,13 +1515,12 @@ describe('MatchesService.switchEvent (chọn giải)', () => {
     await expect(first).resolves.toMatchObject({ eventId: '15' });
   });
 
-  // Trận 21 đã có kết quả còn trên sàn, ghế chờ còn, hàng đã gửi hết.
+  // Trận 21 đã có kết quả còn trên sàn, ghế chờ còn.
   async function endedOnMat() {
     const ctx = setup();
     await ctx.service.open(21, 'open-a');
     await seat(ctx.judges, 1);
     await ctx.service.updateResult(21, finish);
-    ctx.redis.lists.delete(OUTBOX_KEY);
     ctx.redis.strings.set(SEATS_CARRY_KEY, '[]');
     return ctx;
   }

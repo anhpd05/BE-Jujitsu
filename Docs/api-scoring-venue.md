@@ -122,9 +122,15 @@ giám định còn phiên chờ ở `venue:seats:carry` và đi theo sang trận
 **Chọn giải:** `POST /event {eventId}` (cần `x-desk-token`): venue đọc lịch công khai của giải để biết ngày nào
 có trận (giải ẩn → 404 `EVENT_NOT_FOUND`), rồi kéo gói các ngày đó từ writer cùng lúc (cả lần tối đa 8 giây); ngày
 writer báo chưa công bố bỏ qua.
-Từ chối khi đang có lần tải khác (`EVENT_SWITCH_IN_PROGRESS`), còn trận đang chấm (`ANOTHER_MATCH_OPEN`), hàng lên
-cloud đang dừng (`OUTBOX_STOPPED`) hoặc còn lệnh (`OUTBOX_PENDING`). Đổi sang giải khác thì ghế chờ và trận đã xong trên
-sàn bị bỏ: giám định phải ghép PIN lại (PIN và yêu cầu ghép tạo ở giải cũ bị từ chối).
+Từ chối khi đang có lần tải khác (`EVENT_SWITCH_IN_PROGRESS`) hoặc còn trận đang chấm (`ANOTHER_MATCH_OPEN`). Còn lệnh
+chưa lên cloud vẫn tải được: lệnh gửi tiếp như cũ, trận đã chốt trên laptop vẫn hiện đã đấu; trận kế cần người thắng
+của trận chưa lên cloud thì tải lại sau khi "Đã đồng bộ". Đổi sang giải khác thì ghế chờ và trận đã xong trên sàn bị
+bỏ: giám định phải ghép PIN lại (PIN và yêu cầu ghép tạo ở giải cũ bị từ chối).
+
+**Rời sàn nhưng trận do venue khác giữ:** writer trả 409 `STALE_OPEN_ID` cho lệnh `abort` khi trên cloud trận đang đấu
+theo lần mở khác (ví dụ bàn trên `venue.anhpddev.com` mở trận rồi bỏ đó). Venue bỏ lệnh đó, gửi tiếp các lệnh sau, bàn
+hiện cảnh báo vàng tới khi bấm "Đã xem". Muốn trận về chờ đấu thì rời sàn ở venue đang giữ trận, hoặc vào chấm trận đó
+trên laptop này (lần mở mới giành trận). Mỗi giải chỉ nên chấm trên một venue.
 
 ## 5. Nghiệm thu đã chạy
 
@@ -143,10 +149,9 @@ Giải 10 và 14 dưới đây là giải thử, đã xoá khi dọn dữ liệu
 - Một laptop một sàn, một process (hàng ghi tuần tự trong RAM). Venue trên VPS cũng chỉ một container: một giải (mọi ngày đã công bố), một trận
   một lúc.
 - Chỉ giải công khai đã công bố lịch mới tải được (lịch công khai trả 404 cho giải ẩn).
-- `OUTBOX_SEND=off`: outbox không bao giờ rỗng nên đổi giải bị `OUTBOX_PENDING`; chạy
-  `node scripts/scoring-venue-local.mjs reset` trước.
-- Hàng lên cloud đang dừng (lệnh bị writer từ chối): đổi giải bị `OUTBOX_STOPPED` tới khi bàn "Gửi lại" thành công
-  hoặc kỹ thuật bỏ lệnh (`outbox skip`).
+- `OUTBOX_SEND=off`: lệnh chỉ dồn trong outbox, không lên cloud; dọn bằng `node scripts/scoring-venue-local.mjs reset`.
+- Hàng lên cloud đang dừng (lệnh bị writer từ chối): mọi lệnh sau, của mọi sàn, chờ tới khi bàn "Gửi lại" thành công
+  hoặc kỹ thuật bỏ lệnh (`outbox skip`). Chấm và tải lịch trên laptop vẫn chạy.
 - Venue trên VPS mở ra Internet; `/desk/login` chưa giới hạn số lần thử, nên `VENUE_DESK_CODE` trên VPS phải là chuỗi
   ngẫu nhiên dài (≥ 16 ký tự).
 - Laptop khởi động lại với `DAY_PACKAGE_FILE` cũ thì file thắng cho cùng ngày: lịch ngày đó mà bàn vừa kéo mới hơn bằng

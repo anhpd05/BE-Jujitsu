@@ -300,6 +300,15 @@ describe('MatchesService', () => {
       });
     });
 
+    it('abort: S1 vẫn FIGHTING với mã khác → 409 STALE_OPEN_ID, không xóa phiếu', async () => {
+      competition.abort.mockResolvedValue(reply('FIGHTING', 'b'));
+      await expect(service.abort(7, { openId: 'a' })).rejects.toMatchObject({
+        status: 409,
+        message: 'STALE_OPEN_ID',
+      });
+      expect(model.updateOne).not.toHaveBeenCalled();
+    });
+
     it('abort: S1 báo trận đã FINISHED → 409, không xóa phiếu', async () => {
       competition.abort.mockResolvedValue(reply('FINISHED', 'a'));
       await expect(service.abort(7, { openId: 'a' })).rejects.toMatchObject({

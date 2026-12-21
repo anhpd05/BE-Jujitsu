@@ -12,8 +12,8 @@ gọi mạng trong lúc chấm mà xếp vào outbox; `OutboxService` gửi dầ
 | `timers.service.ts`      | Lệnh `timer_*`, `takedown_*`, `break_*`, `medical_*`, hẹn giờ hết hiệp / takedown / nghỉ, khôi phục khi khởi động lại; hàm thuần đồng hồ ở cuối |
 | `judges.service.ts`      | Tạo PIN, `submit_pin`, duyệt / từ chối / gỡ ghế, phiên ghế                                                                                      |
 | `scores.service.ts`      | `score_update/submit/reopen`; `computeDerived` và luật phiếu của MMA ở cuối file                                                                |
-| `matches.controller.ts`  | `POST /matches/:id/open`, `POST /matches/:id/leave`, `POST /event`, `GET /outbox`, `POST /outbox/retry`                                         |
-| `outbox.service.ts`      | Vòng gửi outbox lên writer (`OUTBOX_SEND=on`): thứ tự, gửi lại, dừng hàng khi bị từ chối                                                        |
+| `matches.controller.ts`  | `POST /matches/:id/open`, `POST /matches/:id/leave`, `POST /event`, `GET /outbox`, `POST /outbox/retry`, `POST /outbox/warning/clear`           |
+| `outbox.service.ts`      | Vòng gửi outbox lên writer (`OUTBOX_SEND=on`): thứ tự, gửi lại, dừng hàng khi bị từ chối, bỏ lệnh rời trận cloud không nhận kèm cảnh báo        |
 | `judges.controller.ts`   | `POST /pins`                                                                                                                                    |
 | `matches.gateway.ts`     | Socket: xác thực vai, phát `state`, nhận mọi lệnh                                                                                               |
 | `matches.utils.ts`       | Hàm thuần nhiều service dùng: dữ liệu trận mới, đổi HASH detail, phiếu mặc định, `toMatchView`, nhật ký                                         |
@@ -40,6 +40,7 @@ Khóa đặt theo mẫu của hệ MMA (`Docs/core-cham-diem.md` mục 4.2), pre
 | `venue:judge-session:<judgeId>`            | HASH, 24 giờ | `judgeId`, `matchId`, `position`; token socket của giám định chính là judgeId                                                                                                                                                                                                                  |
 | `venue:outbox`                             | LIST         | Lệnh chờ gửi writer, đầu hàng gửi trước: `open` (OpenMatchDto), `round` (SaveRoundDto), `finish` (FinishMatchDto), `abort` (AbortMatchDto); chỉ `OutboxService` bỏ lệnh khỏi đầu hàng                                                                                                          |
 | `venue:outbox:error`                       | STRING       | Lý do writer từ chối lệnh đầu hàng (4xx), ví dụ `Kết quả trận 24 bị cloud từ chối (409 RESULT_ALREADY_RECORDED)`; còn khóa này thì hàng dừng                                                                                                                                                   |
+| `venue:outbox:warning`                     | STRING       | Lệnh venue đã tự bỏ mà không dừng hàng (lệnh `abort` bị 409 `STALE_OPEN_ID`), ví dụ `Rời trận 285 không có tác dụng: trên cloud trận đang do lần mở khác giữ`; bàn bấm "Đã xem" thì xóa                                                                                                        |
 
 Đồng hồ lưu mốc như MMA: `{durationSeconds, lastStartedAt (epoch ms, chỉ có khi chạy), accumulated}`; còn lại =
 `durationSeconds − (accumulated + (now − lastStartedAt) / 1000)`. Redis chỉ ghi khi có lệnh hoặc hết giờ.
@@ -48,15 +49,16 @@ accumulated`, `t0 = lastStartedAt` khi chạy) để màn hình không phải đ
 
 ## API
 
-| Method | Path                           | Ai gọi                                             |
-| ------ | ------------------------------ | -------------------------------------------------- |
-| POST   | `/api/venue/matches/:id/open`  | FE bàn TTC (`x-desk-token`)                        |
-| POST   | `/api/venue/matches/:id/leave` | FE bàn TTC (`x-desk-token`): nút `LEAVE MAT`       |
-| POST   | `/api/venue/event`             | FE bàn TTC (`x-desk-token`): `{eventId}`, Tải lịch |
-| GET    | `/api/venue/outbox`            | FE bàn TTC, người kiểm (curl)                      |
-| POST   | `/api/venue/outbox/retry`      | FE bàn TTC (`x-desk-token`), nút "Gửi lại"         |
-| POST   | `/api/venue/pins`              | FE bàn TTC (`x-desk-token`): `{pin, judgeId}`      |
-| WS     | `/socket.io` (origin venue)    | Mọi tab: `auth {role, token}`                      |
+| Method | Path                              | Ai gọi                                             |
+| ------ | --------------------------------- | -------------------------------------------------- |
+| POST   | `/api/venue/matches/:id/open`     | FE bàn TTC (`x-desk-token`)                        |
+| POST   | `/api/venue/matches/:id/leave`    | FE bàn TTC (`x-desk-token`): nút `LEAVE MAT`       |
+| POST   | `/api/venue/event`                | FE bàn TTC (`x-desk-token`): `{eventId}`, Tải lịch |
+| GET    | `/api/venue/outbox`               | FE bàn TTC, người kiểm (curl)                      |
+| POST   | `/api/venue/outbox/retry`         | FE bàn TTC (`x-desk-token`), nút "Gửi lại"         |
+| POST   | `/api/venue/outbox/warning/clear` | FE bàn TTC (`x-desk-token`), nút "Đã xem"          |
+| POST   | `/api/venue/pins`                 | FE bàn TTC (`x-desk-token`): `{pin, judgeId}`      |
+| WS     | `/socket.io` (origin venue)       | Mọi tab: `auth {role, token}`                      |
 
 Socket: vai `desk` (bàn, Tablet) cần token bàn còn hạn; `judge` cần token = judgeId có phiên ghế; `pending` (máy giám
 định đang nhập PIN) và `display` không cần (venue chỉ nghe 127.0.0.1). Sai thì server phát `auth_error {code}` rồi ngắt.
@@ -144,9 +146,9 @@ nửa số giám định.
   `NO_MATCH_OPEN`, `STALE_COMMAND` (không đúng trận trên sàn), `MATCH_ENDED`, `MATCH_HAS_APPROVED_ROUNDS`. Trong một
   MULTI xóa mọi khóa `venue:match:<id>:*` của trận (phiếu chưa duyệt, đồng hồ, y tế, nhật ký) và `slot:match`, ghi ghế còn phiên vào
   `venue:seats:carry`, xếp lệnh `abort`; competition trả trận về `SCHEDULED`.
-- Chọn giải (`switchEvent`, `POST /event`): từ chối khi đang có lần tải khác (`EVENT_SWITCH_IN_PROGRESS`), còn trận
-  LIVE (`ANOTHER_MATCH_OPEN`), hàng outbox đang dừng (`OUTBOX_STOPPED`) hoặc còn lệnh (`OUTBOX_PENDING`). Đổi sang giải
-  khác thì bỏ ghế chờ và con trỏ sàn (trận đã xong trên sàn); tải lại cùng giải thì giữ ghế chờ.
+- Chọn giải (`switchEvent`, `POST /event`): từ chối khi đang có lần tải khác (`EVENT_SWITCH_IN_PROGRESS`) hoặc còn trận
+  LIVE (`ANOTHER_MATCH_OPEN`). Outbox còn lệnh hay đang dừng không chặn: lệnh tự mang đủ dữ liệu, gửi tiếp độc lập với
+  lịch. Đổi sang giải khác thì bỏ ghế chờ và con trỏ sàn (trận đã xong trên sàn); tải lại cùng giải thì giữ ghế chờ.
 - PIN và yêu cầu ghép của giải cũ: judgeId mang đầu `ju_T_<eventId>_` của giải lúc tạo; sau khi đổi giải, `submit_pin`
   với PIN cũ → `PIN_INVALID`, bàn duyệt yêu cầu cũ → `PENDING_NOT_FOUND`, và `readPending` ẩn yêu cầu đó khỏi bàn.
 - Mở trận lấy ghế đi theo từ trận đã xong trên sàn hoặc từ `venue:seats:carry` (ghế hết phiên không đi theo); mở trận
@@ -183,7 +185,9 @@ nửa số giám định.
 - Outbox gửi lên writer (`OUTBOX_SEND=on`, header `x-venue-key`): một vòng duy nhất, luôn gửi lệnh đầu hàng trước.
   Chạy khi venue khởi động (lệnh còn tồn) và sau mỗi `notify`. 2xx → `LPOP`, gửi lệnh kế. Mất mạng, quá 10 giây, 5xx,
   408, 429 → giữ lệnh, gửi lại sau 1, 2, 4, 8 rồi 15 giây (trong lúc chờ không gửi dồn theo thao tác trên bàn). 4xx
-  khác → ghi `venue:outbox:error`, dừng hàng tới khi bàn bấm "Gửi lại" (`POST /outbox/retry`). Writer nhận lại cùng
+  khác → ghi `venue:outbox:error`, dừng hàng tới khi bàn bấm "Gửi lại" (`POST /outbox/retry`). Riêng lệnh `abort` bị
+  409 `STALE_OPEN_ID` (trên cloud trận đang do lần mở khác giữ, ví dụ venue khác) thì bỏ lệnh, ghi
+  `venue:outbox:warning` và gửi tiếp; bàn hiện cảnh báo tới khi bấm "Đã xem" (`POST /outbox/warning/clear`). Writer nhận lại cùng
   lệnh vô hại (open cùng openId, round ghi đè hiệp, finish y hệt), nên gửi lại khi không chắc lệnh đã tới là an toàn.
   Lệnh cloud từ chối hẳn (ví dụ trận đã có kết quả trên cloud) thì bỏ bằng `node scripts/scoring-venue-local.mjs
 outbox skip` rồi bấm "Gửi lại".

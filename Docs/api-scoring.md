@@ -118,8 +118,10 @@ Trả về trả lời của S1: `{ "matchId": 38, "status": "FIGHTING", "openId
 
 Thứ tự: S1 `match.abort` trước, Mongo sau. Competition đưa trận đang đấu (đúng mã) về chờ đấu. Rồi scoring xóa phiếu và
 mã ở Mongo **chỉ khi** hồ sơ mang đúng `openId` này và chưa có kết quả. S1 báo trận đã `FINISHED` (ví dụ BTC nhập kết quả
-tay trên CMS khi đang đấu) → **409** `MATCH_ALREADY_FINISHED`, không xóa gì. Các trường hợp không khớp khác (đã hủy, mã mới
-hơn, chưa có hồ sơ) thì không làm gì và **không báo lỗi**, nên gửi lại lệnh hủy là vô hại. Trả về trả lời của S1.
+tay trên CMS khi đang đấu) → **409** `MATCH_ALREADY_FINISHED`, không xóa gì. S1 báo trận vẫn đang đấu với mã khác (venue
+khác đang giữ trận, hoặc lần mở này chưa lên cloud) → **409** `STALE_OPEN_ID`, không xóa gì: lệnh hủy không có tác dụng và
+sân phải biết điều đó. Trận đã về chờ đấu (đã hủy rồi) thì không làm gì và **không báo lỗi**, nên gửi lại lệnh hủy là vô
+hại. Trả về trả lời của S1.
 
 ### 2.5 Lệnh `rounds` (lưu phiếu một hiệp)
 
@@ -210,19 +212,19 @@ log. Quy ước gửi lại:
 
 Gửi lại luôn an toàn: S1 idempotent theo `openId`; lưu phiếu ghi đè được; lưu kết quả gửi lại y hệt được.
 
-| Mã                              | HTTP | Khi nào                                                                                        |
-| ------------------------------- | ---- | ---------------------------------------------------------------------------------------------- |
-| `VENUE_KEY_INVALID`             | 401  | Thiếu hoặc sai header `x-venue-key`                                                            |
-| `VALIDATION_ERROR`              | 400  | Body hoặc tham số sai khuôn (có `details`)                                                     |
-| `MATCH_NOT_OPENED`              | 404  | `rounds` cho trận chưa có hồ sơ ở scoring (chưa `open`)                                        |
-| `MATCH_ALREADY_FINISHED`        | 409  | `open`/`abort` trận đã `FINISHED`, hoặc hồ sơ ở scoring đã có kết quả                          |
-| `STALE_OPEN_ID`                 | 409  | `openId` không phải mã hiện hành (đã bị mở lại bằng mã mới, hoặc đã hủy)                       |
-| `RESULT_ALREADY_RECORDED`       | 409  | `finish` mang kết quả khác kết quả đã chốt của lần mở này                                      |
-| `COMPETITION_CONTRACT_MISMATCH` | 502  | Competition trả lỗi sai khuôn (`VALIDATION_FAILED` hoặc lỗi dạng chuỗi): hai bên lệch hợp đồng |
-| `COMPETITION_UNAVAILABLE`       | 503  | Không nối được cổng TCP competition, hoặc competition lỗi hạ tầng (5xx)                        |
-| `BROKER_UNAVAILABLE`            | 503  | RabbitMQ chưa xác nhận tin E1 trong 5 giây (`finish`)                                          |
-| `COMPETITION_TIMEOUT`           | 504  | Competition không trả lời S1 trong 3 giây                                                      |
-| `INTERNAL_ERROR`                | 500  | Lỗi lạ, ví dụ Mongo lỗi (đã ghi log)                                                           |
+| Mã                              | HTTP | Khi nào                                                                                                          |
+| ------------------------------- | ---- | ---------------------------------------------------------------------------------------------------------------- |
+| `VENUE_KEY_INVALID`             | 401  | Thiếu hoặc sai header `x-venue-key`                                                                              |
+| `VALIDATION_ERROR`              | 400  | Body hoặc tham số sai khuôn (có `details`)                                                                       |
+| `MATCH_NOT_OPENED`              | 404  | `rounds` cho trận chưa có hồ sơ ở scoring (chưa `open`)                                                          |
+| `MATCH_ALREADY_FINISHED`        | 409  | `open`/`abort` trận đã `FINISHED`, hoặc hồ sơ ở scoring đã có kết quả                                            |
+| `STALE_OPEN_ID`                 | 409  | `openId` không phải mã hiện hành (đã bị mở lại bằng mã mới, hoặc đã hủy); `abort` khi trận đang đấu theo mã khác |
+| `RESULT_ALREADY_RECORDED`       | 409  | `finish` mang kết quả khác kết quả đã chốt của lần mở này                                                        |
+| `COMPETITION_CONTRACT_MISMATCH` | 502  | Competition trả lỗi sai khuôn (`VALIDATION_FAILED` hoặc lỗi dạng chuỗi): hai bên lệch hợp đồng                   |
+| `COMPETITION_UNAVAILABLE`       | 503  | Không nối được cổng TCP competition, hoặc competition lỗi hạ tầng (5xx)                                          |
+| `BROKER_UNAVAILABLE`            | 503  | RabbitMQ chưa xác nhận tin E1 trong 5 giây (`finish`)                                                            |
+| `COMPETITION_TIMEOUT`           | 504  | Competition không trả lời S1 trong 3 giây                                                                        |
+| `INTERNAL_ERROR`                | 500  | Lỗi lạ, ví dụ Mongo lỗi (đã ghi log)                                                                             |
 
 Lỗi nghiệp vụ của competition qua S1 được **giữ nguyên mã và HTTP status** (mọi mã có `status` dưới 500), xem
 [api-competition.md](api-competition.md) mục 12.2: `MATCH_NOT_FOUND` 404, `MATCH_IS_BYE` 409, `MATCH_NOT_PUBLISHED` 409,
@@ -239,10 +241,10 @@ phân biệt lệnh của lần mở hiện hành với lệnh cũ tới muộn.
 
 - **Mở lại bằng mã mới** (laptop sập rồi mở lại): competition lưu mã mới; scoring **xóa phiếu của lần mở cũ**, lưu mã
   mới. Phiếu và kết quả chỉ thuộc về một mã tại một thời điểm.
-- **Lệnh mang mã cũ → 409 `STALE_OPEN_ID`** (`rounds`, `finish`). Riêng `open` không bị chặn vì mã cũ: competition cho
+- **Lệnh mang mã cũ → 409 `STALE_OPEN_ID`** (`rounds`, `finish`, và `abort` khi trận đang đấu theo mã khác). Riêng `open` không bị chặn vì mã cũ: competition cho
   `open` mã mới ghi đè mã đang giữ (laptop sân sập rồi mở lại), nên mã cũ nào tới sau cùng sẽ thắng, xem điều kiện 3 bên dưới.
 - **Hủy chỉ xóa khi chưa có kết quả**: `abort` đúng mã và chưa chốt thì xóa phiếu, xóa mã; trận đã `FINISHED` → 409
-  `MATCH_ALREADY_FINISHED`; còn lại là không làm gì.
+  `MATCH_ALREADY_FINISHED`; trận đang đấu theo mã khác → 409 `STALE_OPEN_ID`; trận đã về chờ đấu thì không làm gì.
 - **Chốt trận chưa mở vẫn nhận**: `finish` cho trận chưa có hồ sơ thì tạo hồ sơ từ `match` rồi gửi E1 (luật "kết quả từ
   sân luôn được ghi" của competition).
 - **Kết quả đầu tiên của một lần mở là cố định**: đã lưu rồi thì gửi lại y hệt (đủ 5 trường: `winCorner`, `resultType`,

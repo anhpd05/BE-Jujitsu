@@ -137,6 +137,7 @@ const RESET_PATTERNS = [
 ];
 const OUTBOX_KEY = 'venue:outbox';
 const OUTBOX_ERROR_KEY = 'venue:outbox:error';
+const OUTBOX_WARNING_KEY = 'venue:outbox:warning';
 
 // Nối Redis local như venue khi `nx serve`: biến môi trường của shell trước, rồi apps/scoring-venue/.env. Thiếu
 // REDIS_URL thì báo lỗi, trả null.
@@ -178,6 +179,7 @@ async function reset() {
           SEATS_CARRY_KEY,
           OUTBOX_KEY,
           OUTBOX_ERROR_KEY,
+          OUTBOX_WARNING_KEY,
           ...matchKeys,
         ])
         .exec();

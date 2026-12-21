@@ -13,6 +13,7 @@ import {
 import {
   OUTBOX_ERROR_KEY,
   OUTBOX_KEY,
+  OUTBOX_WARNING_KEY,
   OUTBOX_REQUEST_TIMEOUT_MS,
   OUTBOX_RETRY_BASE_MS,
   OUTBOX_IDLE_CHECK_MS,
@@ -28,6 +29,8 @@ import type { IOutboxStatus, OutboxItem } from './types/matches.types';
 //   - 2xx kèm xác nhận JSON của writer đúng trận: bỏ lệnh khỏi hàng, gửi lệnh kế;
 //   - mất mạng, quá giờ, 5xx, 408, 429: giữ lệnh, gửi lại sau 1, 2, 4, 8 rồi 15 giây (writer nhận lại cùng lệnh vô hại:
 //     open cùng openId không đổi gì, round ghi đè hiệp, finish y hệt coi như gửi lại);
+//   - lệnh rời trận bị 409 STALE_OPEN_ID (trên cloud trận đang thuộc lần mở khác, không có gì của laptop để hoàn tác):
+//     bỏ lệnh, ghi cảnh báo vào `venue:outbox:warning` cho bàn, gửi tiếp lệnh kế (hàng không dừng);
 //   - 4xx khác, 3xx (WRITER_URL sai), 2xx không phải xác nhận của writer: ghi lý do vào `venue:outbox:error` và dừng
 //     hàng tới khi bàn bấm "Gửi lại".
 // Ngoài vòng này chỉ `outbox skip` của script bỏ lệnh đầu hàng, và chỉ khi hàng đang dừng (không có lệnh đang gửi).
@@ -85,6 +88,13 @@ export class OutboxService implements OnApplicationBootstrap, OnModuleDestroy {
     return this.matchesService.outboxStatus();
   }
 
+  // Bàn bấm "Đã xem" cảnh báo lệnh đã bị bỏ: xóa cảnh báo, các tab nhận `state` mới.
+  async clearWarning(): Promise<IOutboxStatus> {
+    await this.redis.del(OUTBOX_WARNING_KEY);
+    this.matchesService.notify();
+    return this.matchesService.outboxStatus();
+  }
+
   // Đánh thức vòng gửi. Đang chờ gửi lại thì để hẹn giờ tự chạy, không gửi dồn theo mỗi thao tác trên bàn.
   private kick() {
     if (!this.enabled || this.destroyed || this.retryTimer) return;
@@ -124,6 +134,15 @@ export class OutboxService implements OnApplicationBootstrap, OnModuleDestroy {
         this.logger.error(outcome.message);
         this.matchesService.notify();
         return false;
+      }
+      if (outcome.kind === 'skip') {
+        // Ghi cảnh báo trước khi bỏ lệnh: venue chết giữa hai bước thì lần sau gửi lại lệnh này, bị bỏ lần nữa, vô hại.
+        await this.redis.set(OUTBOX_WARNING_KEY, outcome.warning);
+        await this.redis.lPop(OUTBOX_KEY);
+        this.failures = 0;
+        this.logger.warn(outcome.warning);
+        this.matchesService.notify();
+        return true;
       }
       await this.redis.lPop(OUTBOX_KEY);
       this.failures = 0;
@@ -172,10 +191,11 @@ export class OutboxService implements OnApplicationBootstrap, OnModuleDestroy {
   }
 }
 
-/** Kết quả một lần gửi: đã gửi, gửi lại sau, hoặc dừng hàng kèm lý do cho bàn. */
+/** Kết quả một lần gửi: đã gửi, gửi lại sau, bỏ lệnh kèm cảnh báo, hoặc dừng hàng kèm lý do cho bàn. */
 export type SendOutcome =
   | { kind: 'sent' }
   | { kind: 'retry'; reason: string }
+  | { kind: 'skip'; warning: string }
   | { kind: 'stop'; message: string };
 
 // Đường writer của từng loại lệnh (controller `venue` của apps/scoring); bỏ dấu / cuối WRITER_URL.
@@ -202,7 +222,9 @@ export type WriterReply = { matchId?: unknown; code?: unknown };
 // Phân loại trả lời của writer (`body`: object JSON đã đọc, không phải thì undefined). 2xx chỉ tính là đã gửi khi là
 // xác nhận của writer nhắc đúng trận (cả ba route trả `matchId`): trang HTML của proxy hay đích sai không làm mất lệnh.
 // 408, 429 và 5xx là lỗi tạm (writer quá tải, competition chưa trả lời, RabbitMQ chưa xác nhận E1): gửi lại. 3xx là
-// WRITER_URL sai. 4xx khác là writer từ chối hẳn lệnh này (trận đã xong trên cloud, openId cũ, sai khóa…).
+// WRITER_URL sai. Lệnh rời trận bị 409 STALE_OPEN_ID: trên cloud trận đang thuộc lần mở khác (venue khác, hoặc lần mở
+// này chưa lên cloud), hủy không có tác dụng và cũng không còn gì để gửi lại: bỏ lệnh kèm cảnh báo. 4xx khác là writer
+// từ chối hẳn lệnh này (trận đã xong trên cloud, openId cũ, sai khóa…).
 export function classifyResponse(
   item: OutboxItem,
   status: number,
@@ -223,6 +245,11 @@ export function classifyResponse(
     return {
       kind: 'stop',
       message: `${name} bị chuyển hướng (${status}), kiểm lại WRITER_URL`,
+    };
+  if (item.kind === 'abort' && status === 409 && code === 'STALE_OPEN_ID')
+    return {
+      kind: 'skip',
+      warning: `Rời trận ${item.matchId} không có tác dụng: trên cloud trận đang do lần mở khác giữ`,
     };
   return {
     kind: 'stop',
