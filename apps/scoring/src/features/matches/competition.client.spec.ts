@@ -3,6 +3,7 @@ import type { IMatchFinishedEvent } from '@org/messaging/scoring-competition.con
 import { of, throwError, TimeoutError } from 'rxjs';
 import { CompetitionClient, toHttpError } from './competition.client';
 import { Logger } from '@nestjs/common';
+import type { ConfigService } from '@nestjs/config';
 
 describe('toHttpError', () => {
   it.each([
@@ -116,6 +117,21 @@ describe('CompetitionClient', () => {
       });
       expect(tcp.send).toHaveBeenCalledTimes(5);
       expect(Logger.prototype.warn).toHaveBeenCalledTimes(1);
+    });
+
+    it('S1_CIRCUIT_BREAKER=false → không bao giờ mở mạch, lần nào cũng gọi TCP', async () => {
+      const c = new CompetitionClient(
+        tcp as unknown as ClientProxy,
+        rmq as unknown as ClientProxy,
+        { get: () => false } as unknown as ConfigService,
+      );
+      tcp.send.mockImplementation(refused);
+      for (let i = 0; i < 8; i++) {
+        await expect(
+          c.start({ matchId: 1, openId: 'a' }),
+        ).rejects.toMatchObject({ message: 'COMPETITION_UNAVAILABLE' });
+      }
+      expect(tcp.send).toHaveBeenCalledTimes(8);
     });
 
     it('lỗi nghiệp vụ lặp lại không mở mạch', async () => {

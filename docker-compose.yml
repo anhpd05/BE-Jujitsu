@@ -231,6 +231,8 @@ services:
       COMPETITION_TCP_HOST: competition
       COMPETITION_TCP_PORT: 4002
       VENUE_API_KEY: ${VENUE_API_KEY:-local-venue-key-0123456789abcdef0123456789}
+      # Circuit breaker S1; đặt false chỉ khi đo so sánh (Docs/thu-nghiem-loi.md): S1_CIRCUIT_BREAKER=false docker compose up -d scoring
+      S1_CIRCUIT_BREAKER: ${S1_CIRCUIT_BREAKER:-true}
     # Không chờ competition healthy: tắt competition khi demo lỗi thì scoring vẫn phải chạy (trả 503/504)
     depends_on:
       mongodb: { condition: service_healthy }

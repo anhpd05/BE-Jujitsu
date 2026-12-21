@@ -123,6 +123,7 @@ cổng ra máy host. Mật khẩu trong file chỉ dùng cho máy local.
 docker compose ps                     # trạng thái, cột STATUS phải là healthy
 docker compose stop competition       # demo lỗi: tắt một service, gateway/scoring trả 503
 docker compose start competition
+node scripts/fault-test.mjs "tên lượt" # đo mã trả về, p50/p95 của luồng mở trận; kết quả ở Docs/thu-nghiem-loi.md
 docker compose down                   # tắt, giữ dữ liệu; thêm -v để xóa sạch
 ```
 

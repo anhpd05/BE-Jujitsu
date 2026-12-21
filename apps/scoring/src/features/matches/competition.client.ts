@@ -6,8 +6,10 @@ import {
   Inject,
   Injectable,
   Logger,
+  Optional,
   ServiceUnavailableException,
 } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
 import { ClientProxy, RmqRecordBuilder } from '@nestjs/microservices';
 import {
   DAY_PACKAGE_GET,
@@ -37,15 +39,20 @@ import {
 @Injectable()
 export class CompetitionClient {
   private readonly logger = new Logger(CompetitionClient.name);
-  private readonly breaker = new CircuitBreaker(
-    S1_BREAKER_THRESHOLD,
-    S1_BREAKER_OPEN_MS,
-  );
+  private readonly breaker: CircuitBreaker;
 
   constructor(
     @Inject(COMPETITION_TCP) private readonly tcp: ClientProxy,
     @Inject(COMPETITION_RMQ) private readonly rmq: ClientProxy,
-  ) {}
+    @Optional() config?: ConfigService,
+  ) {
+    // S1_CIRCUIT_BREAKER=false: ngưỡng vô cực, mạch không bao giờ mở (chỉ để đo so sánh khi thử lỗi).
+    const enabled = config?.get<boolean>('S1_CIRCUIT_BREAKER') ?? true;
+    this.breaker = new CircuitBreaker(
+      enabled ? S1_BREAKER_THRESHOLD : Infinity,
+      S1_BREAKER_OPEN_MS,
+    );
+  }
 
   // S1 mở trận: competition chuyển trận sang FIGHTING theo openId.
   start(request: IMatchOpeningRequest) {
