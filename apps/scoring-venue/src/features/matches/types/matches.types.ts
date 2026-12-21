@@ -266,6 +266,8 @@ export interface IMatchView {
 export interface IOutboxStatus {
   pending: number;
   error: string | null;
+  /** Lệnh venue đã tự bỏ vì cloud không nhận (hàng không dừng); bàn bấm "Đã xem" thì xóa. */
+  warning: string | null;
 }
 
 /** Sự kiện `state` socket phát cho mọi tab: trận đang chấm (null nếu chưa mở), giờ server, tình trạng outbox. */

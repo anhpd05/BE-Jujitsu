@@ -75,6 +75,8 @@ export const matchScoreLiveKey = (matchId: number) =>
 // Hàng lệnh chờ gửi lên writer (LIST, đầu hàng gửi trước) và lỗi 4xx làm dừng hàng.
 export const OUTBOX_KEY = 'venue:outbox';
 export const OUTBOX_ERROR_KEY = 'venue:outbox:error';
+// Cảnh báo cho bàn khi venue tự bỏ một lệnh cloud không nhận mà không cần dừng hàng (lệnh rời trận bị STALE_OPEN_ID).
+export const OUTBOX_WARNING_KEY = 'venue:outbox:warning';
 
 // Vòng gửi outbox: mỗi lệnh chờ writer tối đa 10 giây; mất mạng hoặc writer lỗi 5xx thì gửi lại sau 1, 2, 4, 8 rồi
 // 15 giây (giữ ở 15 giây tới khi gửi được).

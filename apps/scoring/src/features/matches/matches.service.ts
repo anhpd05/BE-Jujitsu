@@ -122,6 +122,8 @@ export class MatchesService {
   // Hủy mở trận: S1 trước; hồ sơ chỉ bị xóa phiếu khi đúng mã và chưa có kết quả.
   // Trận đã xong (vd. BTC nhập kết quả tay trên CMS khi đang đấu, competition giữ nguyên openId) thì competition không
   // hủy, nên scoring cũng không được xóa phiếu: trả 409 như `open`.
+  // Trận vẫn đang đấu theo mã khác (venue khác đang giữ trận, hoặc lần mở này chưa lên cloud) thì lệnh hủy không có tác
+  // dụng: 409 STALE_OPEN_ID để sân biết, không trả 200 như đã hủy. Trận đã về chờ đấu (đã hủy rồi) vẫn 200: gửi lại vô hại.
   async abort(
     matchId: number,
     dto: AbortMatchDto,
@@ -132,6 +134,8 @@ export class MatchesService {
     });
     if (reply.status === 'FINISHED')
       throw new ConflictException('MATCH_ALREADY_FINISHED');
+    if (reply.status === 'FIGHTING' && reply.openId !== dto.openId)
+      throw new ConflictException('STALE_OPEN_ID');
     await this.writeAbort(matchId, dto.openId);
     return reply;
   }
