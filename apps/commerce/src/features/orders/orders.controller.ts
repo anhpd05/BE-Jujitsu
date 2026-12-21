@@ -18,6 +18,7 @@ import { ListOrdersQueryDto } from './dto/list-orders-query.dto';
 import { OrderNoteDto } from './dto/order-note.dto';
 import type { ShopOrderItem } from './entities/shop-order-item.entity';
 import type { ShopOrder } from './entities/shop-order.entity';
+import { ApiHeader, ApiResponse } from '@nestjs/swagger';
 import { OrdersService } from './orders.service';
 
 // Idempotency-Key: 8–64 ký tự chữ, số, gạch ngang, gạch dưới (app thường gửi UUID).
@@ -30,6 +31,21 @@ export class MyOrdersController {
 
   // Đặt đơn từ giỏ (201), trả đơn PENDING_PAYMENT kèm expires_at; cùng Idempotency-Key thì trả lại đơn cũ.
   // Thiếu header → 400 IDEMPOTENCY_KEY_REQUIRED; giỏ trống → 400 CART_EMPTY; thiếu hàng → 409 OUT_OF_STOCK.
+  @ApiHeader({
+    name: 'Idempotency-Key',
+    required: true,
+    description: '8–64 ký tự [A-Za-z0-9_-]; gửi lại cùng key thì trả đơn cũ',
+  })
+  @ApiResponse({
+    status: 400,
+    description:
+      'IDEMPOTENCY_KEY_REQUIRED (thiếu/sai header) hoặc CART_EMPTY (giỏ trống)',
+  })
+  @ApiResponse({
+    status: 409,
+    description:
+      'OUT_OF_STOCK hoặc VARIANT_NOT_FOR_SALE: món hết hàng hoặc ngừng bán',
+  })
   @UserRoute()
   @Post()
   async createOrder(

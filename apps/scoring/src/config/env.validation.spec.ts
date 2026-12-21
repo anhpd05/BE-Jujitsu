@@ -8,6 +8,16 @@ const VALID = {
 };
 
 describe('validateEnv', () => {
+  it('S1_CIRCUIT_BREAKER mặc định true, nhận "false", từ chối chữ khác', () => {
+    expect(validateEnv(VALID).S1_CIRCUIT_BREAKER).toBe(true);
+    expect(
+      validateEnv({ ...VALID, S1_CIRCUIT_BREAKER: 'false' }).S1_CIRCUIT_BREAKER,
+    ).toBe(false);
+    expect(() => validateEnv({ ...VALID, S1_CIRCUIT_BREAKER: 'off' })).toThrow(
+      'S1_CIRCUIT_BREAKER',
+    );
+  });
+
   it('mặc định PORT 3005, COMPETITION_TCP_HOST 127.0.0.1, COMPETITION_TCP_PORT 4002; cổng dạng chuỗi thành số', () => {
     const env = validateEnv(VALID);
     expect(env.PORT).toBe(3005);

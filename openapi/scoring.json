@@ -1,0 +1,381 @@
+{
+  "openapi": "3.0.0",
+  "paths": {
+    "/health": {
+      "get": {
+        "operationId": "HealthController_check",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "The Health Check is successful",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "status": {
+                      "type": "string",
+                      "example": "ok"
+                    },
+                    "info": {
+                      "type": "object",
+                      "example": {
+                        "database": {
+                          "status": "up"
+                        }
+                      },
+                      "additionalProperties": {
+                        "type": "object",
+                        "required": ["status"],
+                        "properties": {
+                          "status": {
+                            "type": "string"
+                          }
+                        },
+                        "additionalProperties": true
+                      },
+                      "nullable": true
+                    },
+                    "error": {
+                      "type": "object",
+                      "example": {},
+                      "additionalProperties": {
+                        "type": "object",
+                        "required": ["status"],
+                        "properties": {
+                          "status": {
+                            "type": "string"
+                          }
+                        },
+                        "additionalProperties": true
+                      },
+                      "nullable": true
+                    },
+                    "details": {
+                      "type": "object",
+                      "example": {
+                        "database": {
+                          "status": "up"
+                        }
+                      },
+                      "additionalProperties": {
+                        "type": "object",
+                        "required": ["status"],
+                        "properties": {
+                          "status": {
+                            "type": "string"
+                          }
+                        },
+                        "additionalProperties": true
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "The Health Check is not successful",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "status": {
+                      "type": "string",
+                      "example": "error"
+                    },
+                    "info": {
+                      "type": "object",
+                      "example": {
+                        "database": {
+                          "status": "up"
+                        }
+                      },
+                      "additionalProperties": {
+                        "type": "object",
+                        "required": ["status"],
+                        "properties": {
+                          "status": {
+                            "type": "string"
+                          }
+                        },
+                        "additionalProperties": true
+                      },
+                      "nullable": true
+                    },
+                    "error": {
+                      "type": "object",
+                      "example": {
+                        "redis": {
+                          "status": "down",
+                          "message": "Could not connect"
+                        }
+                      },
+                      "additionalProperties": {
+                        "type": "object",
+                        "required": ["status"],
+                        "properties": {
+                          "status": {
+                            "type": "string"
+                          }
+                        },
+                        "additionalProperties": true
+                      },
+                      "nullable": true
+                    },
+                    "details": {
+                      "type": "object",
+                      "example": {
+                        "database": {
+                          "status": "up"
+                        },
+                        "redis": {
+                          "status": "down",
+                          "message": "Could not connect"
+                        }
+                      },
+                      "additionalProperties": {
+                        "type": "object",
+                        "required": ["status"],
+                        "properties": {
+                          "status": {
+                            "type": "string"
+                          }
+                        },
+                        "additionalProperties": true
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "tags": ["Health"]
+      }
+    },
+    "/venue/day-package": {
+      "get": {
+        "operationId": "VenueMatchesController_dayPackage",
+        "parameters": [
+          {
+            "name": "x-venue-key",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": ["venue"]
+      }
+    },
+    "/venue/matches/{id}/open": {
+      "post": {
+        "operationId": "VenueMatchesController_open",
+        "parameters": [
+          {
+            "name": "x-venue-key",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OpenMatchDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "409": {
+            "description": "MATCH_ALREADY_FINISHED hoặc STALE_OPEN_ID: trận đã xong hoặc mã mở trận cũ"
+          },
+          "503": {
+            "description": "COMPETITION_UNAVAILABLE (competition không trả lời) hoặc COMPETITION_CIRCUIT_OPEN (mạch đang mở, từ chối ngay); sân gửi lại"
+          },
+          "504": {
+            "description": "COMPETITION_TIMEOUT: competition quá 3 giây, sân gửi lại"
+          }
+        },
+        "tags": ["venue"]
+      }
+    },
+    "/venue/matches/{id}/abort": {
+      "post": {
+        "operationId": "VenueMatchesController_abort",
+        "parameters": [
+          {
+            "name": "x-venue-key",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AbortMatchDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": ["venue"]
+      }
+    },
+    "/venue/matches/{id}/rounds/{round}": {
+      "put": {
+        "operationId": "VenueMatchesController_saveRound",
+        "parameters": [
+          {
+            "name": "x-venue-key",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SaveRoundDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": ["venue"]
+      }
+    },
+    "/venue/matches/{id}/finish": {
+      "post": {
+        "operationId": "VenueMatchesController_finish",
+        "parameters": [
+          {
+            "name": "x-venue-key",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/FinishMatchDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "409": {
+            "description": "STALE_OPEN_ID hoặc RESULT_ALREADY_RECORDED: mã mở trận cũ hoặc đã chốt kết quả khác"
+          },
+          "503": {
+            "description": "BROKER_UNAVAILABLE: RabbitMQ chưa xác nhận tin E1, sân gửi lại"
+          }
+        },
+        "tags": ["venue"]
+      }
+    },
+    "/admin/events/{eventId}/scores": {
+      "get": {
+        "operationId": "AdminMatchScoresController_lookup",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": ["admin"]
+      }
+    },
+    "/admin/events/{eventId}/scores/days/{day}": {
+      "get": {
+        "operationId": "AdminMatchScoresController_dayScores",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": ["admin"]
+      }
+    }
+  },
+  "info": {
+    "title": "ViJJ scoring API",
+    "description": "",
+    "version": "1.0.0",
+    "contact": {}
+  },
+  "tags": [],
+  "servers": [
+    {
+      "url": "/api/scoring"
+    }
+  ],
+  "components": {
+    "securitySchemes": {
+      "bearer": {
+        "scheme": "bearer",
+        "bearerFormat": "JWT",
+        "type": "http"
+      }
+    },
+    "schemas": {
+      "OpenMatchDto": {
+        "type": "object",
+        "properties": {}
+      },
+      "AbortMatchDto": {
+        "type": "object",
+        "properties": {}
+      },
+      "SaveRoundDto": {
+        "type": "object",
+        "properties": {}
+      },
+      "FinishMatchDto": {
+        "type": "object",
+        "properties": {}
+      }
+    }
+  },
+  "security": [
+    {
+      "bearer": []
+    }
+  ]
+}

@@ -1,0 +1,4943 @@
+{
+  "openapi": "3.0.0",
+  "paths": {
+    "/health": {
+      "get": {
+        "operationId": "HealthController_check",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "The Health Check is successful",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "status": {
+                      "type": "string",
+                      "example": "ok"
+                    },
+                    "info": {
+                      "type": "object",
+                      "example": {
+                        "database": {
+                          "status": "up"
+                        }
+                      },
+                      "additionalProperties": {
+                        "type": "object",
+                        "required": ["status"],
+                        "properties": {
+                          "status": {
+                            "type": "string"
+                          }
+                        },
+                        "additionalProperties": true
+                      },
+                      "nullable": true
+                    },
+                    "error": {
+                      "type": "object",
+                      "example": {},
+                      "additionalProperties": {
+                        "type": "object",
+                        "required": ["status"],
+                        "properties": {
+                          "status": {
+                            "type": "string"
+                          }
+                        },
+                        "additionalProperties": true
+                      },
+                      "nullable": true
+                    },
+                    "details": {
+                      "type": "object",
+                      "example": {
+                        "database": {
+                          "status": "up"
+                        }
+                      },
+                      "additionalProperties": {
+                        "type": "object",
+                        "required": ["status"],
+                        "properties": {
+                          "status": {
+                            "type": "string"
+                          }
+                        },
+                        "additionalProperties": true
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "The Health Check is not successful",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "status": {
+                      "type": "string",
+                      "example": "error"
+                    },
+                    "info": {
+                      "type": "object",
+                      "example": {
+                        "database": {
+                          "status": "up"
+                        }
+                      },
+                      "additionalProperties": {
+                        "type": "object",
+                        "required": ["status"],
+                        "properties": {
+                          "status": {
+                            "type": "string"
+                          }
+                        },
+                        "additionalProperties": true
+                      },
+                      "nullable": true
+                    },
+                    "error": {
+                      "type": "object",
+                      "example": {
+                        "redis": {
+                          "status": "down",
+                          "message": "Could not connect"
+                        }
+                      },
+                      "additionalProperties": {
+                        "type": "object",
+                        "required": ["status"],
+                        "properties": {
+                          "status": {
+                            "type": "string"
+                          }
+                        },
+                        "additionalProperties": true
+                      },
+                      "nullable": true
+                    },
+                    "details": {
+                      "type": "object",
+                      "example": {
+                        "database": {
+                          "status": "up"
+                        },
+                        "redis": {
+                          "status": "down",
+                          "message": "Could not connect"
+                        }
+                      },
+                      "additionalProperties": {
+                        "type": "object",
+                        "required": ["status"],
+                        "properties": {
+                          "status": {
+                            "type": "string"
+                          }
+                        },
+                        "additionalProperties": true
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "tags": ["Health"]
+      }
+    },
+    "/admin/clubs": {
+      "get": {
+        "operationId": "AdminClubsController_listClubs",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": ["AdminClubs"]
+      },
+      "post": {
+        "operationId": "AdminClubsController_createClub",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateClubDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": ""
+          },
+          "409": {
+            "description": "CLUB_SHORT_NAME_EXISTS: tên viết tắt trùng CLB khác"
+          }
+        },
+        "tags": ["AdminClubs"]
+      }
+    },
+    "/admin/clubs/{id}": {
+      "patch": {
+        "operationId": "AdminClubsController_updateClub",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "number"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateClubDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": ["AdminClubs"]
+      },
+      "delete": {
+        "operationId": "AdminClubsController_deleteClub",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "number"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": ""
+          },
+          "404": {
+            "description": "CLUB_NOT_FOUND"
+          },
+          "409": {
+            "description": "CLUB_IN_USE: CLB còn vận động viên, không xóa được"
+          }
+        },
+        "tags": ["AdminClubs"]
+      }
+    },
+    "/admin/athletes": {
+      "get": {
+        "operationId": "AdminAthletesController_listAthletes",
+        "parameters": [
+          {
+            "name": "club_id",
+            "required": false,
+            "in": "query",
+            "description": "Chỉ lấy VĐV của CLB có id này",
+            "schema": {
+              "minimum": 1,
+              "maximum": 2147483647,
+              "type": "number"
+            }
+          },
+          {
+            "name": "search",
+            "required": false,
+            "in": "query",
+            "description": "Tìm trong họ tên hoặc số CCCD, không phân biệt hoa thường",
+            "schema": {
+              "minLength": 1,
+              "maxLength": 255,
+              "type": "string"
+            }
+          },
+          {
+            "name": "is_active",
+            "required": false,
+            "in": "query",
+            "description": "true chỉ lấy VĐV đang hoạt động, false chỉ lấy VĐV ngừng hoạt động",
+            "schema": {
+              "type": "boolean"
+            }
+          },
+          {
+            "name": "page",
+            "required": false,
+            "in": "query",
+            "description": "Trang, từ 1 (mặc định 1, tối đa 10000)",
+            "schema": {
+              "minimum": 1,
+              "maximum": 10000,
+              "type": "number"
+            }
+          },
+          {
+            "name": "limit",
+            "required": false,
+            "in": "query",
+            "description": "Số dòng mỗi trang, 1–100 (mặc định 20)",
+            "schema": {
+              "minimum": 1,
+              "maximum": 100,
+              "type": "number"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": ["AdminAthletes"]
+      },
+      "post": {
+        "operationId": "AdminAthletesController_createAthlete",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateAthleteDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": ""
+          }
+        },
+        "tags": ["AdminAthletes"]
+      }
+    },
+    "/admin/athletes/{id}": {
+      "get": {
+        "operationId": "AdminAthletesController_getAthlete",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "number"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": ["AdminAthletes"]
+      },
+      "patch": {
+        "operationId": "AdminAthletesController_updateAthlete",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "number"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateAthleteDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": ["AdminAthletes"]
+      },
+      "delete": {
+        "operationId": "AdminAthletesController_deleteAthlete",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "number"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": ""
+          }
+        },
+        "tags": ["AdminAthletes"]
+      }
+    },
+    "/admin/disciplines": {
+      "get": {
+        "operationId": "AdminDisciplinesController_listDisciplines",
+        "parameters": [
+          {
+            "name": "is_active",
+            "required": false,
+            "in": "query",
+            "description": "true chỉ lấy loại hình đang dùng, false chỉ lấy loại hình đã tắt",
+            "schema": {
+              "type": "boolean"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": ["AdminDisciplines"]
+      },
+      "post": {
+        "operationId": "AdminDisciplinesController_createDiscipline",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateDisciplineDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": ""
+          }
+        },
+        "tags": ["AdminDisciplines"]
+      }
+    },
+    "/admin/disciplines/{id}": {
+      "patch": {
+        "operationId": "AdminDisciplinesController_updateDiscipline",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "number"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateDisciplineDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": ["AdminDisciplines"]
+      },
+      "delete": {
+        "operationId": "AdminDisciplinesController_deleteDiscipline",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "number"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": ""
+          }
+        },
+        "tags": ["AdminDisciplines"]
+      }
+    },
+    "/public/events": {
+      "get": {
+        "operationId": "PublicEventsController_listEvents",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": ["PublicEvents"]
+      }
+    },
+    "/public/events/{id}": {
+      "get": {
+        "operationId": "PublicEventsController_getEvent",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "number"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": ["PublicEvents"]
+      }
+    },
+    "/admin/events": {
+      "get": {
+        "operationId": "AdminEventsController_listEvents",
+        "parameters": [
+          {
+            "name": "search",
+            "required": false,
+            "in": "query",
+            "description": "Tìm trong tên giải, không phân biệt hoa thường",
+            "schema": {
+              "minLength": 1,
+              "maxLength": 255,
+              "type": "string"
+            }
+          },
+          {
+            "name": "status",
+            "required": false,
+            "in": "query",
+            "description": "Lọc theo trạng thái: UPCOMING, LIVE hoặc ENDED",
+            "schema": {
+              "type": "string",
+              "enum": ["UPCOMING", "LIVE", "ENDED"]
+            }
+          },
+          {
+            "name": "is_public",
+            "required": false,
+            "in": "query",
+            "description": "true chỉ lấy giải đang hiện công khai, false chỉ lấy giải đang ẩn",
+            "schema": {
+              "type": "boolean"
+            }
+          },
+          {
+            "name": "page",
+            "required": false,
+            "in": "query",
+            "description": "Trang, từ 1 (mặc định 1, tối đa 10000)",
+            "schema": {
+              "minimum": 1,
+              "maximum": 10000,
+              "type": "number"
+            }
+          },
+          {
+            "name": "limit",
+            "required": false,
+            "in": "query",
+            "description": "Số dòng mỗi trang, 1–100 (mặc định 20)",
+            "schema": {
+              "minimum": 1,
+              "maximum": 100,
+              "type": "number"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": ["AdminEvents"]
+      },
+      "post": {
+        "operationId": "AdminEventsController_createEvent",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateEventDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": ""
+          }
+        },
+        "tags": ["AdminEvents"]
+      }
+    },
+    "/admin/events/{id}": {
+      "get": {
+        "operationId": "AdminEventsController_getEvent",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "number"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": ["AdminEvents"]
+      },
+      "patch": {
+        "operationId": "AdminEventsController_updateEvent",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "number"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateEventDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": ["AdminEvents"]
+      },
+      "delete": {
+        "operationId": "AdminEventsController_deleteEvent",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "number"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": ""
+          }
+        },
+        "tags": ["AdminEvents"]
+      }
+    },
+    "/public/events/{eventId}/categories": {
+      "get": {
+        "operationId": "PublicCategoriesController_listCategories",
+        "parameters": [
+          {
+            "name": "eventId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "number"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": ["PublicCategories"]
+      }
+    },
+    "/admin/events/{eventId}/categories": {
+      "get": {
+        "operationId": "AdminCategoriesController_listCategories",
+        "parameters": [
+          {
+            "name": "eventId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "number"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": ["AdminCategories"]
+      }
+    },
+    "/admin/events/{eventId}/categories/bulk": {
+      "post": {
+        "operationId": "AdminCategoriesController_createCategories",
+        "parameters": [
+          {
+            "name": "eventId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "number"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BulkCreateCategoriesDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": ""
+          }
+        },
+        "tags": ["AdminCategories"]
+      }
+    },
+    "/admin/categories/{id}": {
+      "get": {
+        "operationId": "AdminCategoriesController_getCategory",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "number"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": ["AdminCategories"]
+      },
+      "patch": {
+        "operationId": "AdminCategoriesController_updateCategory",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "number"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateCategoryDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": ["AdminCategories"]
+      },
+      "delete": {
+        "operationId": "AdminCategoriesController_deleteCategory",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "number"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": ""
+          }
+        },
+        "tags": ["AdminCategories"]
+      }
+    },
+    "/admin/categories/{id}/lock": {
+      "post": {
+        "operationId": "AdminCategoriesController_lockCategory",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "number"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": ["AdminCategories"]
+      }
+    },
+    "/admin/categories/{id}/unlock": {
+      "post": {
+        "operationId": "AdminCategoriesController_unlockCategory",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "number"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": ["AdminCategories"]
+      }
+    },
+    "/admin/events/{eventId}/matches": {
+      "get": {
+        "operationId": "AdminMatchesController_listEventMatches",
+        "parameters": [
+          {
+            "name": "eventId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "number"
+            }
+          },
+          {
+            "name": "published",
+            "required": false,
+            "in": "query",
+            "description": "1 chỉ lấy trận của hạng mục đã công bố sơ đồ; không gửi là mọi hạng mục",
+            "schema": {
+              "type": "string",
+              "enum": ["1"]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": ["AdminMatches"]
+      }
+    },
+    "/admin/matches/{id}": {
+      "get": {
+        "operationId": "AdminMatchesController_getMatch",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "number"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": ["AdminMatches"]
+      }
+    },
+    "/admin/matches/{id}/result": {
+      "put": {
+        "operationId": "AdminMatchesController_recordResult",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "number"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RecordMatchResultDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": ["AdminMatches"]
+      }
+    },
+    "/admin/categories/{id}/bracket": {
+      "get": {
+        "operationId": "AdminBracketsController_getBracket",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "number"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          }
+        },
+        "tags": ["AdminBrackets"]
+      },
+      "post": {
+        "operationId": "AdminBracketsController_createBracket",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "number"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateBracketDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          }
+        },
+        "tags": ["AdminBrackets"]
+      }
+    },
+    "/admin/categories/{id}/bracket/setup": {
+      "get": {
+        "operationId": "AdminBracketsController_getBracketSetup",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "number"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": ["AdminBrackets"]
+      }
+    },
+    "/admin/categories/{id}/bracket/redraw": {
+      "post": {
+        "operationId": "AdminBracketsController_redrawBracket",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "number"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          }
+        },
+        "tags": ["AdminBrackets"]
+      }
+    },
+    "/admin/categories/{id}/bracket/publish": {
+      "post": {
+        "operationId": "AdminBracketsController_publishBracket",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "number"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          }
+        },
+        "tags": ["AdminBrackets"]
+      }
+    },
+    "/admin/categories/{id}/bracket/slots": {
+      "put": {
+        "operationId": "AdminBracketsController_saveKnockoutSlots",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "number"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SaveKnockoutSlotsDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          }
+        },
+        "tags": ["AdminBrackets"]
+      }
+    },
+    "/admin/categories/{id}/bracket/corners": {
+      "put": {
+        "operationId": "AdminBracketsController_swapRoundRobinCorners",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "number"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SwapRoundRobinCornersDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          }
+        },
+        "tags": ["AdminBrackets"]
+      }
+    },
+    "/public/categories/{id}/bracket": {
+      "get": {
+        "operationId": "PublicBracketsController_getBracket",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "number"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          }
+        },
+        "tags": ["PublicBrackets"]
+      }
+    },
+    "/admin/events/{eventId}/registrations": {
+      "get": {
+        "operationId": "AdminRegistrationsController_listEventRegistrations",
+        "parameters": [
+          {
+            "name": "eventId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "number"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": ["AdminRegistrations"]
+      }
+    },
+    "/admin/events/{eventId}/clubs/{clubId}/registrations": {
+      "get": {
+        "operationId": "AdminRegistrationsController_listClubRegistrations",
+        "parameters": [
+          {
+            "name": "eventId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "number"
+            }
+          },
+          {
+            "name": "clubId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "number"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": ["AdminRegistrations"]
+      }
+    },
+    "/admin/events/{eventId}/clubs/{clubId}/athlete-entries": {
+      "get": {
+        "operationId": "AdminRegistrationsController_listClubAthleteEntries",
+        "parameters": [
+          {
+            "name": "eventId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "number"
+            }
+          },
+          {
+            "name": "clubId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "number"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": ["AdminRegistrations"]
+      }
+    },
+    "/admin/events/{eventId}/registrations/individual": {
+      "post": {
+        "operationId": "AdminRegistrationsController_registerIndividual",
+        "parameters": [
+          {
+            "name": "eventId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "number"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateIndividualRegistrationDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": ""
+          }
+        },
+        "tags": ["AdminRegistrations"]
+      }
+    },
+    "/admin/events/{eventId}/registrations/team": {
+      "post": {
+        "operationId": "AdminRegistrationsController_registerTeam",
+        "parameters": [
+          {
+            "name": "eventId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "number"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateTeamRegistrationDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": ""
+          }
+        },
+        "tags": ["AdminRegistrations"]
+      }
+    },
+    "/admin/events/{eventId}/registrations/approve-all": {
+      "post": {
+        "operationId": "AdminRegistrationsController_approveAllPending",
+        "parameters": [
+          {
+            "name": "eventId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "number"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": ["AdminRegistrations"]
+      }
+    },
+    "/admin/registrations/{id}/approve": {
+      "post": {
+        "operationId": "AdminRegistrationsController_approveRegistration",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "number"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": ""
+          }
+        },
+        "tags": ["AdminRegistrations"]
+      }
+    },
+    "/admin/registrations/{id}/reject": {
+      "post": {
+        "operationId": "AdminRegistrationsController_rejectRegistration",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "number"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": ""
+          }
+        },
+        "tags": ["AdminRegistrations"]
+      }
+    },
+    "/admin/registrations/{id}/disqualify": {
+      "post": {
+        "operationId": "AdminRegistrationsController_disqualifyRegistration",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "number"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": ""
+          }
+        },
+        "tags": ["AdminRegistrations"]
+      }
+    },
+    "/admin/registrations/{id}/cancel": {
+      "delete": {
+        "operationId": "AdminRegistrationsController_cancelRegistration",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "number"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": ""
+          }
+        },
+        "tags": ["AdminRegistrations"]
+      }
+    },
+    "/admin/registrations/{id}": {
+      "delete": {
+        "operationId": "AdminRegistrationsController_removeRegistration",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "number"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RemoveRegistrationDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": ""
+          }
+        },
+        "tags": ["AdminRegistrations"]
+      }
+    },
+    "/admin/registrations/{id}/snapshot": {
+      "patch": {
+        "operationId": "AdminRegistrationsController_updateSnapshot",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "number"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateRegistrationSnapshotDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": ""
+          }
+        },
+        "tags": ["AdminRegistrations"]
+      }
+    },
+    "/admin/events/{eventId}/results": {
+      "get": {
+        "operationId": "AdminResultsController_getResults",
+        "parameters": [
+          {
+            "name": "eventId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "number"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": ["AdminResults"]
+      }
+    },
+    "/admin/categories/{id}/medals": {
+      "get": {
+        "operationId": "AdminResultsController_getMedals",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "number"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": ["AdminResults"]
+      },
+      "put": {
+        "operationId": "AdminResultsController_saveMedals",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "number"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SaveMedalAdjustmentsDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": ["AdminResults"]
+      }
+    },
+    "/public/events/{eventId}/results": {
+      "get": {
+        "operationId": "PublicResultsController_getResults",
+        "parameters": [
+          {
+            "name": "eventId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "number"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": ["PublicResults"]
+      }
+    },
+    "/admin/events/{eventId}/schedule": {
+      "get": {
+        "operationId": "AdminSchedulesController_getSchedule",
+        "parameters": [
+          {
+            "name": "eventId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "number"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": ["AdminSchedules"]
+      },
+      "put": {
+        "operationId": "AdminSchedulesController_saveSchedule",
+        "parameters": [
+          {
+            "name": "eventId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "number"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SaveScheduleDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": ["AdminSchedules"]
+      }
+    },
+    "/admin/events/{eventId}/schedule/publish": {
+      "post": {
+        "operationId": "AdminSchedulesController_publishSchedule",
+        "parameters": [
+          {
+            "name": "eventId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "number"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PublishScheduleDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          }
+        },
+        "tags": ["AdminSchedules"]
+      }
+    },
+    "/admin/events/{eventId}/days": {
+      "get": {
+        "operationId": "AdminSchedulesController_listDays",
+        "parameters": [
+          {
+            "name": "eventId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "number"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": ["AdminSchedules"]
+      }
+    },
+    "/public/events/{eventId}/schedule": {
+      "get": {
+        "operationId": "PublicSchedulesController_getSchedule",
+        "parameters": [
+          {
+            "name": "eventId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "number"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          }
+        },
+        "tags": ["PublicSchedules"]
+      }
+    },
+    "/admin/referees": {
+      "get": {
+        "operationId": "AdminRefereesController_listReferees",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": ["AdminReferees"]
+      },
+      "post": {
+        "operationId": "AdminRefereesController_createReferee",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateRefereeDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": ""
+          }
+        },
+        "tags": ["AdminReferees"]
+      }
+    },
+    "/admin/referees/{id}": {
+      "get": {
+        "operationId": "AdminRefereesController_getReferee",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "number"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": ["AdminReferees"]
+      },
+      "patch": {
+        "operationId": "AdminRefereesController_updateReferee",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "number"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateRefereeDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": ["AdminReferees"]
+      },
+      "delete": {
+        "operationId": "AdminRefereesController_deleteReferee",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "number"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": ""
+          }
+        },
+        "tags": ["AdminReferees"]
+      }
+    },
+    "/admin/events/{eventId}/referees": {
+      "get": {
+        "operationId": "AdminEventRefereesController_listEventReferees",
+        "parameters": [
+          {
+            "name": "eventId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "number"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": ["AdminEventReferees"]
+      },
+      "post": {
+        "operationId": "AdminEventRefereesController_addReferees",
+        "parameters": [
+          {
+            "name": "eventId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "number"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AddEventRefereesDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": ""
+          }
+        },
+        "tags": ["AdminEventReferees"]
+      }
+    },
+    "/admin/events/{eventId}/referee-candidates": {
+      "get": {
+        "operationId": "AdminEventRefereesController_listCandidates",
+        "parameters": [
+          {
+            "name": "eventId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "number"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": ["AdminEventReferees"]
+      }
+    },
+    "/admin/event-referees/{id}": {
+      "patch": {
+        "operationId": "AdminEventRefereeController_updateEventReferee",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "number"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateEventRefereeDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": ["AdminEventReferee"]
+      },
+      "delete": {
+        "operationId": "AdminEventRefereeController_removeEventReferee",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "number"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": ""
+          }
+        },
+        "tags": ["AdminEventReferee"]
+      }
+    },
+    "/admin/event-referees/{id}/accept-unit": {
+      "post": {
+        "operationId": "AdminEventRefereeController_acceptClubChange",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "number"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": ["AdminEventReferee"]
+      }
+    },
+    "/admin/events/{eventId}/referee-assignment": {
+      "get": {
+        "operationId": "RefereeAssignmentsController_getAssignment",
+        "parameters": [
+          {
+            "name": "eventId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "number"
+            }
+          },
+          {
+            "name": "day",
+            "required": true,
+            "in": "query",
+            "description": "Ngày thi đấu của giải, bắt đầu từ 1",
+            "schema": {
+              "minimum": 1,
+              "maximum": 2147483647,
+              "example": 1,
+              "type": "number"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": ["RefereeAssignments"]
+      }
+    },
+    "/admin/matches/{matchId}/referee-draw": {
+      "post": {
+        "operationId": "RefereeAssignmentsController_drawJudges",
+        "parameters": [
+          {
+            "name": "matchId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "number"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DrawJudgesDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": ["RefereeAssignments"]
+      }
+    },
+    "/admin/videos": {
+      "get": {
+        "operationId": "AdminVideosController_listVideos",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": ["AdminVideos"]
+      },
+      "post": {
+        "operationId": "AdminVideosController_createVideo",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateVideoDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": ""
+          }
+        },
+        "tags": ["AdminVideos"]
+      }
+    },
+    "/admin/videos/metadata": {
+      "get": {
+        "operationId": "AdminVideosController_fetchMetadata",
+        "parameters": [
+          {
+            "name": "url",
+            "required": true,
+            "in": "query",
+            "description": "Link YouTube cần lấy tiêu đề",
+            "schema": {
+              "maxLength": 500,
+              "example": "https://www.youtube.com/watch?v=dQw4w9WgXcQ",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": ["AdminVideos"]
+      }
+    },
+    "/admin/videos/{id}": {
+      "patch": {
+        "operationId": "AdminVideosController_updateVideo",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateVideoDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": ["AdminVideos"]
+      },
+      "delete": {
+        "operationId": "AdminVideosController_deleteVideo",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": ""
+          }
+        },
+        "tags": ["AdminVideos"]
+      }
+    },
+    "/admin/uploads/signature": {
+      "post": {
+        "operationId": "AdminUploadsController_signUpload",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateUploadSignatureDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          }
+        },
+        "tags": ["AdminUploads"]
+      }
+    },
+    "/admin/pro/leagues": {
+      "get": {
+        "operationId": "AdminProLeaguesController_listLeagues",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": ["AdminProLeagues"]
+      },
+      "post": {
+        "operationId": "AdminProLeaguesController_createLeague",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SaveProLeagueDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": ""
+          }
+        },
+        "tags": ["AdminProLeagues"]
+      }
+    },
+    "/admin/pro/leagues/{id}": {
+      "patch": {
+        "operationId": "AdminProLeaguesController_updateLeague",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "number"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SaveProLeagueDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": ""
+          }
+        },
+        "tags": ["AdminProLeagues"]
+      },
+      "delete": {
+        "operationId": "AdminProLeaguesController_deleteLeague",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "number"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": ""
+          }
+        },
+        "tags": ["AdminProLeagues"]
+      }
+    },
+    "/admin/pro/fighters": {
+      "get": {
+        "operationId": "AdminProFightersController_listFighters",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": ["AdminProFighters"]
+      },
+      "post": {
+        "operationId": "AdminProFightersController_createFighter",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SaveProFighterDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": ""
+          }
+        },
+        "tags": ["AdminProFighters"]
+      }
+    },
+    "/admin/pro/fighters/{id}": {
+      "patch": {
+        "operationId": "AdminProFightersController_updateFighter",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "number"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SaveProFighterDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": ""
+          }
+        },
+        "tags": ["AdminProFighters"]
+      },
+      "delete": {
+        "operationId": "AdminProFightersController_deleteFighter",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "number"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": ""
+          }
+        },
+        "tags": ["AdminProFighters"]
+      }
+    },
+    "/admin/pro/events": {
+      "get": {
+        "operationId": "AdminProEventsController_listEvents",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": ["AdminProEvents"]
+      },
+      "post": {
+        "operationId": "AdminProEventsController_createEvent",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SaveProEventDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": ""
+          }
+        },
+        "tags": ["AdminProEvents"]
+      }
+    },
+    "/admin/pro/events/{id}": {
+      "patch": {
+        "operationId": "AdminProEventsController_updateEvent",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "number"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SaveProEventDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": ""
+          }
+        },
+        "tags": ["AdminProEvents"]
+      },
+      "delete": {
+        "operationId": "AdminProEventsController_deleteEvent",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "number"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": ""
+          }
+        },
+        "tags": ["AdminProEvents"]
+      }
+    },
+    "/admin/pro/events/{id}/bouts": {
+      "post": {
+        "operationId": "AdminProEventsController_addBout",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "number"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AddProBoutDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": ""
+          }
+        },
+        "tags": ["AdminProEvents"]
+      }
+    },
+    "/admin/pro/events/{id}/bouts/{boutId}": {
+      "delete": {
+        "operationId": "AdminProEventsController_deleteBout",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "number"
+            }
+          },
+          {
+            "name": "boutId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "number"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": ""
+          }
+        },
+        "tags": ["AdminProEvents"]
+      }
+    },
+    "/admin/pro/events/{id}/bouts/{boutId}/move": {
+      "post": {
+        "operationId": "AdminProEventsController_moveBout",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "number"
+            }
+          },
+          {
+            "name": "boutId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "number"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MoveProBoutDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": ""
+          }
+        },
+        "tags": ["AdminProEvents"]
+      }
+    },
+    "/admin/pro/events/{id}/bouts/{boutId}/result": {
+      "put": {
+        "operationId": "AdminProEventsController_setBoutResult",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "number"
+            }
+          },
+          {
+            "name": "boutId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "number"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SetProBoutResultDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": ""
+          }
+        },
+        "tags": ["AdminProEvents"]
+      }
+    },
+    "/admin/pro/rankings": {
+      "get": {
+        "operationId": "AdminProRankingsController_listTables",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": ["AdminProRankings"]
+      },
+      "post": {
+        "operationId": "AdminProRankingsController_createTable",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateProRankTableDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": ""
+          }
+        },
+        "tags": ["AdminProRankings"]
+      }
+    },
+    "/admin/pro/point-rules": {
+      "get": {
+        "operationId": "AdminProRankingsController_getPointRules",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": ["AdminProRankings"]
+      }
+    },
+    "/admin/pro/rankings/{id}/recalculate": {
+      "post": {
+        "operationId": "AdminProRankingsController_recalculate",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "number"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": ["AdminProRankings"]
+      }
+    },
+    "/admin/pro/rankings/{id}/publish": {
+      "post": {
+        "operationId": "AdminProRankingsController_publish",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "number"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PublishProRankTableDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": ""
+          }
+        },
+        "tags": ["AdminProRankings"]
+      }
+    },
+    "/admin/pro/rankings/{id}/rows/{rowId}": {
+      "patch": {
+        "operationId": "AdminProRankingsController_setPoints",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "number"
+            }
+          },
+          {
+            "name": "rowId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "number"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SetProRankPointsDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": ""
+          }
+        },
+        "tags": ["AdminProRankings"]
+      },
+      "delete": {
+        "operationId": "AdminProRankingsController_removeRow",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "number"
+            }
+          },
+          {
+            "name": "rowId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "number"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": ""
+          }
+        },
+        "tags": ["AdminProRankings"]
+      }
+    },
+    "/admin/pro/rankings/{id}/rows": {
+      "post": {
+        "operationId": "AdminProRankingsController_addRow",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "number"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AddProRankRowDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": ""
+          }
+        },
+        "tags": ["AdminProRankings"]
+      }
+    },
+    "/public/athletes": {
+      "get": {
+        "operationId": "PublicAthletesController_listAthletes",
+        "parameters": [
+          {
+            "name": "search",
+            "required": false,
+            "in": "query",
+            "description": "Tìm trong họ tên, không phân biệt hoa thường",
+            "schema": {
+              "minLength": 1,
+              "maxLength": 255,
+              "type": "string"
+            }
+          },
+          {
+            "name": "discipline",
+            "required": false,
+            "in": "query",
+            "description": "Mã loại hình (discipline code); chỉ lấy VĐV đã thi loại hình này",
+            "schema": {
+              "minLength": 1,
+              "maxLength": 50,
+              "type": "string"
+            }
+          },
+          {
+            "name": "page",
+            "required": false,
+            "in": "query",
+            "description": "Trang, từ 1 (mặc định 1, tối đa 10000)",
+            "schema": {
+              "minimum": 1,
+              "maximum": 10000,
+              "type": "number"
+            }
+          },
+          {
+            "name": "limit",
+            "required": false,
+            "in": "query",
+            "description": "Số dòng mỗi trang, 1–100 (mặc định 20)",
+            "schema": {
+              "minimum": 1,
+              "maximum": 100,
+              "type": "number"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": ["PublicAthletes"]
+      }
+    },
+    "/public/athletes/{id}": {
+      "get": {
+        "operationId": "PublicAthletesController_getAthlete",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "number"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": ["PublicAthletes"]
+      }
+    },
+    "/public/home": {
+      "get": {
+        "operationId": "PublicHomeController_getHome",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": ["PublicHome"]
+      }
+    },
+    "/public/events/{eventId}/announcements": {
+      "get": {
+        "operationId": "PublicAnnouncementsController_listAnnouncements",
+        "parameters": [
+          {
+            "name": "eventId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "number"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": ["PublicAnnouncements"]
+      }
+    },
+    "/admin/events/{eventId}/announcements": {
+      "get": {
+        "operationId": "AdminEventAnnouncementsController_listAnnouncements",
+        "parameters": [
+          {
+            "name": "eventId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "number"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": ["AdminEventAnnouncements"]
+      },
+      "post": {
+        "operationId": "AdminEventAnnouncementsController_createAnnouncement",
+        "parameters": [
+          {
+            "name": "eventId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "number"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateAnnouncementDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": ""
+          }
+        },
+        "tags": ["AdminEventAnnouncements"]
+      }
+    },
+    "/admin/announcements/{id}": {
+      "patch": {
+        "operationId": "AdminAnnouncementsController_updateAnnouncement",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateAnnouncementDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": ["AdminAnnouncements"]
+      },
+      "delete": {
+        "operationId": "AdminAnnouncementsController_deleteAnnouncement",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": ""
+          }
+        },
+        "tags": ["AdminAnnouncements"]
+      }
+    },
+    "/admin/announcements/{id}/push": {
+      "post": {
+        "operationId": "AdminAnnouncementsController_pushAnnouncement",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": ["AdminAnnouncements"]
+      }
+    },
+    "/admin/events/{eventId}/weigh-in/days": {
+      "get": {
+        "operationId": "AdminWeighInController_listDays",
+        "parameters": [
+          {
+            "name": "eventId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "number"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          }
+        },
+        "tags": ["AdminWeighIn"]
+      }
+    },
+    "/admin/events/{eventId}/weigh-in/days/{day}": {
+      "get": {
+        "operationId": "AdminWeighInController_getDay",
+        "parameters": [
+          {
+            "name": "eventId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "number"
+            }
+          },
+          {
+            "name": "day",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "number"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": ["AdminWeighIn"]
+      }
+    },
+    "/admin/events/{eventId}/weigh-in/days/{day}/entries": {
+      "patch": {
+        "operationId": "AdminWeighInController_saveEntries",
+        "parameters": [
+          {
+            "name": "eventId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "number"
+            }
+          },
+          {
+            "name": "day",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "number"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SaveWeighEntriesDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": ""
+          }
+        },
+        "tags": ["AdminWeighIn"]
+      }
+    },
+    "/admin/events/{eventId}/weigh-in/days/{day}/commit": {
+      "post": {
+        "operationId": "AdminWeighInController_commitDay",
+        "parameters": [
+          {
+            "name": "eventId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "number"
+            }
+          },
+          {
+            "name": "day",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "number"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": ["AdminWeighIn"]
+      }
+    }
+  },
+  "info": {
+    "title": "ViJJ competition API",
+    "description": "",
+    "version": "1.0.0",
+    "contact": {}
+  },
+  "tags": [],
+  "servers": [
+    {
+      "url": "/api/competition"
+    }
+  ],
+  "components": {
+    "securitySchemes": {
+      "bearer": {
+        "scheme": "bearer",
+        "bearerFormat": "JWT",
+        "type": "http"
+      }
+    },
+    "schemas": {
+      "CreateClubDto": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "description": "Tên CLB, 1–255 ký tự",
+            "example": "CLB Jujitsu Hà Nội",
+            "minLength": 1,
+            "maxLength": 255
+          },
+          "short_name": {
+            "type": "string",
+            "description": "Tên viết tắt, tối đa 32 ký tự; không trùng CLB khác (không phân biệt hoa thường), chuỗi rỗng là chưa có",
+            "example": "HNI",
+            "maxLength": 32
+          },
+          "city": {
+            "type": "string",
+            "description": "Thành phố, tối đa 100 ký tự",
+            "example": "Hà Nội",
+            "maxLength": 100
+          },
+          "contact_name": {
+            "type": "string",
+            "description": "Người liên hệ, tối đa 100 ký tự",
+            "example": "Nguyễn Văn A",
+            "maxLength": 100
+          },
+          "contact_phone": {
+            "type": "string",
+            "description": "Số điện thoại liên hệ, tối đa 20 ký tự",
+            "example": "0912345678",
+            "maxLength": 20
+          },
+          "email": {
+            "type": "string",
+            "description": "Email liên hệ (không phải tài khoản đăng nhập); chuỗi rỗng là chưa có",
+            "example": "clb.hanoi@example.vn",
+            "maxLength": 254,
+            "format": "email"
+          }
+        },
+        "required": ["name"]
+      },
+      "UpdateClubDto": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "description": "Tên CLB mới, 1–255 ký tự",
+            "example": "CLB Jujitsu Hà Nội 2",
+            "minLength": 1,
+            "maxLength": 255
+          },
+          "short_name": {
+            "type": "string",
+            "description": "Tên viết tắt mới, tối đa 32 ký tự; chuỗi rỗng là bỏ tên viết tắt",
+            "example": "HNI",
+            "maxLength": 32
+          },
+          "city": {
+            "type": "string",
+            "description": "Thành phố mới, tối đa 100 ký tự",
+            "example": "Hà Nội",
+            "maxLength": 100
+          },
+          "contact_name": {
+            "type": "string",
+            "description": "Người liên hệ mới, tối đa 100 ký tự",
+            "example": "Trần Thị B",
+            "maxLength": 100
+          },
+          "contact_phone": {
+            "type": "string",
+            "description": "Số điện thoại liên hệ mới, tối đa 20 ký tự",
+            "example": "0987654321",
+            "maxLength": 20
+          },
+          "email": {
+            "type": "string",
+            "description": "Email liên hệ mới; chuỗi rỗng là bỏ email",
+            "example": "clb.hanoi@example.vn",
+            "maxLength": 254,
+            "format": "email"
+          }
+        }
+      },
+      "CreateAthleteDto": {
+        "type": "object",
+        "properties": {
+          "club_id": {
+            "type": "number",
+            "description": "Id CLB của VĐV; không đổi được sau khi tạo",
+            "example": 1,
+            "minimum": 1,
+            "maximum": 2147483647
+          },
+          "full_name": {
+            "type": "string",
+            "description": "Họ tên, 1–255 ký tự",
+            "example": "Trần Thị Thử",
+            "minLength": 1,
+            "maxLength": 255
+          },
+          "gender": {
+            "type": "string",
+            "description": "Giới tính: M (nam) hoặc F (nữ)",
+            "enum": ["M", "F"]
+          },
+          "dob": {
+            "type": "string",
+            "nullable": true,
+            "description": "Ngày sinh YYYY-MM-DD, từ năm 1900 đến hôm nay; không gửi hoặc null là chưa có",
+            "example": "2008-05-17"
+          },
+          "cccd": {
+            "type": "string",
+            "description": "Số CCCD, tối đa 20 ký tự, không kiểm định dạng; không gửi là chưa có",
+            "example": "001208000001",
+            "maxLength": 20
+          },
+          "cccd_front_url": {
+            "type": "string",
+            "nullable": true,
+            "description": "Địa chỉ ảnh CCCD mặt trước, tối đa 500 ký tự; chưa có endpoint upload nên chỉ lưu chuỗi",
+            "example": "https://example.vn/cccd-truoc.jpg",
+            "maxLength": 500
+          },
+          "cccd_back_url": {
+            "type": "string",
+            "nullable": true,
+            "description": "Địa chỉ ảnh CCCD mặt sau, tối đa 500 ký tự",
+            "example": "https://example.vn/cccd-sau.jpg",
+            "maxLength": 500
+          },
+          "avatar_url": {
+            "type": "string",
+            "nullable": true,
+            "description": "Địa chỉ ảnh 3x4, tối đa 500 ký tự",
+            "example": "https://example.vn/avatar.jpg",
+            "maxLength": 500
+          },
+          "is_active": {
+            "type": "boolean",
+            "description": "Đang hoạt động (mặc định true); false = ngừng hoạt động, vẫn giữ hồ sơ"
+          }
+        },
+        "required": ["club_id", "full_name", "gender"]
+      },
+      "UpdateAthleteDto": {
+        "type": "object",
+        "properties": {
+          "full_name": {
+            "type": "string",
+            "description": "Họ tên mới, 1–255 ký tự",
+            "example": "Trần Thị Thử",
+            "minLength": 1,
+            "maxLength": 255
+          },
+          "gender": {
+            "type": "string",
+            "description": "Giới tính mới: M (nam) hoặc F (nữ)",
+            "enum": ["M", "F"]
+          },
+          "dob": {
+            "type": "string",
+            "nullable": true,
+            "description": "Ngày sinh mới YYYY-MM-DD; null là xóa ngày sinh",
+            "example": "2008-05-17"
+          },
+          "cccd": {
+            "type": "string",
+            "description": "Số CCCD mới, tối đa 20 ký tự; chuỗi rỗng là xóa số",
+            "example": "001208000001",
+            "maxLength": 20
+          },
+          "cccd_front_url": {
+            "type": "string",
+            "nullable": true,
+            "description": "Địa chỉ ảnh CCCD mặt trước mới; null là xóa ảnh",
+            "example": "https://example.vn/cccd-truoc.jpg",
+            "maxLength": 500
+          },
+          "cccd_back_url": {
+            "type": "string",
+            "nullable": true,
+            "description": "Địa chỉ ảnh CCCD mặt sau mới; null là xóa ảnh",
+            "example": "https://example.vn/cccd-sau.jpg",
+            "maxLength": 500
+          },
+          "avatar_url": {
+            "type": "string",
+            "nullable": true,
+            "description": "Địa chỉ ảnh 3x4 mới; null là xóa ảnh",
+            "example": "https://example.vn/avatar.jpg",
+            "maxLength": 500
+          },
+          "is_active": {
+            "type": "boolean",
+            "description": "Đang hoạt động hay ngừng hoạt động"
+          }
+        }
+      },
+      "CreateDisciplineDto": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "string",
+            "description": "Mã loại hình, 1–50 ký tự, lưu chữ hoa; không trùng loại hình chưa xóa",
+            "example": "NE_WAZA",
+            "minLength": 1,
+            "maxLength": 50
+          },
+          "name": {
+            "type": "string",
+            "description": "Tên tiếng Việt, 1–100 ký tự",
+            "example": "Ne-Waza",
+            "minLength": 1,
+            "maxLength": 100
+          },
+          "short_code": {
+            "type": "string",
+            "description": "Mã ngắn ghép vào mã hạng mục, tối đa 10 ký tự",
+            "example": "NW",
+            "maxLength": 10
+          },
+          "description": {
+            "type": "string",
+            "description": "Mô tả",
+            "example": "Thi đấu thế ngã, khóa siết trên thảm"
+          },
+          "display_order": {
+            "type": "number",
+            "description": "Thứ tự hiển thị, 0–9999 (mặc định 0); nhỏ đứng trước",
+            "example": 1,
+            "minimum": 0,
+            "maximum": 9999
+          },
+          "round_count": {
+            "type": "number",
+            "description": "Số hiệp mỗi trận, 1–5 (mặc định 2)",
+            "example": 2,
+            "minimum": 1,
+            "maximum": 5
+          },
+          "round_seconds": {
+            "type": "number",
+            "description": "Số giây mỗi hiệp, 30–900 (mặc định 180)",
+            "example": 180,
+            "minimum": 30,
+            "maximum": 900
+          },
+          "is_active": {
+            "type": "boolean",
+            "description": "Đang dùng (mặc định true); tắt thì không chọn được khi tạo hạng mục mới"
+          }
+        },
+        "required": ["code", "name"]
+      },
+      "UpdateDisciplineDto": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "string",
+            "description": "Mã loại hình mới, 1–50 ký tự, lưu chữ hoa",
+            "example": "NE_WAZA",
+            "minLength": 1,
+            "maxLength": 50
+          },
+          "name": {
+            "type": "string",
+            "description": "Tên tiếng Việt mới, 1–100 ký tự",
+            "example": "Ne-Waza",
+            "minLength": 1,
+            "maxLength": 100
+          },
+          "short_code": {
+            "type": "string",
+            "description": "Mã ngắn mới, tối đa 10 ký tự",
+            "example": "NW",
+            "maxLength": 10
+          },
+          "description": {
+            "type": "string",
+            "description": "Mô tả mới",
+            "example": "Thi đấu thế ngã, khóa siết trên thảm"
+          },
+          "display_order": {
+            "type": "number",
+            "description": "Thứ tự hiển thị mới, 0–9999",
+            "example": 1,
+            "minimum": 0,
+            "maximum": 9999
+          },
+          "round_count": {
+            "type": "number",
+            "description": "Số hiệp mỗi trận mới, 1–5",
+            "example": 2,
+            "minimum": 1,
+            "maximum": 5
+          },
+          "round_seconds": {
+            "type": "number",
+            "description": "Số giây mỗi hiệp mới, 30–900",
+            "example": 180,
+            "minimum": 30,
+            "maximum": 900
+          },
+          "is_active": {
+            "type": "boolean",
+            "description": "Bật hoặc tắt loại hình (tắt thì không chọn được khi tạo hạng mục mới)"
+          }
+        }
+      },
+      "CreateEventDto": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "description": "Tên giải, 1–255 ký tự; không trùng giải chưa xóa",
+            "example": "Giải Vô địch Jujitsu Quốc gia 2027",
+            "minLength": 1,
+            "maxLength": 255
+          },
+          "start_time": {
+            "type": "string",
+            "description": "Giờ bắt đầu, dạng ISO 8601",
+            "example": "2027-03-14T08:00:00+07:00"
+          },
+          "location_name": {
+            "type": "string",
+            "description": "Tên địa điểm, tối đa 255 ký tự",
+            "example": "Nhà thi đấu Phú Thọ",
+            "maxLength": 255
+          },
+          "location_address": {
+            "type": "string",
+            "description": "Địa chỉ",
+            "example": "1 Lữ Gia, Quận 11, TP.HCM"
+          },
+          "poster_url": {
+            "type": "string",
+            "nullable": true,
+            "description": "Địa chỉ ảnh poster, tối đa 500 ký tự; chưa có endpoint upload nên chỉ lưu chuỗi",
+            "example": "https://example.vn/poster.jpg",
+            "maxLength": 500
+          },
+          "status": {
+            "type": "string",
+            "description": "Trạng thái: UPCOMING (sắp diễn ra, mặc định), LIVE (đang diễn ra), ENDED (đã kết thúc)",
+            "enum": ["UPCOMING", "LIVE", "ENDED"]
+          },
+          "is_public": {
+            "type": "boolean",
+            "description": "Hiện trên trang công khai của fan (mặc định true); false là ẩn"
+          },
+          "registration_open_at": {
+            "type": "string",
+            "nullable": true,
+            "description": "Giờ mở đăng ký, dạng ISO 8601; không gửi hoặc null là không giới hạn",
+            "example": "2027-01-10T08:00:00+07:00"
+          },
+          "registration_close_at": {
+            "type": "string",
+            "nullable": true,
+            "description": "Giờ đóng đăng ký, dạng ISO 8601, phải sau giờ mở; không gửi hoặc null là không giới hạn",
+            "example": "2027-03-10T23:59:00+07:00"
+          }
+        },
+        "required": ["name", "start_time"]
+      },
+      "UpdateEventDto": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "description": "Tên giải mới, 1–255 ký tự",
+            "example": "Giải Vô địch Jujitsu Quốc gia 2027",
+            "minLength": 1,
+            "maxLength": 255
+          },
+          "start_time": {
+            "type": "string",
+            "description": "Giờ bắt đầu mới, dạng ISO 8601",
+            "example": "2027-03-14T08:00:00+07:00"
+          },
+          "location_name": {
+            "type": "string",
+            "description": "Tên địa điểm mới, tối đa 255 ký tự",
+            "example": "Nhà thi đấu Phú Thọ",
+            "maxLength": 255
+          },
+          "location_address": {
+            "type": "string",
+            "description": "Địa chỉ mới",
+            "example": "1 Lữ Gia, Quận 11, TP.HCM"
+          },
+          "poster_url": {
+            "type": "string",
+            "nullable": true,
+            "description": "Địa chỉ ảnh poster mới; null là xóa poster",
+            "example": "https://example.vn/poster.jpg",
+            "maxLength": 500
+          },
+          "status": {
+            "type": "string",
+            "description": "Trạng thái mới: UPCOMING, LIVE hoặc ENDED (ENDED là kết thúc giải)",
+            "enum": ["UPCOMING", "LIVE", "ENDED"]
+          },
+          "is_public": {
+            "type": "boolean",
+            "description": "Hiện (true) hoặc ẩn (false) giải trên trang công khai của fan"
+          },
+          "registration_open_at": {
+            "type": "string",
+            "nullable": true,
+            "description": "Giờ mở đăng ký mới, dạng ISO 8601; null là không giới hạn",
+            "example": "2027-01-10T08:00:00+07:00"
+          },
+          "registration_close_at": {
+            "type": "string",
+            "nullable": true,
+            "description": "Giờ đóng đăng ký mới, dạng ISO 8601, phải sau giờ mở; null là không giới hạn",
+            "example": "2027-03-10T23:59:00+07:00"
+          }
+        }
+      },
+      "BulkCategoryRowDto": {
+        "type": "object",
+        "properties": {
+          "weight_class": {
+            "type": "string",
+            "nullable": true,
+            "description": "Hạng cân dạng chữ: số có thể có dấu + ở đầu (\"60\", \"+94\", \"62.5\"); không gửi hoặc null là không chia cân",
+            "example": "60",
+            "maxLength": 10
+          },
+          "name": {
+            "type": "string",
+            "description": "Tên hạng mục, 1–255 ký tự, không trùng hạng mục khác của giải (không phân biệt hoa thường)",
+            "example": "Ne-Waza Nam 60kg O18",
+            "minLength": 1,
+            "maxLength": 255
+          },
+          "code": {
+            "type": "string",
+            "description": "Mã ngắn hạng mục, tối đa 50 ký tự; không gửi thì để trống",
+            "example": "NWM60",
+            "maxLength": 50
+          }
+        },
+        "required": ["name"]
+      },
+      "BulkCreateCategoriesDto": {
+        "type": "object",
+        "properties": {
+          "discipline_id": {
+            "type": "number",
+            "description": "Id loại hình thi đấu (phải đang bật)",
+            "example": 1,
+            "minimum": 1,
+            "maximum": 2147483647
+          },
+          "gender": {
+            "type": "string",
+            "nullable": true,
+            "description": "Giới tính của cả lô: M, F; không gửi hoặc null là hỗn hợp",
+            "enum": ["M", "F"]
+          },
+          "age_min": {
+            "type": "number",
+            "nullable": true,
+            "description": "Tuổi tối thiểu, 0–120; không gửi hoặc null là không giới hạn",
+            "example": 18,
+            "minimum": 0,
+            "maximum": 120
+          },
+          "age_max": {
+            "type": "number",
+            "nullable": true,
+            "description": "Tuổi tối đa, 0–120, không nhỏ hơn tuổi tối thiểu; không gửi hoặc null là không giới hạn",
+            "example": 35,
+            "minimum": 0,
+            "maximum": 120
+          },
+          "type": {
+            "type": "string",
+            "description": "Hình thức: INDIVIDUAL (cá nhân, mặc định) hoặc TEAM (đồng đội)",
+            "enum": ["INDIVIDUAL", "TEAM"]
+          },
+          "bracket_type": {
+            "type": "string",
+            "description": "Thể thức sơ đồ: SINGLE_ELIMINATION (loại trực tiếp, mặc định) hoặc ROUND_ROBIN (vòng tròn)",
+            "enum": ["SINGLE_ELIMINATION", "ROUND_ROBIN"]
+          },
+          "max_participants": {
+            "type": "number",
+            "nullable": true,
+            "description": "Số VĐV tối đa mỗi hạng mục; không gửi hoặc null là không giới hạn (hiện chỉ lưu, chưa chặn đăng ký)",
+            "example": 16,
+            "minimum": 1
+          },
+          "rows": {
+            "description": "Danh sách dòng, 1–100 dòng",
+            "minItems": 1,
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/BulkCategoryRowDto"
+            }
+          }
+        },
+        "required": ["discipline_id", "rows"]
+      },
+      "UpdateCategoryDto": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "description": "Tên hạng mục mới, 1–255 ký tự, không trùng hạng mục khác của giải",
+            "example": "Ne-Waza Nam 60kg O18",
+            "minLength": 1,
+            "maxLength": 255
+          },
+          "code": {
+            "type": "string",
+            "description": "Mã ngắn mới, tối đa 50 ký tự",
+            "example": "NWM60",
+            "maxLength": 50
+          },
+          "discipline_id": {
+            "type": "number",
+            "description": "Id loại hình mới (đang bật); không đổi được khi hạng mục đã khóa danh sách",
+            "example": 1,
+            "minimum": 1,
+            "maximum": 2147483647
+          },
+          "weight_class": {
+            "type": "string",
+            "nullable": true,
+            "description": "Hạng cân mới, số có thể có dấu + ở đầu (\"60\", \"+94\"); null là không chia cân",
+            "example": "62",
+            "maxLength": 10
+          },
+          "gender": {
+            "type": "string",
+            "nullable": true,
+            "description": "Giới tính mới: M, F; null là hỗn hợp",
+            "enum": ["M", "F"]
+          },
+          "age_min": {
+            "type": "number",
+            "nullable": true,
+            "description": "Tuổi tối thiểu mới, 0–120; null là không giới hạn",
+            "example": 18,
+            "minimum": 0,
+            "maximum": 120
+          },
+          "age_max": {
+            "type": "number",
+            "nullable": true,
+            "description": "Tuổi tối đa mới, 0–120, không nhỏ hơn tuổi tối thiểu; null là không giới hạn",
+            "example": 35,
+            "minimum": 0,
+            "maximum": 120
+          },
+          "type": {
+            "type": "string",
+            "description": "Hình thức mới: INDIVIDUAL hoặc TEAM",
+            "enum": ["INDIVIDUAL", "TEAM"]
+          },
+          "bracket_type": {
+            "type": "string",
+            "description": "Thể thức sơ đồ mới: SINGLE_ELIMINATION hoặc ROUND_ROBIN",
+            "enum": ["SINGLE_ELIMINATION", "ROUND_ROBIN"]
+          },
+          "max_participants": {
+            "type": "number",
+            "nullable": true,
+            "description": "Số VĐV tối đa mới; null là không giới hạn",
+            "example": 16,
+            "minimum": 1
+          }
+        }
+      },
+      "RecordMatchResultDto": {
+        "type": "object",
+        "properties": {
+          "win_corner": {
+            "type": "string",
+            "description": "Góc thắng: RED (đỏ) hoặc BLUE (xanh)",
+            "example": "RED",
+            "enum": ["RED", "BLUE"]
+          },
+          "result_type": {
+            "type": "string",
+            "nullable": true,
+            "description": "Cách thắng: KO, TKO, SUBMISSION, DECISION, WALKOVER; null là chưa ghi",
+            "example": "SUBMISSION",
+            "enum": ["KO", "TKO", "SUBMISSION", "DECISION", "WALKOVER"]
+          },
+          "finish_round": {
+            "type": "number",
+            "nullable": true,
+            "description": "Hiệp kết thúc trận (tính cả hiệp phụ), 1–20; null là chưa ghi",
+            "example": 2,
+            "minimum": 1,
+            "maximum": 20
+          },
+          "finish_time": {
+            "type": "string",
+            "nullable": true,
+            "description": "Thời điểm kết thúc trong hiệp, dạng M:SS hoặc MM:SS; null là chưa ghi",
+            "example": "1:45",
+            "pattern": "^\\d{1,2}:\\d{2}$"
+          },
+          "description": {
+            "type": "string",
+            "nullable": true,
+            "description": "Mô tả cách thắng, tối đa 1000 ký tự; null là để trống",
+            "example": "Khóa tay ở phút cuối hiệp 2",
+            "maxLength": 1000
+          }
+        },
+        "required": ["win_corner"]
+      },
+      "MatchOpeningDto": {
+        "type": "object",
+        "properties": {
+          "matchId": {
+            "type": "number",
+            "description": "Id trận; giới hạn trên là số nguyên lớn nhất Postgres lưu được, vượt quá thì câu SQL báo lỗi.",
+            "minimum": 1,
+            "maximum": 2147483647
+          },
+          "openId": {
+            "type": "string",
+            "description": "Mã lần bắt đầu trận do laptop ở sân tạo, dài 1–64 ký tự (bằng độ dài cột open_id).",
+            "minLength": 1,
+            "maxLength": 64
+          }
+        },
+        "required": ["matchId", "openId"]
+      },
+      "MatchFinishedDto": {
+        "type": "object",
+        "properties": {
+          "matchId": {
+            "type": "number",
+            "description": "Id trận; giới hạn trên là số nguyên lớn nhất Postgres lưu được, vượt quá thì câu SQL báo lỗi.",
+            "minimum": 1,
+            "maximum": 2147483647
+          },
+          "openId": {
+            "type": "string",
+            "description": "Mã lần bắt đầu trận của lần chấm này (laptop sân tạo), dài 1–64 ký tự (bằng độ dài cột open_id).",
+            "minLength": 1,
+            "maxLength": 64
+          },
+          "winCorner": {
+            "type": "string",
+            "description": "Góc thắng: RED (đỏ) hoặc BLUE (xanh); không có hòa.",
+            "enum": ["RED", "BLUE"]
+          },
+          "resultType": {
+            "type": "string",
+            "nullable": true,
+            "description": "Cách thắng: KO, TKO, SUBMISSION, DECISION, WALKOVER; null là không ghi.",
+            "enum": ["KO", "TKO", "SUBMISSION", "DECISION", "WALKOVER"]
+          },
+          "finishRound": {
+            "type": "number",
+            "nullable": true,
+            "description": "Hiệp kết thúc trận (tính cả hiệp phụ), 1–20; null là không ghi.",
+            "minimum": 1,
+            "maximum": 20
+          },
+          "finishTime": {
+            "type": "string",
+            "nullable": true,
+            "description": "Thời điểm kết thúc trong hiệp, dạng M:SS hoặc MM:SS (ví dụ \"1:45\"); null là không ghi.",
+            "pattern": "^\\d{1,2}:\\d{2}$"
+          },
+          "description": {
+            "type": "string",
+            "nullable": true,
+            "description": "Mô tả cách thắng, tối đa 1000 ký tự; null là để trống.",
+            "maxLength": 1000
+          }
+        },
+        "required": [
+          "matchId",
+          "openId",
+          "winCorner",
+          "resultType",
+          "finishRound",
+          "finishTime",
+          "description"
+        ]
+      },
+      "CreateBracketDto": {
+        "type": "object",
+        "properties": {
+          "type": {
+            "type": "string",
+            "description": "Kiểu sơ đồ: SINGLE_ELIMINATION (loại trực tiếp) hoặc ROUND_ROBIN (vòng tròn)",
+            "example": "SINGLE_ELIMINATION",
+            "enum": ["SINGLE_ELIMINATION", "ROUND_ROBIN"]
+          },
+          "avoid_same_club": {
+            "type": "boolean",
+            "description": "true: VĐV cùng CLB gặp nhau muộn nhất có thể (chỉ loại trực tiếp)",
+            "example": true
+          }
+        },
+        "required": ["type", "avoid_same_club"]
+      },
+      "SaveKnockoutSlotsDto": {
+        "type": "object",
+        "properties": {
+          "slots": {
+            "description": "Ô vòng 1 theo thứ tự (cặp i là ô 2i, 2i+1): id hồ sơ đã duyệt hoặc null (BYE); đúng cỡ nhánh, mỗi người một ô",
+            "example": [12, 15, 18, null],
+            "minItems": 2,
+            "type": "array",
+            "items": {
+              "type": "object"
+            }
+          }
+        },
+        "required": ["slots"]
+      },
+      "SwapRoundRobinCornersDto": {
+        "type": "object",
+        "properties": {
+          "match_ids": {
+            "description": "Id các trận vòng tròn của hạng mục, ở trạng thái chờ đấu",
+            "example": [101, 102],
+            "minItems": 1,
+            "type": "array",
+            "items": {
+              "type": "number",
+              "maximum": 2147483647,
+              "minimum": 1
+            }
+          }
+        },
+        "required": ["match_ids"]
+      },
+      "CreateIndividualRegistrationDto": {
+        "type": "object",
+        "properties": {
+          "category_id": {
+            "type": "number",
+            "description": "Id hạng mục cá nhân của giải",
+            "example": 1,
+            "minimum": 1,
+            "maximum": 2147483647
+          },
+          "athlete_id": {
+            "type": "number",
+            "description": "Id VĐV (đang hoạt động)",
+            "example": 1,
+            "minimum": 1,
+            "maximum": 2147483647
+          }
+        },
+        "required": ["category_id", "athlete_id"]
+      },
+      "CreateTeamRegistrationDto": {
+        "type": "object",
+        "properties": {
+          "category_id": {
+            "type": "number",
+            "description": "Id hạng mục đồng đội của giải",
+            "example": 2,
+            "minimum": 1,
+            "maximum": 2147483647
+          },
+          "lead_athlete_id": {
+            "type": "number",
+            "description": "Id VĐV trưởng đội",
+            "example": 1,
+            "minimum": 1,
+            "maximum": 2147483647
+          },
+          "member_athlete_ids": {
+            "description": "Id các VĐV thành viên (không gồm trưởng đội, không trùng nhau), 1–20 người",
+            "example": [2],
+            "minItems": 1,
+            "type": "array",
+            "items": {
+              "type": "number",
+              "maximum": 2147483647,
+              "minimum": 1
+            }
+          }
+        },
+        "required": ["category_id", "lead_athlete_id", "member_athlete_ids"]
+      },
+      "RemoveRegistrationDto": {
+        "type": "object",
+        "properties": {
+          "reason": {
+            "type": "string",
+            "description": "Lý do gỡ, tối đa 255 ký tự; không gửi là gỡ không lý do",
+            "example": "Sai hạng cân",
+            "maxLength": 255
+          }
+        }
+      },
+      "UpdateRegistrationSnapshotDto": {
+        "type": "object",
+        "properties": {
+          "full_name": {
+            "type": "string",
+            "description": "Họ tên, 1–255 ký tự",
+            "example": "Trần Thị Thử",
+            "maxLength": 255
+          },
+          "gender": {
+            "type": "string",
+            "description": "Giới tính: M (nam) hoặc F (nữ)",
+            "enum": ["M", "F"]
+          },
+          "dob": {
+            "type": "string",
+            "nullable": true,
+            "description": "Ngày sinh YYYY-MM-DD; null là xóa ngày sinh",
+            "example": "2008-05-17"
+          },
+          "cccd": {
+            "type": "string",
+            "description": "Số CCCD, tối đa 20 ký tự; chuỗi rỗng là xóa số",
+            "example": "001208000001",
+            "maxLength": 20
+          },
+          "cccd_front_url": {
+            "type": "string",
+            "nullable": true,
+            "description": "Địa chỉ ảnh CCCD mặt trước; null là xóa ảnh",
+            "example": "https://example.vn/cccd-truoc.jpg",
+            "maxLength": 500
+          },
+          "cccd_back_url": {
+            "type": "string",
+            "nullable": true,
+            "description": "Địa chỉ ảnh CCCD mặt sau; null là xóa ảnh",
+            "example": "https://example.vn/cccd-sau.jpg",
+            "maxLength": 500
+          },
+          "avatar_url": {
+            "type": "string",
+            "nullable": true,
+            "description": "Địa chỉ ảnh 3x4; null là xóa ảnh",
+            "example": "https://example.vn/avatar.jpg",
+            "maxLength": 500
+          }
+        },
+        "required": ["full_name"]
+      },
+      "MedalAdjustmentRowDto": {
+        "type": "object",
+        "properties": {
+          "registration_id": {
+            "type": "number",
+            "description": "Id hồ sơ đăng ký của VĐV trong hạng mục",
+            "example": 42,
+            "minimum": 1,
+            "maximum": 2147483647
+          },
+          "eligible": {
+            "type": "boolean",
+            "description": "false: không xét huy chương, ô huy chương của VĐV để trống",
+            "example": true
+          },
+          "btc_points": {
+            "type": "number",
+            "nullable": true,
+            "description": "Điểm BTC để xếp lại hạng nội dung vòng tròn; null là theo kết quả thi đấu",
+            "example": 12,
+            "minimum": 0,
+            "maximum": 9999
+          },
+          "decision": {
+            "type": "string",
+            "nullable": true,
+            "description": "NONE: không trao huy chương; WAIVED: miễn trừ quy định bỏ cuộc; null: theo kết quả thi đấu",
+            "enum": ["NONE", "WAIVED"]
+          }
+        },
+        "required": ["registration_id", "eligible", "btc_points", "decision"]
+      },
+      "SaveMedalAdjustmentsDto": {
+        "type": "object",
+        "properties": {
+          "rows": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/MedalAdjustmentRowDto"
+            }
+          }
+        },
+        "required": ["rows"]
+      },
+      "ScheduleDayDto": {
+        "type": "object",
+        "properties": {
+          "day": {
+            "type": "number",
+            "description": "Ngày thứ mấy của giải, từ 1",
+            "example": 1,
+            "minimum": 1,
+            "maximum": 30
+          },
+          "date": {
+            "type": "string",
+            "description": "Ngày lịch dạng YYYY-MM-DD",
+            "example": "2026-12-20",
+            "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+          }
+        },
+        "required": ["day", "date"]
+      },
+      "ScheduleSlotDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "number",
+            "nullable": true,
+            "description": "Id sàn đã có; không gửi hoặc null là sàn mới",
+            "example": 5,
+            "minimum": 1,
+            "maximum": 2147483647
+          },
+          "name": {
+            "type": "string",
+            "description": "Tên sàn",
+            "example": "Sàn 1",
+            "maxLength": 50
+          },
+          "day": {
+            "type": "number",
+            "description": "Ngày thi đấu của sàn, phải có trong `days`",
+            "example": 1,
+            "minimum": 1,
+            "maximum": 30
+          },
+          "start_time": {
+            "type": "string",
+            "description": "Giờ bắt đầu HH:MM",
+            "example": "08:00",
+            "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$"
+          },
+          "match_minutes": {
+            "type": "number",
+            "description": "Phút dự kiến mỗi trận, 1–120",
+            "example": 6,
+            "minimum": 1,
+            "maximum": 120
+          },
+          "rest_minutes": {
+            "type": "number",
+            "description": "Phút nghỉ giữa hai trận liên tiếp, 0–120",
+            "example": 2,
+            "minimum": 0,
+            "maximum": 120
+          },
+          "delay_minutes": {
+            "type": "number",
+            "description": "Phút trễ cộng vào giờ bắt đầu, 0–600",
+            "example": 0,
+            "minimum": 0,
+            "maximum": 600
+          },
+          "max_matches": {
+            "type": "number",
+            "nullable": true,
+            "description": "Số trận tối đa, 1–500; không gửi hoặc null là không giới hạn",
+            "example": 40,
+            "minimum": 1,
+            "maximum": 500
+          },
+          "display_order": {
+            "type": "number",
+            "description": "Thứ tự hiển thị trong ngày, 0–100, nhỏ đứng trước",
+            "example": 0,
+            "minimum": 0,
+            "maximum": 100
+          },
+          "queue": {
+            "description": "Id trận theo thứ tự trong hàng chờ nháp",
+            "example": [101, 102],
+            "type": "array",
+            "items": {
+              "type": "number",
+              "maximum": 2147483647,
+              "minimum": 1
+            }
+          }
+        },
+        "required": [
+          "name",
+          "day",
+          "start_time",
+          "match_minutes",
+          "rest_minutes",
+          "delay_minutes",
+          "display_order",
+          "queue"
+        ]
+      },
+      "SaveScheduleDto": {
+        "type": "object",
+        "properties": {
+          "days": {
+            "description": "Các ngày thi đấu; ngày không có sàn nào thì không lưu",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ScheduleDayDto"
+            }
+          },
+          "slots": {
+            "description": "Các sàn của mọi ngày",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ScheduleSlotDto"
+            }
+          }
+        },
+        "required": ["days", "slots"]
+      },
+      "PublishScheduleDto": {
+        "type": "object",
+        "properties": {
+          "board": {
+            "description": "Bảng xếp sàn, như body của PUT schedule (bắt buộc)",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/SaveScheduleDto"
+              }
+            ]
+          },
+          "scope": {
+            "type": "string",
+            "description": "Phạm vi công bố: day (một ngày) hoặc all (cả giải)",
+            "example": "day",
+            "enum": ["day", "all"]
+          },
+          "day": {
+            "type": "number",
+            "description": "Ngày công bố khi scope = day (phải có trong board.days); scope = all thì bỏ qua",
+            "example": 1,
+            "minimum": 1,
+            "maximum": 30
+          }
+        },
+        "required": ["board", "scope", "day"]
+      },
+      "DayPackageQueryDto": {
+        "type": "object",
+        "properties": {
+          "eventId": {
+            "type": "number",
+            "description": "Id giải; giới hạn trên là số nguyên lớn nhất Postgres lưu được, vượt quá thì câu SQL báo lỗi.",
+            "minimum": 1,
+            "maximum": 2147483647
+          },
+          "day": {
+            "type": "number",
+            "description": "Số thứ tự ngày thi đấu (1, 2…). Cận trên 366 chỉ chặn số vô lý; ngày không có sàn (ví dụ 99) vẫn qua đây để service\ntrả DAY_NOT_FOUND, đúng lỗi scoring chờ.",
+            "minimum": 1,
+            "maximum": 366
+          }
+        },
+        "required": ["eventId", "day"]
+      },
+      "CreateRefereeDto": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "description": "Họ tên, 1–255 ký tự",
+            "example": "Nguyễn Văn Trọng",
+            "minLength": 1,
+            "maxLength": 255
+          },
+          "level": {
+            "type": "string",
+            "description": "Hạng trọng tài, tối đa 50 ký tự; không gửi thì lưu chuỗi rỗng",
+            "example": "Quốc gia",
+            "maxLength": 50
+          },
+          "nationality": {
+            "type": "string",
+            "description": "Quốc tịch, tối đa 50 ký tự; không gửi thì lưu chuỗi rỗng",
+            "example": "Việt Nam",
+            "maxLength": 50
+          },
+          "birth_year": {
+            "type": "number",
+            "nullable": true,
+            "description": "Năm sinh (từ 1900 đến năm nay); null hoặc không gửi là chưa có",
+            "example": 1985,
+            "minimum": 1900,
+            "maximum": 2026
+          },
+          "club_id": {
+            "type": "number",
+            "nullable": true,
+            "description": "Id CLB (đơn vị) của trọng tài; null hoặc không gửi là chưa có đơn vị",
+            "example": 3,
+            "minimum": 1,
+            "maximum": 2147483647
+          }
+        },
+        "required": ["name"]
+      },
+      "UpdateRefereeDto": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "description": "Họ tên mới, 1–255 ký tự",
+            "example": "Nguyễn Văn Trọng",
+            "minLength": 1,
+            "maxLength": 255
+          },
+          "level": {
+            "type": "string",
+            "description": "Hạng trọng tài, tối đa 50 ký tự; chuỗi rỗng là chưa có",
+            "example": "Quốc tế",
+            "maxLength": 50
+          },
+          "nationality": {
+            "type": "string",
+            "description": "Quốc tịch, tối đa 50 ký tự; chuỗi rỗng là chưa có",
+            "example": "Việt Nam",
+            "maxLength": 50
+          },
+          "birth_year": {
+            "type": "number",
+            "nullable": true,
+            "description": "Năm sinh (từ 1900 đến năm nay); null là xóa",
+            "example": 1985,
+            "minimum": 1900,
+            "maximum": 2026
+          },
+          "club_id": {
+            "type": "number",
+            "nullable": true,
+            "description": "Id CLB (đơn vị) mới; null là bỏ đơn vị",
+            "example": 3,
+            "minimum": 1,
+            "maximum": 2147483647
+          }
+        }
+      },
+      "EventRefereePickDto": {
+        "type": "object",
+        "properties": {
+          "referee_id": {
+            "type": "number",
+            "description": "Id hồ sơ trọng tài trong hệ thống",
+            "example": 7,
+            "minimum": 1,
+            "maximum": 2147483647
+          },
+          "is_neutral": {
+            "type": "boolean",
+            "description": "Trọng tài trung lập; không gửi là false",
+            "example": false
+          },
+          "note": {
+            "type": "string",
+            "description": "Ghi chú, tối đa 255 ký tự; không gửi là chuỗi rỗng",
+            "example": "Chỉ trực ngày 2",
+            "maxLength": 255
+          }
+        },
+        "required": ["referee_id"]
+      },
+      "AddEventRefereesDto": {
+        "type": "object",
+        "properties": {
+          "picks": {
+            "description": "Các hồ sơ cần thêm, 1–100 phần tử",
+            "minItems": 1,
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/EventRefereePickDto"
+            }
+          }
+        },
+        "required": ["picks"]
+      },
+      "UpdateEventRefereeDto": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "description": "Họ tên dùng trong giải, 1–255 ký tự",
+            "example": "Nguyễn Văn Trọng",
+            "minLength": 1,
+            "maxLength": 255
+          },
+          "level": {
+            "type": "string",
+            "description": "Hạng trọng tài, tối đa 50 ký tự",
+            "example": "Quốc gia",
+            "maxLength": 50
+          },
+          "nationality": {
+            "type": "string",
+            "description": "Quốc tịch, tối đa 50 ký tự",
+            "example": "Việt Nam",
+            "maxLength": 50
+          },
+          "club_id": {
+            "type": "number",
+            "nullable": true,
+            "description": "Id CLB (đơn vị) dùng trong giải; null để bỏ đơn vị",
+            "example": 3,
+            "minimum": 1,
+            "maximum": 2147483647
+          },
+          "is_neutral": {
+            "type": "boolean",
+            "description": "Trọng tài trung lập",
+            "example": true
+          },
+          "note": {
+            "type": "string",
+            "description": "Ghi chú, tối đa 255 ký tự",
+            "example": "Chỉ trực ngày 2",
+            "maxLength": 255
+          }
+        }
+      },
+      "DrawJudgesDto": {
+        "type": "object",
+        "properties": {
+          "referee_id": {
+            "type": "number",
+            "description": "Trọng tài đài BTC đã chọn (id trọng tài của giải)",
+            "example": 4,
+            "minimum": 1,
+            "maximum": 2147483647
+          }
+        },
+        "required": ["referee_id"]
+      },
+      "CreateVideoDto": {
+        "type": "object",
+        "properties": {
+          "url": {
+            "type": "string",
+            "description": "Link YouTube, dạng https://www.youtube.com/watch?v=... hoặc https://youtu.be/...",
+            "example": "https://www.youtube.com/watch?v=dQw4w9WgXcQ",
+            "maxLength": 500
+          },
+          "title": {
+            "type": "string",
+            "description": "Tiêu đề, 1–255 ký tự",
+            "example": "Highlight chung kết hạng 62kg",
+            "minLength": 1,
+            "maxLength": 255
+          },
+          "category": {
+            "type": "string",
+            "description": "Nhóm video, tối đa 50 ký tự; không gửi thì lưu chuỗi rỗng",
+            "example": "Highlight",
+            "maxLength": 50
+          },
+          "display_order": {
+            "type": "number",
+            "description": "Thứ tự hiển thị (nhỏ trước), 0–100000; không gửi là 0",
+            "example": 1,
+            "minimum": 0,
+            "maximum": 100000
+          },
+          "is_featured": {
+            "type": "boolean",
+            "description": "Video nổi bật; không gửi là false",
+            "example": false
+          },
+          "is_active": {
+            "type": "boolean",
+            "description": "Đang hiện trên app; không gửi là true",
+            "example": true
+          },
+          "event_id": {
+            "type": "number",
+            "nullable": true,
+            "description": "Id giải gắn với video; null hoặc không gửi là không gắn",
+            "example": 9,
+            "minimum": 1,
+            "maximum": 2147483647
+          },
+          "athlete_id": {
+            "type": "number",
+            "nullable": true,
+            "description": "Id VĐV gắn với video; null hoặc không gửi là không gắn",
+            "example": 12,
+            "minimum": 1,
+            "maximum": 2147483647
+          },
+          "match_id": {
+            "type": "string",
+            "nullable": true,
+            "description": "Id trận gắn với video (chưa kiểm tra vì BE chưa có module trận); null hoặc không gửi là không gắn",
+            "example": "m_17",
+            "minLength": 1,
+            "maxLength": 50
+          }
+        },
+        "required": ["url", "title"]
+      },
+      "UpdateVideoDto": {
+        "type": "object",
+        "properties": {
+          "url": {
+            "type": "string",
+            "description": "Link YouTube mới",
+            "example": "https://youtu.be/dQw4w9WgXcQ",
+            "maxLength": 500
+          },
+          "title": {
+            "type": "string",
+            "description": "Tiêu đề mới, 1–255 ký tự",
+            "example": "Highlight chung kết hạng 62kg",
+            "minLength": 1,
+            "maxLength": 255
+          },
+          "category": {
+            "type": "string",
+            "description": "Nhóm video, tối đa 50 ký tự; chuỗi rỗng là chưa phân nhóm",
+            "example": "Phỏng vấn",
+            "maxLength": 50
+          },
+          "display_order": {
+            "type": "number",
+            "description": "Thứ tự hiển thị (nhỏ trước), 0–100000",
+            "example": 2,
+            "minimum": 0,
+            "maximum": 100000
+          },
+          "is_featured": {
+            "type": "boolean",
+            "description": "Video nổi bật",
+            "example": true
+          },
+          "is_active": {
+            "type": "boolean",
+            "description": "Đang hiện trên app",
+            "example": false
+          },
+          "event_id": {
+            "type": "number",
+            "nullable": true,
+            "description": "Id giải gắn với video; null là bỏ liên kết",
+            "example": 9,
+            "minimum": 1,
+            "maximum": 2147483647
+          },
+          "athlete_id": {
+            "type": "number",
+            "nullable": true,
+            "description": "Id VĐV gắn với video; null là bỏ liên kết",
+            "example": 12,
+            "minimum": 1,
+            "maximum": 2147483647
+          },
+          "match_id": {
+            "type": "string",
+            "nullable": true,
+            "description": "Id trận gắn với video; null là bỏ liên kết",
+            "example": "m_17",
+            "minLength": 1,
+            "maxLength": 50
+          }
+        }
+      },
+      "CreateUploadSignatureDto": {
+        "type": "object",
+        "properties": {
+          "kind": {
+            "type": "string",
+            "description": "Loại ảnh: event_poster, announcement, athlete_avatar, athlete_cccd, product, pro_event_poster, pro_fighter_photo",
+            "example": "event_poster",
+            "enum": [
+              "event_poster",
+              "announcement",
+              "athlete_avatar",
+              "athlete_cccd",
+              "product",
+              "pro_event_poster",
+              "pro_fighter_photo"
+            ]
+          }
+        },
+        "required": ["kind"]
+      },
+      "SaveProLeagueDto": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "description": "Tên hệ thống giải",
+            "example": "VIMMA Pro League",
+            "minLength": 1,
+            "maxLength": 255
+          },
+          "kind": {
+            "description": "Loại: PRO_EVENT, PRO_ROAD, AMATEUR_MULTI, AMATEUR_REGION",
+            "example": "PRO_EVENT",
+            "enum": [
+              "PRO_EVENT",
+              "PRO_ROAD",
+              "AMATEUR_MULTI",
+              "AMATEUR_REGION"
+            ],
+            "type": "string"
+          },
+          "season": {
+            "type": "string",
+            "description": "Mùa giải",
+            "example": "Mùa 2026",
+            "minLength": 1,
+            "maxLength": 50
+          },
+          "is_active": {
+            "type": "boolean",
+            "description": "Đang hoạt động"
+          }
+        },
+        "required": ["name", "kind", "season", "is_active"]
+      },
+      "SaveProFighterDto": {
+        "type": "object",
+        "properties": {
+          "full_name": {
+            "type": "string",
+            "description": "Họ tên",
+            "example": "Trần Văn Nam",
+            "minLength": 1,
+            "maxLength": 255
+          },
+          "nickname": {
+            "type": "string",
+            "nullable": true,
+            "description": "Biệt danh; null = không có",
+            "example": "The Python",
+            "maxLength": 50
+          },
+          "division": {
+            "type": "string",
+            "description": "Hạng cân",
+            "example": "66kg",
+            "minLength": 1,
+            "maxLength": 50
+          },
+          "unit": {
+            "type": "string",
+            "description": "Đơn vị viết tắt",
+            "example": "HCM",
+            "minLength": 1,
+            "maxLength": 50
+          },
+          "corner": {
+            "description": "Màu thẻ: RED hoặc BLUE",
+            "example": "RED",
+            "enum": ["RED", "BLUE"],
+            "type": "string"
+          },
+          "rank": {
+            "type": "number",
+            "nullable": true,
+            "description": "Hạng hiện tại; null = chưa xếp hạng",
+            "example": 1,
+            "minimum": 1,
+            "maximum": 999
+          },
+          "win": {
+            "type": "number",
+            "description": "Tổng số trận thắng",
+            "example": 12,
+            "minimum": 0,
+            "maximum": 999
+          },
+          "loss": {
+            "type": "number",
+            "description": "Tổng số trận thua",
+            "example": 2,
+            "minimum": 0,
+            "maximum": 999
+          },
+          "draw": {
+            "type": "number",
+            "description": "Tổng số trận hòa",
+            "example": 0,
+            "minimum": 0,
+            "maximum": 999
+          },
+          "is_active": {
+            "type": "boolean",
+            "description": "Đang thi đấu"
+          },
+          "photo_url": {
+            "type": "string",
+            "nullable": true,
+            "description": "URL ảnh võ sĩ, tối đa 500 ký tự; không gửi = giữ ảnh cũ, null = gỡ ảnh",
+            "example": "https://res.cloudinary.com/demo/image/upload/v1/vimma/pro/fighters/nam.jpg",
+            "maxLength": 500
+          }
+        },
+        "required": [
+          "full_name",
+          "nickname",
+          "division",
+          "unit",
+          "corner",
+          "rank",
+          "win",
+          "loss",
+          "draw",
+          "is_active"
+        ]
+      },
+      "SaveProEventDto": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "description": "Tên event",
+            "example": "VIMMA Fight Night 12",
+            "minLength": 1,
+            "maxLength": 255
+          },
+          "league_id": {
+            "type": "number",
+            "description": "Id hệ thống giải",
+            "example": 1,
+            "minimum": 1
+          },
+          "start": {
+            "type": "string",
+            "description": "Giờ bắt đầu theo giờ Việt Nam, dạng YYYY-MM-DDTHH:mm",
+            "example": "2026-12-05T19:00"
+          },
+          "venue": {
+            "type": "string",
+            "description": "Địa điểm",
+            "example": "NTĐ Quần Ngựa",
+            "minLength": 1,
+            "maxLength": 255
+          },
+          "status": {
+            "description": "Trạng thái: UPCOMING, LIVE, ENDED",
+            "example": "UPCOMING",
+            "enum": ["UPCOMING", "LIVE", "ENDED"],
+            "type": "string"
+          },
+          "poster_url": {
+            "type": "string",
+            "nullable": true,
+            "description": "URL ảnh poster, tối đa 500 ký tự; không gửi = giữ ảnh cũ, null = gỡ ảnh",
+            "example": "https://res.cloudinary.com/demo/image/upload/v1/vimma/pro/events/poster.jpg",
+            "maxLength": 500
+          }
+        },
+        "required": ["name", "league_id", "start", "venue", "status"]
+      },
+      "AddProBoutDto": {
+        "type": "object",
+        "properties": {
+          "red_fighter_id": {
+            "type": "number",
+            "description": "Id võ sĩ góc đỏ",
+            "example": 1,
+            "minimum": 1
+          },
+          "blue_fighter_id": {
+            "type": "number",
+            "description": "Id võ sĩ góc xanh",
+            "example": 2,
+            "minimum": 1
+          },
+          "main_event": {
+            "type": "boolean",
+            "description": "Là main event (đứng cuối thẻ; main event cũ thành trận thường)"
+          }
+        },
+        "required": ["red_fighter_id", "blue_fighter_id", "main_event"]
+      },
+      "MoveProBoutDto": {
+        "type": "object",
+        "properties": {}
+      },
+      "SetProBoutResultDto": {
+        "type": "object",
+        "properties": {
+          "winner": {
+            "type": "string",
+            "nullable": true,
+            "description": "Góc thắng: RED, BLUE, DRAW; null = xóa kết quả",
+            "example": "RED",
+            "enum": ["RED", "BLUE", "DRAW"]
+          },
+          "method": {
+            "type": "string",
+            "nullable": true,
+            "description": "Hình thức: DECISION, SUBMISSION, KO, TKO, DRAW; null = xóa kết quả",
+            "example": "SUBMISSION",
+            "enum": ["DECISION", "SUBMISSION", "KO", "TKO", "DRAW"]
+          }
+        },
+        "required": ["winner", "method"]
+      },
+      "CreateProRankTableDto": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "string",
+            "description": "Mã bảng, lưu chữ hoa",
+            "example": "NWM66",
+            "minLength": 1,
+            "maxLength": 50
+          },
+          "label": {
+            "type": "string",
+            "description": "Tên bảng",
+            "example": "Ne-Waza Nam 66kg",
+            "minLength": 1,
+            "maxLength": 255
+          }
+        },
+        "required": ["code", "label"]
+      },
+      "PublishProRankTableDto": {
+        "type": "object",
+        "properties": {
+          "published": {
+            "type": "boolean",
+            "description": "true = công khai, false = gỡ"
+          }
+        },
+        "required": ["published"]
+      },
+      "SetProRankPointsDto": {
+        "type": "object",
+        "properties": {
+          "points": {
+            "type": "number",
+            "description": "Điểm, số nguyên không âm",
+            "example": 1840,
+            "minimum": 0,
+            "maximum": 1000000
+          }
+        },
+        "required": ["points"]
+      },
+      "AddProRankRowDto": {
+        "type": "object",
+        "properties": {
+          "fighter_id": {
+            "type": "number",
+            "description": "Id võ sĩ PRO",
+            "example": 1,
+            "minimum": 1
+          }
+        },
+        "required": ["fighter_id"]
+      },
+      "CreateAnnouncementDto": {
+        "type": "object",
+        "properties": {
+          "type": {
+            "type": "string",
+            "description": "Loại: SCHEDULE (lịch hoạt động), RESULT (kết quả), GENERAL (chung, mặc định), RULE (điều lệ)",
+            "enum": ["SCHEDULE", "RESULT", "GENERAL", "RULE"]
+          },
+          "title": {
+            "type": "string",
+            "description": "Tiêu đề, 1–200 ký tự; cũng là tiêu đề của thông báo đẩy",
+            "example": "Lịch cân ngày 14/03",
+            "minLength": 1,
+            "maxLength": 200
+          },
+          "body": {
+            "type": "string",
+            "description": "Nội dung chữ, tối đa 5000 ký tự; để trống được nếu có ảnh",
+            "example": "VĐV có mặt ở khu cân từ 7h00, mang CCCD.",
+            "maxLength": 5000
+          },
+          "image_url": {
+            "type": "string",
+            "nullable": true,
+            "description": "Địa chỉ ảnh minh họa, tối đa 500 ký tự; null là không có ảnh",
+            "example": "https://example.vn/lich-can.jpg",
+            "maxLength": 500
+          },
+          "is_visible": {
+            "type": "boolean",
+            "description": "Hiện cho fan ngay (mặc định true); false là lưu ẩn"
+          },
+          "position": {
+            "type": "number",
+            "description": "Vị trí hiển thị tính từ 1; không gửi thì xếp cuối danh sách",
+            "example": 1,
+            "minimum": 1,
+            "maximum": 2147483647
+          },
+          "send_push": {
+            "type": "boolean",
+            "description": "true = gửi thông báo đẩy tới người theo dõi giải ngay sau khi lưu (thông báo phải đang hiện, giải phải công khai)"
+          }
+        },
+        "required": ["title"]
+      },
+      "UpdateAnnouncementDto": {
+        "type": "object",
+        "properties": {
+          "type": {
+            "type": "string",
+            "description": "Loại mới: SCHEDULE, RESULT, GENERAL, RULE",
+            "enum": ["SCHEDULE", "RESULT", "GENERAL", "RULE"]
+          },
+          "title": {
+            "type": "string",
+            "description": "Tiêu đề mới, 1–200 ký tự",
+            "example": "Lịch cân ngày 14/03 (đã đổi giờ)",
+            "minLength": 1,
+            "maxLength": 200
+          },
+          "body": {
+            "type": "string",
+            "description": "Nội dung chữ mới, tối đa 5000 ký tự",
+            "maxLength": 5000
+          },
+          "image_url": {
+            "type": "string",
+            "nullable": true,
+            "description": "Địa chỉ ảnh mới; null là gỡ ảnh",
+            "maxLength": 500
+          },
+          "is_visible": {
+            "type": "boolean",
+            "description": "true = hiện cho fan, false = ẩn"
+          },
+          "position": {
+            "type": "number",
+            "description": "Vị trí hiển thị mới tính từ 1 (lớn hơn số thông báo thì xếp cuối)",
+            "example": 2,
+            "minimum": 1,
+            "maximum": 2147483647
+          }
+        }
+      },
+      "WeighEntryChangeDto": {
+        "type": "object",
+        "properties": {
+          "registration_id": {
+            "type": "number",
+            "description": "Id hồ sơ đăng ký (entry_id của góc trong màn cân)",
+            "example": 42,
+            "minimum": 1,
+            "maximum": 2147483647
+          },
+          "weigh_time": {
+            "type": "string",
+            "nullable": true,
+            "description": "Giờ cân HH:MM; null là xóa",
+            "example": "07:35"
+          },
+          "weight_kg": {
+            "type": "number",
+            "nullable": true,
+            "description": "Số cân thực (kg, tối đa 2 số thập phân, lớn hơn 0); null là xóa",
+            "example": 59.8,
+            "minimum": 0.01,
+            "maximum": 999.99
+          },
+          "status": {
+            "type": "string",
+            "nullable": true,
+            "description": "Kết quả cân: PASS (đạt) hoặc FAIL (rớt cân); null là xóa phán quyết",
+            "example": "PASS",
+            "enum": ["PASS", "FAIL"]
+          }
+        },
+        "required": ["registration_id"]
+      },
+      "SaveWeighEntriesDto": {
+        "type": "object",
+        "properties": {
+          "entries": {
+            "description": "Các dòng cân cần ghi, 1–500 dòng, mỗi hồ sơ một dòng",
+            "minItems": 1,
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/WeighEntryChangeDto"
+            }
+          }
+        },
+        "required": ["entries"]
+      }
+    }
+  },
+  "security": [
+    {
+      "bearer": []
+    }
+  ]
+}
