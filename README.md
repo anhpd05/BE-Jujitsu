@@ -169,6 +169,16 @@ Tệp OpenAPI của từng service nằm ở `openapi/` (`identity.json`, `compe
 xuất từ spec service tự sinh. Đổi route thì xuất lại khi hệ thống đang chạy: `node scripts/export-openapi.mjs`.
 Lỗi nghiệp vụ (4xx) của endpoint khai bằng `@ApiResponse` ngay trên route, ví dụ đặt đơn trả 409 `OUT_OF_STOCK`.
 
+Postman: `postman/ViJJ.postman_collection.json` (20 request qua gateway, mỗi request có test) và environment
+`postman/local.postman_environment.json`. Gồm ca thành công và lỗi nghiệp vụ: trùng email 409, sai mật khẩu 401, trùng
+tên CLB 409, thiếu `Idempotency-Key` 400, giỏ trống 400, vượt tồn kho 409, gửi lại cùng key trả đơn cũ, token sai bị
+gateway chặn 401. Mỗi lần chạy tự tạo dữ liệu mới, chạy lại nhiều lần được:
+
+```bash
+docker compose up -d
+npx newman run postman/ViJJ.postman_collection.json -e postman/local.postman_environment.json
+```
+
 Một trang xem API của cả dự án, có ô chọn service (identity, competition, commerce):
 
 | Chạy ở đâu                                                                    | Địa chỉ                             |
