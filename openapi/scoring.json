@@ -220,7 +220,7 @@
             "description": "MATCH_ALREADY_FINISHED hoặc STALE_OPEN_ID: trận đã xong hoặc mã mở trận cũ"
           },
           "503": {
-            "description": "COMPETITION_UNAVAILABLE: competition không trả lời, sân gửi lại"
+            "description": "COMPETITION_UNAVAILABLE (competition không trả lời) hoặc COMPETITION_CIRCUIT_OPEN (mạch đang mở, từ chối ngay); sân gửi lại"
           },
           "504": {
             "description": "COMPETITION_TIMEOUT: competition quá 3 giây, sân gửi lại"

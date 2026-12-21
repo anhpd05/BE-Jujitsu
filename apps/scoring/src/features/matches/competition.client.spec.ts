@@ -87,6 +87,51 @@ describe('CompetitionClient', () => {
     });
   });
 
+  describe('circuit breaker S1', () => {
+    // Client riêng cho từng test để trạng thái mạch không dính sang test khác.
+    const fresh = () =>
+      new CompetitionClient(
+        tcp as unknown as ClientProxy,
+        rmq as unknown as ClientProxy,
+      );
+    const refused = () =>
+      throwError(() =>
+        Object.assign(new Error('connect ECONNREFUSED'), {
+          code: 'ECONNREFUSED',
+        }),
+      );
+
+    it('5 lần competition sập liên tiếp → lần 6 trả 503 COMPETITION_CIRCUIT_OPEN ngay, không gọi TCP', async () => {
+      jest.spyOn(Logger.prototype, 'warn').mockImplementation(() => undefined);
+      const c = fresh();
+      tcp.send.mockImplementation(refused);
+      for (let i = 0; i < 5; i++) {
+        await expect(
+          c.start({ matchId: 1, openId: 'a' }),
+        ).rejects.toMatchObject({ message: 'COMPETITION_UNAVAILABLE' });
+      }
+      await expect(c.start({ matchId: 1, openId: 'a' })).rejects.toMatchObject({
+        status: 503,
+        message: 'COMPETITION_CIRCUIT_OPEN',
+      });
+      expect(tcp.send).toHaveBeenCalledTimes(5);
+      expect(Logger.prototype.warn).toHaveBeenCalledTimes(1);
+    });
+
+    it('lỗi nghiệp vụ lặp lại không mở mạch', async () => {
+      const c = fresh();
+      tcp.send.mockReturnValue(
+        throwError(() => ({ code: 'MATCH_IS_BYE', status: 409 })),
+      );
+      for (let i = 0; i < 6; i++) {
+        await expect(
+          c.start({ matchId: 1, openId: 'a' }),
+        ).rejects.toMatchObject({ status: 409 });
+      }
+      expect(tcp.send).toHaveBeenCalledTimes(6);
+    });
+  });
+
   describe('start', () => {
     it('trả đúng reply của competition', async () => {
       const reply = { matchId: 1, status: 'FIGHTING', openId: 'a' };

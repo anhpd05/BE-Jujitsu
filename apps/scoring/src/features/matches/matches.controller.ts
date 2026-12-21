@@ -50,7 +50,7 @@ export class VenueMatchesController {
   @ApiResponse({
     status: 503,
     description:
-      'COMPETITION_UNAVAILABLE: competition không trả lời, sân gửi lại',
+      'COMPETITION_UNAVAILABLE (competition không trả lời) hoặc COMPETITION_CIRCUIT_OPEN (mạch đang mở, từ chối ngay); sân gửi lại',
   })
   @ApiResponse({
     status: 504,

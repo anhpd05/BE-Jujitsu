@@ -2,6 +2,7 @@ import {
   BadGatewayException,
   GatewayTimeoutException,
   HttpException,
+  HttpStatus,
   Inject,
   Injectable,
   Logger,
@@ -22,10 +23,13 @@ import type {
   IMatchOpeningRequest,
 } from '@org/messaging/scoring-competition.contract';
 import { lastValueFrom, timeout, TimeoutError } from 'rxjs';
+import { CircuitBreaker, CircuitOpenError } from '../../common/circuit-breaker';
 import {
   COMPETITION_RMQ,
   COMPETITION_TCP,
   E1_CONFIRM_TIMEOUT_MS,
+  S1_BREAKER_OPEN_MS,
+  S1_BREAKER_THRESHOLD,
   S1_TIMEOUT_MS,
 } from '../../common/constants';
 
@@ -33,6 +37,10 @@ import {
 @Injectable()
 export class CompetitionClient {
   private readonly logger = new Logger(CompetitionClient.name);
+  private readonly breaker = new CircuitBreaker(
+    S1_BREAKER_THRESHOLD,
+    S1_BREAKER_OPEN_MS,
+  );
 
   constructor(
     @Inject(COMPETITION_TCP) private readonly tcp: ClientProxy,
@@ -79,13 +87,29 @@ export class CompetitionClient {
     }
   }
 
-  // Gửi một lệnh S1 và chờ tối đa S1_TIMEOUT_MS; lỗi nào cũng đổi sang lỗi HTTP cho sân.
-  private call<T>(pattern: string, data: object): Promise<T> {
-    return lastValueFrom(
-      this.tcp.send<T>(pattern, data).pipe(timeout(S1_TIMEOUT_MS)),
-    ).catch((error: unknown) => {
-      throw toHttpError(error);
-    });
+  // Gửi một lệnh S1 qua circuit breaker, chờ tối đa S1_TIMEOUT_MS; lỗi nào cũng đổi sang lỗi HTTP cho sân.
+  // Mạch mở → 503 COMPETITION_CIRCUIT_OPEN ngay, không gọi competition; sân gửi lại như mọi 503 khác.
+  private async call<T>(pattern: string, data: object): Promise<T> {
+    const wasOpen = this.breaker.isOpen();
+    try {
+      return await this.breaker.run(
+        () =>
+          lastValueFrom(
+            this.tcp.send<T>(pattern, data).pipe(timeout(S1_TIMEOUT_MS)),
+          ).catch((error: unknown) => {
+            throw toHttpError(error);
+          }),
+        isOutage,
+      );
+    } catch (error) {
+      if (error instanceof CircuitOpenError)
+        throw new ServiceUnavailableException('COMPETITION_CIRCUIT_OPEN');
+      if (!wasOpen && this.breaker.isOpen())
+        this.logger.warn(
+          `S1: competition lỗi ${S1_BREAKER_THRESHOLD} lần liên tiếp, mở mạch ${S1_BREAKER_OPEN_MS / 1000} giây`,
+        );
+      throw error;
+    }
   }
 }
 
@@ -113,6 +137,13 @@ export function toHttpError(error: unknown): HttpException {
   }
   return new ServiceUnavailableException('COMPETITION_UNAVAILABLE');
 }
+
+// Lỗi tính cho circuit breaker: competition sập (503) hoặc chậm (504). 4xx nghiệp vụ, 502 lệch hợp đồng không tính.
+export const isOutage = (error: unknown): boolean =>
+  error instanceof HttpException &&
+  [HttpStatus.SERVICE_UNAVAILABLE, HttpStatus.GATEWAY_TIMEOUT].includes(
+    error.getStatus(),
+  );
 
 // Mô tả lỗi RabbitMQ để ghi log mà không lộ URL có mật khẩu.
 export function describeBrokerError(error: unknown): string {
