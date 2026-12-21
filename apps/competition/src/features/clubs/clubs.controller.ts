@@ -10,6 +10,7 @@ import {
 } from '@nestjs/common';
 import { AdminRoute } from '@org/guards/auth.guard';
 import { ParseDbIdPipe } from '../../common/db-id.pipe';
+import { ApiResponse } from '@nestjs/swagger';
 import { ClubsService } from './clubs.service';
 import { CreateClubDto } from './dto/create-club.dto';
 import { UpdateClubDto } from './dto/update-club.dto';
@@ -29,6 +30,10 @@ export class AdminClubsController {
   }
 
   // Thêm CLB, trả CLB vừa tạo (201); tên viết tắt trùng CLB khác thì 409.
+  @ApiResponse({
+    status: 409,
+    description: 'CLUB_SHORT_NAME_EXISTS: tên viết tắt trùng CLB khác',
+  })
   @AdminRoute('CLUBS_CREATE')
   @Post()
   async createClub(@Body() dto: CreateClubDto) {
@@ -55,6 +60,11 @@ export class AdminClubsController {
   }
 
   // Xóa mềm CLB, trả 204; không có thì 404, còn VĐV thì 409 CLUB_IN_USE.
+  @ApiResponse({ status: 404, description: 'CLUB_NOT_FOUND' })
+  @ApiResponse({
+    status: 409,
+    description: 'CLUB_IN_USE: CLB còn vận động viên, không xóa được',
+  })
   @AdminRoute('CLUBS_DELETE')
   @Delete(':id')
   @HttpCode(204)

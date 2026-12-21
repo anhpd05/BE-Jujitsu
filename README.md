@@ -165,6 +165,10 @@ npx nx run-many -t lint test build typecheck
 
 ## Tài liệu API (Swagger) và gateway
 
+Tệp OpenAPI của từng service nằm ở `openapi/` (`identity.json`, `competition.json`, `commerce.json`, `scoring.json`),
+xuất từ spec service tự sinh. Đổi route thì xuất lại khi hệ thống đang chạy: `node scripts/export-openapi.mjs`.
+Lỗi nghiệp vụ (4xx) của endpoint khai bằng `@ApiResponse` ngay trên route, ví dụ đặt đơn trả 409 `OUT_OF_STOCK`.
+
 Một trang xem API của cả dự án, có ô chọn service (identity, competition, commerce):
 
 | Chạy ở đâu                                                                    | Địa chỉ                             |
@@ -177,8 +181,8 @@ Bấm **Authorize**, dán access token một lần: "Try it out" của mọi rou
 Cơ chế:
 
 - Mỗi service gọi `setupSwagger(app, '<service>')` (`libs/configuration/src/lib/swagger.ts`) sau `setGlobalPrefix`. Hàm này
-  quét controller/DTO của chính service và mở `/<prefix>/docs-json`. Thêm route thì tài liệu tự có, không viết thêm
-  decorator Swagger.
+  quét controller/DTO của chính service và mở `/<prefix>/docs-json`. Thêm route thì tài liệu tự có; chỉ thêm
+  `@ApiResponse` khi route có lỗi nghiệp vụ 4xx cần nêu.
 - Gateway chuyển `/api/<service>/**` sang service đó (mục "Gateway" bên dưới). Trang `/api/docs` của gateway tải
   `docs-json` từng service qua chính proxy này.
 

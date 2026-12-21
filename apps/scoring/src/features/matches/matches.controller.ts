@@ -9,7 +9,7 @@ import {
   Query,
   UseGuards,
 } from '@nestjs/common';
-import { ApiHeader, ApiTags } from '@nestjs/swagger';
+import { ApiHeader, ApiResponse, ApiTags } from '@nestjs/swagger';
 import { AdminRoute, Public } from '@org/guards/auth.guard';
 import { VENUE_KEY_HEADER } from '../../common/constants';
 import { AbortMatchDto } from './dto/abort-match.dto';
@@ -42,6 +42,20 @@ export class VenueMatchesController {
   }
 
   // Mở trận: competition chuyển trận sang FIGHTING (S1) rồi mới ghi hồ sơ vào Mongo.
+  @ApiResponse({
+    status: 409,
+    description:
+      'MATCH_ALREADY_FINISHED hoặc STALE_OPEN_ID: trận đã xong hoặc mã mở trận cũ',
+  })
+  @ApiResponse({
+    status: 503,
+    description:
+      'COMPETITION_UNAVAILABLE: competition không trả lời, sân gửi lại',
+  })
+  @ApiResponse({
+    status: 504,
+    description: 'COMPETITION_TIMEOUT: competition quá 3 giây, sân gửi lại',
+  })
   @Post('matches/:id/open')
   @HttpCode(200)
   open(@Param() params: MatchParamsDto, @Body() dto: OpenMatchDto) {
@@ -70,6 +84,16 @@ export class VenueMatchesController {
   }
 
   // Chốt trận: lưu kết quả vào Mongo rồi gửi E1; 200 khi RabbitMQ đã xác nhận, 503 thì sân gửi lại.
+  @ApiResponse({
+    status: 409,
+    description:
+      'STALE_OPEN_ID hoặc RESULT_ALREADY_RECORDED: mã mở trận cũ hoặc đã chốt kết quả khác',
+  })
+  @ApiResponse({
+    status: 503,
+    description:
+      'BROKER_UNAVAILABLE: RabbitMQ chưa xác nhận tin E1, sân gửi lại',
+  })
   @Post('matches/:id/finish')
   @HttpCode(200)
   async finish(@Param() params: MatchParamsDto, @Body() dto: FinishMatchDto) {
