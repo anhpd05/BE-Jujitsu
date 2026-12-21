@@ -249,6 +249,40 @@ describe('MatchesService', () => {
       expect(model.updateOne).not.toHaveBeenCalled();
     });
 
+    it('open: S1 xong mà Mongo lỗi hạ tầng → hoàn tác S1 (abort cùng openId), ném lỗi gốc', async () => {
+      competition.start.mockResolvedValue(reply('FIGHTING', 'a'));
+      competition.abort.mockResolvedValue(reply('SCHEDULED', null));
+      const down = new Error('mongo down');
+      model.updateOne.mockRejectedValue(down);
+      await expect(service.open(7, openDto)).rejects.toBe(down);
+      expect(competition.abort).toHaveBeenCalledTimes(1);
+      expect(competition.abort).toHaveBeenCalledWith({
+        matchId: 7,
+        openId: 'a',
+      });
+      expect(competition.start.mock.invocationCallOrder[0]).toBeLessThan(
+        competition.abort.mock.invocationCallOrder[0],
+      );
+    });
+
+    it('open: Mongo trả 409 (trận đã xong) → không hoàn tác S1', async () => {
+      competition.start.mockResolvedValue(reply('FIGHTING', 'a'));
+      model.updateOne.mockRejectedValue(duplicate());
+      await expect(service.open(7, openDto)).rejects.toThrow(
+        new ConflictException('MATCH_ALREADY_FINISHED'),
+      );
+      expect(competition.abort).not.toHaveBeenCalled();
+    });
+
+    it('open: hoàn tác cũng lỗi → vẫn ném lỗi Mongo gốc, không ném lỗi của abort', async () => {
+      competition.start.mockResolvedValue(reply('FIGHTING', 'a'));
+      competition.abort.mockRejectedValue(new Error('competition down'));
+      const down = new Error('mongo down');
+      model.updateOne.mockRejectedValue(down);
+      await expect(service.open(7, openDto)).rejects.toBe(down);
+      expect(competition.abort).toHaveBeenCalledTimes(1);
+    });
+
     it('finish: Mongo trước, E1 sau, E1 mang đủ trường', async () => {
       await service.finish(7, finishDto);
       expect(model.updateOne.mock.invocationCallOrder[0]).toBeLessThan(

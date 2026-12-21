@@ -64,7 +64,7 @@ jobs:
       - uses: docker/build-push-action@v6
         with:
           context: .
-          build-args: APP=${{ matrix.app }}
+          file: apps/${{ matrix.app }}/Dockerfile
           platforms: linux/amd64
           push: true
           # Gắn package GHCR với repo này để package nhận quyền truy cập của repo

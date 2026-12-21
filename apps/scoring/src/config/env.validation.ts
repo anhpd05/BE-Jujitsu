@@ -6,6 +6,7 @@ import {
 } from '@org/configuration/env-validation';
 import { Transform, Type } from 'class-transformer';
 import {
+  IsBoolean,
   IsInt,
   IsString,
   IsUrl,
@@ -66,6 +67,15 @@ class ScoringEnv {
     message: `VENUE_API_KEY phải dài ít nhất ${VENUE_KEY_MIN_LENGTH} ký tự`,
   })
   VENUE_API_KEY!: string;
+
+  // Circuit breaker của S1 (mặc định bật). Chỉ đặt false khi đo so sánh trước/sau trong Docs/thu-nghiem-loi.md.
+  // Chỉ nhận đúng chữ true/false; giá trị khác giữ nguyên để @IsBoolean báo lỗi.
+  @Transform(({ value }: { value: unknown }) => {
+    if (value === undefined || value === '' || value === 'true') return true;
+    return value === 'false' ? false : value;
+  })
+  @IsBoolean()
+  S1_CIRCUIT_BREAKER = true;
 }
 
 // Kiểm env của scoring; trả env đã ép kiểu (PORT là số), sai thì ném lỗi liệt kê mọi biến sai.

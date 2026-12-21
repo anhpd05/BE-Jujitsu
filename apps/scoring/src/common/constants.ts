@@ -29,6 +29,10 @@ export const MATCH_DESCRIPTION_MAX_LENGTH = 1000; // mô tả cách thắng, gi�
 
 // S1 (TCP sang competition): chờ trả lời tối đa 3 giây (cau-truc-du-an.md mục 4).
 export const S1_TIMEOUT_MS = 3000;
+// Circuit breaker của S1: 5 lần liên tiếp competition không trả lời (503/504) thì mở mạch 10 giây, trả 503 ngay
+// thay vì để mỗi lệnh của sân chờ đủ 3 giây timeout.
+export const S1_BREAKER_THRESHOLD = 5;
+export const S1_BREAKER_OPEN_MS = 10_000;
 // E1 (RabbitMQ): chờ broker xác nhận đã nhận tin tối đa 5 giây, quá thì trả 503 cho sân gửi lại.
 export const E1_CONFIRM_TIMEOUT_MS = 5000;
 // Token Nest của hai client gọi competition.

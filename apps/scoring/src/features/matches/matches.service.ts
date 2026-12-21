@@ -1,6 +1,7 @@
 import {
   ConflictException,
   Injectable,
+  Logger,
   NotFoundException,
 } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
@@ -35,6 +36,8 @@ import type {
 // Luật chung: lệnh mang openId khác mã hiện hành của trận là lệnh cũ, bị từ chối bằng 409.
 @Injectable()
 export class MatchesService {
+  private readonly logger = new Logger(MatchesService.name);
+
   constructor(
     @InjectModel(MatchScore.name) private readonly scores: Model<MatchScore>,
     private readonly competition: CompetitionClient,
@@ -91,15 +94,28 @@ export class MatchesService {
     };
   }
 
-  // Mở trận: S1 trước, Mongo sau. Mongo lỗi → 5xx, sân gửi lại (S1 nhận lại cùng openId không đổi gì).
-  // Trận đã xong thì không ghi gì: ghi là xóa mất phiếu và kết quả.
+  // Mở trận (saga 2 bước): S1 trước, Mongo sau. Mongo lỗi hạ tầng → hoàn tác S1 theo thứ tự ngược (abort cùng
+  // openId) rồi trả 5xx để sân gửi lại. Mongo 409 (trận đã xong) thì không hoàn tác: competition đang đúng.
   async open(matchId: number, dto: OpenMatchDto): Promise<IMatchOpeningReply> {
     const reply = await this.competition.start({ matchId, openId: dto.openId });
     const decision = decideOpening(reply, dto.openId);
     if (decision === 'finished')
       throw new ConflictException('MATCH_ALREADY_FINISHED');
     if (decision === 'stale') throw new ConflictException('STALE_OPEN_ID');
-    await this.writeOpening(matchId, dto.openId, dto.match);
+    try {
+      await this.writeOpening(matchId, dto.openId, dto.match);
+    } catch (error) {
+      if (error instanceof ConflictException) throw error;
+      // Abort lỗi (competition cũng sập) chỉ ghi log: sân gửi lại lệnh mở, S1 + Mongo chạy lại từ đầu và tự khớp.
+      await this.competition
+        .abort({ matchId, openId: dto.openId })
+        .catch((abortError: unknown) =>
+          this.logger.warn(
+            `Hoàn tác S1 trận ${matchId} (${dto.openId}) lỗi: ${String(abortError)}`,
+          ),
+        );
+      throw error;
+    }
     return reply;
   }
 
