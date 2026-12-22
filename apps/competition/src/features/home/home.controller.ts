@@ -68,6 +68,8 @@ export function toHomeResponse(feed: IHomeFeed) {
       title: item.title,
       body: item.body,
       image_url: item.imageUrl,
+      athlete_id: item.athleteId ?? null,
+      match_id: item.matchId ?? null,
       created_at: item.createdAt,
     })),
   };

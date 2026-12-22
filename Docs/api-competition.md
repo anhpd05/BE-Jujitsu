@@ -1140,7 +1140,7 @@ nguyên ở trên rồi các cảnh báo của bảng nháp như ở `PUT`.
 Thông báo lưu ở Mongo `competition_content_db` (collection `announcements`), nên **`id` là chuỗi ObjectId 24 ký tự hex**,
 không phải số; `/:id` sai dạng → `400 INVALID_ID`.
 
-Body tạo: `{ type?: "SCHEDULE"|"RESULT"|"GENERAL"|"RULE", title, body?, image_url?, is_visible?, position?, send_push? }`.
+Body tạo: `{ type?: "SCHEDULE"|"RESULT"|"GENERAL"|"RULE", title, body?, image_url?, athlete_id?, match_id?, is_visible?, position?, send_push? }`.
 Response (admin):
 
 ```json
@@ -1151,6 +1151,8 @@ Response (admin):
   "title": "Lịch cân ngày 1",
   "body": "Cân từ 7h00\nMang CCCD",
   "image_url": null,
+  "athlete_id": null,
+  "match_id": null,
   "created_at": "2026-12-02T13:48:26.000Z",
   "display_order": 0,
   "is_visible": true,
@@ -1163,6 +1165,8 @@ Response (admin):
 Luật:
 
 - Cần nội dung chữ hoặc ảnh → `400 ANNOUNCEMENT_EMPTY`.
+- `athlete_id`, `match_id` không bắt buộc (`null` là bỏ gắn), có ở cả API công khai: `404 ATHLETE_NOT_FOUND`,
+  `404 MATCH_NOT_FOUND`, trận khác giải → `400 MATCH_EVENT_MISMATCH`.
 - Gửi đẩy chỉ khi tin đang hiện **và** giải `is_public` → `409 PUSH_REQUIRES_PUBLIC` (kiểm trước khi lưu).
 - Gửi một lần: đã `SENT` thì `409 ANNOUNCEMENT_ALREADY_PUSHED`; sửa tin không tự gửi lại.
 - Firebase lỗi thì tin vẫn được lưu, `push_status = FAILED`; BTC bấm gửi lại.
@@ -1172,7 +1176,8 @@ Luật:
 1. App đăng ký topic `event_<id>` khi fan theo dõi một giải (`FirebaseMessaging.instance.subscribeToTopic("event_6")`),
    bỏ theo dõi thì `unsubscribeFromTopic`.
 2. Thông báo đến có `notification.title/body` (hệ điều hành tự hiện) và `data`:
-   `{ "type": "ANNOUNCEMENT", "event_id": "6", "announcement_id": "6b102561011e72bdd560b60e", "announcement_type": "SCHEDULE" }`.
+   `{ "type": "ANNOUNCEMENT", "event_id": "6", "announcement_id": "6b102561011e72bdd560b60e", "announcement_type": "SCHEDULE" }`,
+   thêm `athlete_id`, `match_id` (chuỗi) khi tin có gắn.
 3. Fan bấm vào thông báo → đọc `data.event_id` → gọi `GET /api/competition/public/events/:eventId/announcements`
    và mở tin có `id = data.announcement_id`.
 
@@ -1374,6 +1379,8 @@ có header `Cache-Control: public, max-age=60`; BE cũng giữ feed trong proces
       "title": "Kết quả ngày thi đấu",
       "body": "…",
       "image_url": null,
+      "athlete_id": null,
+      "match_id": null,
       "created_at": "2026-12-05T10:00:00.000Z"
     }
   ]
@@ -1443,7 +1450,8 @@ Chỉ có video đang hiện, không gắn giải hoặc gắn giải `is_public
       "view_count": 0,
       "event_id": 41,
       "athlete_id": null,
-      "match_id": null,
+      "match_id": 351,
+      "match_label": "#1 · Jiu-Jitsu NoGi Nam 77kg",
       "created_at": "2026-12-20T17:00:00.000Z"
     }
   ],
@@ -1454,7 +1462,7 @@ Chỉ có video đang hiện, không gắn giải hoặc gắn giải `is_public
 ```
 
 Phát bằng player YouTube nhúng: `https://www.youtube-nocookie.com/embed/<youtube_id>`. `match_id` là số như id trận ở các
-API khác. BE không có thời lượng video.
+API khác. `match_label` là nhãn trận để hiện, `null` khi không gắn trận hoặc trận đã bị xóa. BE không có thời lượng video.
 
 `POST /public/videos/:id/view` không có body, trả 204; gọi một lần mỗi khi fan mở video. `400 INVALID_ID` khi id không phải
 ObjectId, `404 VIDEO_NOT_FOUND` khi fan không xem được video đó. BE không chống bấm lặp.
@@ -1503,6 +1511,7 @@ FE đổi `message` (chữ hoa) sang câu tiếng Việt. Gợi ý nội dung:
 | `REGISTRATION_NOT_FOUND`      | 404  |                                                                                                    | Không tìm thấy hồ sơ đăng ký.                                            |
 | `BRACKET_NOT_FOUND`           | 404  | Bốc lại khi hạng mục chưa có sơ đồ                                                                 | Nội dung này chưa có sơ đồ.                                              |
 | `MATCH_NOT_FOUND`             | 404  |                                                                                                    | Không tìm thấy trận đấu.                                                 |
+| `MATCH_EVENT_MISMATCH`        | 400  | Gắn video, thông báo với trận của giải khác                                                        | Trận này không thuộc giải đã chọn.                                       |
 | `SLOT_NOT_FOUND`              | 404  | `id` sàn không thuộc giải, hoặc gửi hai lần                                                        | Không tìm thấy sàn.                                                      |
 | `ANNOUNCEMENT_NOT_FOUND`      | 404  |                                                                                                    | Không tìm thấy thông báo.                                                |
 | `CLUB_SHORT_NAME_EXISTS`      | 409  | Tên viết tắt trùng CLB khác                                                                        | Tên viết tắt đã có CLB khác dùng.                                        |
