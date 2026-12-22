@@ -4,6 +4,7 @@ import { AthletesModule } from '../athletes/athletes.module';
 import { CategoriesModule } from '../categories/categories.module';
 import { EventsModule } from '../events/events.module';
 import { MatchesModule } from '../matches/matches.module';
+import { UploadsModule } from '../uploads/uploads.module';
 import { Registration } from './entities/registration.entity';
 import { AdminRegistrationsController } from './registrations.controller';
 import { RegistrationsService } from './registrations.service';
@@ -18,6 +19,7 @@ import { RegistrationsService } from './registrations.service';
     CategoriesModule,
     AthletesModule,
     MatchesModule,
+    UploadsModule,
   ],
   controllers: [AdminRegistrationsController],
   providers: [RegistrationsService],

@@ -40,6 +40,13 @@ export class Announcement {
   @Prop({ type: String, default: null, maxlength: IMAGE_URL_MAX_LENGTH })
   imageUrl!: string | null;
 
+  // Gắn tùy chọn với VĐV, trận của giải (id Postgres). Thông báo cũ trong DB chưa có hai trường này (đọc ra undefined).
+  @Prop({ type: Number, default: null })
+  athleteId?: number | null;
+
+  @Prop({ type: Number, default: null })
+  matchId?: number | null;
+
   // Thứ tự hiển thị trong giải, nhỏ trước; service đánh lại 0..n-1 mỗi khi thêm, xóa, đổi vị trí.
   @Prop({ default: 0 })
   displayOrder!: number;

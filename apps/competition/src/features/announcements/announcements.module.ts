@@ -1,5 +1,6 @@
 import { Module } from '@nestjs/common';
 import { MongooseModule } from '@nestjs/mongoose';
+import { ContentLinksModule } from '../content-links/content-links.module';
 import { EventsModule } from '../events/events.module';
 import {
   AdminAnnouncementsController,
@@ -20,6 +21,7 @@ import {
       { name: Announcement.name, schema: AnnouncementSchema },
     ]),
     EventsModule,
+    ContentLinksModule,
   ],
   controllers: [
     PublicAnnouncementsController,

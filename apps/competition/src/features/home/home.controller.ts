@@ -1,5 +1,6 @@
 import { Controller, Get, Header } from '@nestjs/common';
 import { Public } from '@org/guards/auth.guard';
+import { toYoutubeFields } from '../videos/videos.utils';
 import { HomeService } from './home.service';
 import type { IHomeFeed } from './types/home.types';
 
@@ -56,6 +57,7 @@ export function toHomeResponse(feed: IHomeFeed) {
       id: video._id.toString(),
       title: video.title,
       url: video.url,
+      ...toYoutubeFields(video.url),
       view_count: video.viewCount,
       event_id: video.eventId,
     })),
@@ -66,6 +68,8 @@ export function toHomeResponse(feed: IHomeFeed) {
       title: item.title,
       body: item.body,
       image_url: item.imageUrl,
+      athlete_id: item.athleteId ?? null,
+      match_id: item.matchId ?? null,
       created_at: item.createdAt,
     })),
   };

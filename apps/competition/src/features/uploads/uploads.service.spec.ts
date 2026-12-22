@@ -48,6 +48,35 @@ describe('UploadsService', () => {
     );
   });
 
+  it('ảnh khác CCCD không có type (ảnh công khai như cũ)', () => {
+    const result = new UploadsService(fakeConfig(FULL_ENV)).signImageUpload(
+      'event_poster',
+    );
+    expect(result).not.toHaveProperty('type');
+  });
+
+  it('ảnh CCCD ký thêm type=authenticated (ảnh riêng tư)', () => {
+    const result = new UploadsService(fakeConfig(FULL_ENV)).signImageUpload(
+      'athlete_cccd',
+      1_700_000_000_500,
+    );
+    expect(result).toMatchObject({
+      folder: 'vimma/athletes/cccd',
+      type: 'authenticated',
+    });
+    expect(result.signature).toBe(
+      signCloudinaryParams(
+        {
+          allowed_formats: 'jpg,jpeg,png,webp',
+          folder: 'vimma/athletes/cccd',
+          timestamp: 1_700_000_000,
+          type: 'authenticated',
+        },
+        'abcd',
+      ),
+    );
+  });
+
   it('thiếu khóa Cloudinary thì 503 UPLOAD_NOT_CONFIGURED', () => {
     const service = new UploadsService(
       fakeConfig({ ...FULL_ENV, CLOUDINARY_API_SECRET: '' }),

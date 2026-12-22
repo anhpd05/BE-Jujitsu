@@ -37,7 +37,7 @@ export class Video {
   @Prop({ default: 0 })
   viewCount!: number;
 
-  // Gắn tùy chọn với giải / VĐV (id Postgres) và trận (id trận, chưa kiểm tra vì BE chưa có module trận).
+  // Gắn tùy chọn với giải / VĐV (id Postgres) và trận (id trận Postgres, lưu dạng chuỗi; đọc bằng matchIdOf).
   @Prop({ type: Number, default: null })
   eventId!: number | null;
 
