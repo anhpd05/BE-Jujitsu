@@ -17,7 +17,7 @@ import {
   VIDEO_URL_MAX_LENGTH,
   YOUTUBE_URL_PATTERN,
 } from '../../../common/constants';
-import { trimStringField } from '../../../common/validators';
+import { parseIdField, trimStringField } from '../../../common/validators';
 import { VIDEO_MAX_DISPLAY_ORDER } from './create-video.dto';
 
 // Trường BTC được sửa trên video; không gửi trường nào thì service trả 400 EMPTY_UPDATE. null ở event_id, athlete_id,
@@ -101,12 +101,13 @@ export class UpdateVideoDto {
   athlete_id?: number | null;
 
   /**
-   * Id trận gắn với video; null là bỏ liên kết
-   * @example "m_17"
+   * Id trận gắn với video, phải thuộc giải đã gắn (chưa gắn giải thì lấy giải của trận); null là bỏ liên kết
+   * @example 351
    */
-  @Transform(trimStringField)
+  @Transform(parseIdField)
   @ValidateIf((_, value) => value !== undefined && value !== null)
-  @IsString()
-  @Length(1, 50)
-  match_id?: string | null;
+  @IsInt()
+  @Min(1)
+  @Max(PG_INT_MAX)
+  match_id?: number | null;
 }

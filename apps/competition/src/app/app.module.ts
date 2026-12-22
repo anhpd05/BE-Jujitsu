@@ -14,6 +14,7 @@ import { AdminRouteCheckModule } from '../core/admin-routes/admin-route-check.mo
 import { HealthController } from '../core/health/health.controller';
 import { AnnouncementsModule } from '../features/announcements/announcements.module';
 import { AthletesModule } from '../features/athletes/athletes.module';
+import { BannersModule } from '../features/banners/banners.module';
 import { BracketsModule } from '../features/brackets/brackets.module';
 import { CategoriesModule } from '../features/categories/categories.module';
 import { ClubsModule } from '../features/clubs/clubs.module';
@@ -75,6 +76,7 @@ import { WeighInModule } from '../features/weigh-in/weigh-in.module';
     EventRefereesModule,
     RefereeAssignmentsModule,
     VideosModule,
+    BannersModule,
     UploadsModule,
     ProModule,
     AthleteProfilesModule,

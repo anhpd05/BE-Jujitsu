@@ -9,14 +9,45 @@ import {
   Post,
   Query,
 } from '@nestjs/common';
-import { AdminRoute } from '@org/guards/auth.guard';
+import { AdminRoute, Public } from '@org/guards/auth.guard';
+import { LIST_DEFAULT_PAGE_SIZE } from '../../common/constants';
 import { ParseObjectIdPipe } from '../../common/object-id.pipe';
 import { CreateVideoDto } from './dto/create-video.dto';
+import { ListPublicVideosQueryDto } from './dto/list-public-videos-query.dto';
 import { UpdateVideoDto } from './dto/update-video.dto';
 import { VideoMetadataQueryDto } from './dto/video-metadata-query.dto';
-import type { VideoRecord } from './schemas/video.schema';
-import type { IVideoChanges } from './types/videos.types';
+import type { IVideoChanges, IVideoWithMatchLabel } from './types/videos.types';
 import { VideosService } from './videos.service';
+import { matchIdOf, toPublicVideoResponse } from './videos.utils';
+
+// App và web của fan: thư viện video, không cần đăng nhập. Chỉ thấy video đang hiện, không thuộc giải ẩn.
+@Controller('public/videos')
+export class PublicVideosController {
+  constructor(private readonly videos: VideosService) {}
+
+  // Trả một trang video { items, total, page, limit }; lọc theo giải, VĐV, nhóm, nổi bật.
+  @Public()
+  @Get()
+  async listVideos(@Query() query: ListPublicVideosQueryDto) {
+    const page = await this.videos.listPublicVideos({
+      eventId: query.event_id,
+      athleteId: query.athlete_id,
+      category: query.category,
+      isFeatured: query.featured,
+      page: query.page ?? 1,
+      limit: query.limit ?? LIST_DEFAULT_PAGE_SIZE,
+    });
+    return { ...page, items: page.items.map(toPublicVideoResponse) };
+  }
+
+  // Cộng một lượt xem, trả 204; gọi một lần mỗi khi fan mở video. Fan không xem được video đó thì 404.
+  @Public()
+  @Post(':id/view')
+  @HttpCode(204)
+  async addView(@Param('id', ParseObjectIdPipe) id: string) {
+    await this.videos.addView(id);
+  }
+}
 
 // CMS: video YouTube của BTC. Quyền của từng route nằm trong danh mục @org/contracts/permissions.
 @Controller('admin/videos')
@@ -93,8 +124,9 @@ export class AdminVideosController {
   }
 }
 
-// Đổi video sang response cho admin (snake_case).
-function toVideoResponse(video: VideoRecord) {
+// Đổi video sang response cho admin (snake_case). match_id ở đây là chuỗi vì CMS đang so với id trận dạng chuỗi.
+function toVideoResponse({ video, matchLabel }: IVideoWithMatchLabel) {
+  const matchId = matchIdOf(video);
   return {
     id: video._id.toString(),
     title: video.title,
@@ -106,7 +138,8 @@ function toVideoResponse(video: VideoRecord) {
     view_count: video.viewCount,
     event_id: video.eventId,
     athlete_id: video.athleteId,
-    match_id: video.matchId,
+    match_id: matchId === null ? null : String(matchId),
+    match_label: matchLabel,
     created_at: video.createdAt,
     updated_at: video.updatedAt,
   };

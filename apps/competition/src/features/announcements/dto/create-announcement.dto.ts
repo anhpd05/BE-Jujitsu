@@ -57,6 +57,26 @@ export class CreateAnnouncementDto {
   @MaxLength(IMAGE_URL_MAX_LENGTH)
   image_url?: string | null;
 
+  /**
+   * Id VĐV gắn với thông báo; null là không gắn
+   * @example 12
+   */
+  @ValidateIf((_, value) => value !== undefined && value !== null)
+  @IsInt()
+  @Min(1)
+  @Max(PG_INT_MAX)
+  athlete_id?: number | null;
+
+  /**
+   * Id trận gắn với thông báo, phải thuộc giải của thông báo; null là không gắn
+   * @example 351
+   */
+  @ValidateIf((_, value) => value !== undefined && value !== null)
+  @IsInt()
+  @Min(1)
+  @Max(PG_INT_MAX)
+  match_id?: number | null;
+
   /** Hiện cho fan ngay (mặc định true); false là lưu ẩn */
   @ValidateIf((_, value) => value !== undefined)
   @IsBoolean()

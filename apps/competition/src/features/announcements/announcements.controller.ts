@@ -57,6 +57,8 @@ export class AdminEventAnnouncementsController {
         title: dto.title,
         body: dto.body,
         imageUrl: dto.image_url,
+        athleteId: dto.athlete_id,
+        matchId: dto.match_id,
         isVisible: dto.is_visible,
         position: dto.position,
         sendPush: dto.send_push,
@@ -82,6 +84,8 @@ export class AdminAnnouncementsController {
     if (dto.title !== undefined) changes.title = dto.title;
     if (dto.body !== undefined) changes.body = dto.body;
     if (dto.image_url !== undefined) changes.imageUrl = dto.image_url;
+    if (dto.athlete_id !== undefined) changes.athleteId = dto.athlete_id;
+    if (dto.match_id !== undefined) changes.matchId = dto.match_id;
     if (dto.is_visible !== undefined) changes.isVisible = dto.is_visible;
     if (dto.position !== undefined) changes.position = dto.position;
     return toAdminAnnouncementResponse(
@@ -117,6 +121,8 @@ function toPublicAnnouncementResponse(announcement: AnnouncementRecord) {
     title: announcement.title,
     body: announcement.body,
     image_url: announcement.imageUrl,
+    athlete_id: announcement.athleteId ?? null,
+    match_id: announcement.matchId ?? null,
     created_at: announcement.createdAt,
   };
 }

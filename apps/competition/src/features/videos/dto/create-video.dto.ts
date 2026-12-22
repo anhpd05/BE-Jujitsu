@@ -17,7 +17,7 @@ import {
   VIDEO_URL_MAX_LENGTH,
   YOUTUBE_URL_PATTERN,
 } from '../../../common/constants';
-import { trimStringField } from '../../../common/validators';
+import { parseIdField, trimStringField } from '../../../common/validators';
 
 // Thứ tự hiển thị lớn nhất nhập được.
 export const VIDEO_MAX_DISPLAY_ORDER = 100_000;
@@ -101,12 +101,13 @@ export class CreateVideoDto {
   athlete_id?: number | null;
 
   /**
-   * Id trận gắn với video (chưa kiểm tra vì BE chưa có module trận); null hoặc không gửi là không gắn
-   * @example "m_17"
+   * Id trận gắn với video, phải thuộc giải đã gắn (chưa gắn giải thì lấy giải của trận); null hoặc không gửi là không gắn
+   * @example 351
    */
-  @Transform(trimStringField)
+  @Transform(parseIdField)
   @ValidateIf((_, value) => value !== undefined && value !== null)
-  @IsString()
-  @Length(1, 50)
-  match_id?: string | null;
+  @IsInt()
+  @Min(1)
+  @Max(PG_INT_MAX)
+  match_id?: number | null;
 }

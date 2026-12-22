@@ -15,6 +15,10 @@ export const upperCaseStringField = ({ value }: { value: unknown }) =>
 export const parseBooleanQuery = ({ value }: { value: unknown }) =>
   value === 'true' ? true : value === 'false' ? false : value;
 
+// Dùng với @Transform: id gửi dạng chuỗi số ("351") đổi sang số; giá trị khác giữ nguyên để validator báo lỗi.
+export const parseIdField = ({ value }: { value: unknown }) =>
+  typeof value === 'string' && /^\d+$/.test(value) ? Number(value) : value;
+
 // Kiểm `value` là ngày dạng YYYY-MM-DD có thật trên lịch (không có 31/02).
 export function isCalendarDate(value: string): boolean {
   const match = DATE_ONLY_PATTERN.exec(value);
