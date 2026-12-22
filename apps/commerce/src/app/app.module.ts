@@ -15,6 +15,7 @@ import { CartModule } from '../features/cart/cart.module';
 import { OrdersModule } from '../features/orders/orders.module';
 import { PaymentsModule } from '../features/payments/payments.module';
 import { ProductsModule } from '../features/products/products.module';
+import { TicketsModule } from '../features/tickets/tickets.module';
 
 @Module({
   imports: [
@@ -40,6 +41,7 @@ import { ProductsModule } from '../features/products/products.module';
     ProductsModule,
     CartModule,
     OrdersModule,
+    TicketsModule,
     PaymentsModule,
   ],
   controllers: [HealthController],

@@ -3,17 +3,31 @@ import { ConfigService } from '@nestjs/config';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import type { SepayEnvironment } from '../../config/env.validation';
 import { OrdersModule } from '../orders/orders.module';
+import { TicketsModule } from '../tickets/tickets.module';
 import { Payment } from './entities/payment.entity';
 import { PaymentIpnLog } from './entities/payment-ipn-log.entity';
 import { ExpirePendingOrdersJob } from './expire-pending-orders.job';
-import { MyCheckoutController, SepayController } from './payments.controller';
+import {
+  MyCheckoutController,
+  MyTicketCheckoutController,
+  SepayController,
+} from './payments.controller';
 import { PaymentsService } from './payments.service';
 import { SdkSepayGateway, SepayGateway } from './sepay-gateway';
 
-// Thanh toán SePay: form thanh toán, IPN, trang trả về, job hủy đơn hết hạn. Cần OrdersService để đổi trạng thái đơn.
+// Thanh toán SePay: form thanh toán, IPN, trang trả về, job hủy đơn hết hạn. Cần OrdersService, TicketOrdersService để đổi trạng
+// thái đơn hàng, đơn vé.
 @Module({
-  imports: [TypeOrmModule.forFeature([Payment, PaymentIpnLog]), OrdersModule],
-  controllers: [MyCheckoutController, SepayController],
+  imports: [
+    TypeOrmModule.forFeature([Payment, PaymentIpnLog]),
+    OrdersModule,
+    TicketsModule,
+  ],
+  controllers: [
+    MyCheckoutController,
+    MyTicketCheckoutController,
+    SepayController,
+  ],
   providers: [
     PaymentsService,
     ExpirePendingOrdersJob,

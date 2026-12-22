@@ -5,6 +5,7 @@ jest.mock('@nestjs/schedule', () => ({
 }));
 
 import type { OrdersService } from '../orders/orders.service';
+import type { TicketOrdersService } from '../tickets/ticket-orders.service';
 import { ExpirePendingOrdersJob } from './expire-pending-orders.job';
 import type { PaymentsService } from './payments.service';
 import type { SepayGateway, SepayOrderLookup } from './sepay-gateway';
@@ -29,14 +30,19 @@ function createJob(lookup: SepayOrderLookup, stillPending = false) {
     cancelExpiredOrder: jest.fn(async () => true),
     refundUnmatchedPayment: jest.fn(async () => stillPending),
   };
+  const ticketOrders = {
+    findExpiredPendingOrders: jest.fn(async () => [] as unknown[]),
+    cancelExpiredOrder: jest.fn(async () => true),
+  };
   const gateway = { lookupOrder: jest.fn(async () => lookup) };
   const payments = { recordPayment: jest.fn(async () => 'APPLIED') };
   const job = new ExpirePendingOrdersJob(
     orders as unknown as OrdersService,
     gateway as unknown as SepayGateway,
     payments as unknown as PaymentsService,
+    ticketOrders as unknown as TicketOrdersService,
   );
-  return { job, orders, payments };
+  return { job, orders, payments, ticketOrders };
 }
 
 // Chạy một lượt job ở thời điểm `now`.
@@ -85,6 +91,20 @@ describe('ExpirePendingOrdersJob', () => {
       justAfterExpiry,
     );
     expect(payments.recordPayment).not.toHaveBeenCalled();
+  });
+
+  it('đơn vé quá hạn chưa thu → nhả chỗ qua service đơn vé, không đụng đơn hàng', async () => {
+    const { job, orders, ticketOrders } = createJob({ status: 'NOT_CAPTURED' });
+    orders.findExpiredPendingOrders.mockResolvedValue([]);
+    ticketOrders.findExpiredPendingOrders.mockResolvedValue([
+      { code: 'VE261208ABCDEFGH', expiresAt: EXPIRED_AT },
+    ]);
+    await runAt(job, justAfterExpiry);
+    expect(ticketOrders.cancelExpiredOrder).toHaveBeenCalledWith(
+      'VE261208ABCDEFGH',
+      justAfterExpiry,
+    );
+    expect(orders.cancelExpiredOrder).not.toHaveBeenCalled();
   });
 
   it('không hỏi được SePay → đợi lượt sau; quá 30 phút sau hạn thì vẫn hủy', async () => {

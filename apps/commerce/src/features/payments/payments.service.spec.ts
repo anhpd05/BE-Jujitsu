@@ -3,6 +3,7 @@ import type { ConfigService } from '@nestjs/config';
 import { QueryFailedError, type Repository } from 'typeorm';
 import type { ShopOrder } from '../orders/entities/shop-order.entity';
 import type { OrdersService } from '../orders/orders.service';
+import type { TicketOrdersService } from '../tickets/ticket-orders.service';
 import type { Payment } from './entities/payment.entity';
 import type { PaymentIpnLog } from './entities/payment-ipn-log.entity';
 import { PaymentsService } from './payments.service';
@@ -64,6 +65,10 @@ function createPaymentsServiceWithMocks(options: {
     markPaid: jest.fn(async () => undefined),
     markLatePaymentForRefund: jest.fn(async () => undefined),
   };
+  const ticketOrders = {
+    markPaid: jest.fn(async () => undefined),
+    markLatePaymentForRefund: jest.fn(async () => undefined),
+  };
   const config = { getOrThrow: jest.fn(() => IPN_SECRET) };
   const service = new PaymentsService(
     payments as unknown as Repository<Payment>,
@@ -71,8 +76,9 @@ function createPaymentsServiceWithMocks(options: {
     orders as unknown as OrdersService,
     {} as SepayGateway,
     config as unknown as ConfigService,
+    ticketOrders as unknown as TicketOrdersService,
   );
-  return { service, orders, manager, ipnLogs };
+  return { service, orders, ticketOrders, manager, ipnLogs };
 }
 
 const PENDING_ORDER = {
@@ -195,6 +201,20 @@ describe('PaymentsService.handleIpn', () => {
     );
     expect(orders.markLatePaymentForRefund).toHaveBeenCalledTimes(1);
     expect(orders.markPaid).not.toHaveBeenCalled();
+  });
+
+  it('mã VE… → ghi tiền vào đơn vé, không đụng đơn hàng', async () => {
+    const { service, orders, ticketOrders, manager } =
+      createPaymentsServiceWithMocks({ order: PENDING_ORDER });
+    const ipn = buildPaidIpn();
+    ipn.order.order_invoice_number = 'VE261208ABCDEFGH';
+    expect(await service.handleIpn(IPN_SECRET, ipn)).toBe('APPLIED');
+    expect(ticketOrders.markPaid).toHaveBeenCalledTimes(1);
+    expect(orders.markPaid).not.toHaveBeenCalled();
+    expect(manager.create).toHaveBeenCalledWith(
+      expect.anything(),
+      expect.objectContaining({ ticketOrderId: PENDING_ORDER.id }),
+    );
   });
 
   it('mã đơn lạ → ORDER_NOT_FOUND (trả 200 để SePay thôi gửi lại)', async () => {

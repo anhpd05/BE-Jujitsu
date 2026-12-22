@@ -9,6 +9,7 @@ import {
   type Relation,
 } from 'typeorm';
 import { ShopOrder } from '../../orders/entities/shop-order.entity';
+import { TicketOrder } from '../../tickets/entities/ticket-order.entity';
 
 // Cổng thanh toán đã dùng; hiện chỉ có SePay.
 export const PAYMENT_PROVIDERS = ['SEPAY'] as const;
@@ -33,19 +34,31 @@ export type PaymentResult = (typeof PAYMENT_RESULTS)[number];
   },
 )
 @Index('idx_payments_order_id', ['orderId'])
+@Index('idx_payments_ticket_order_id', ['ticketOrderId'])
 export class Payment extends TimestampedEntity {
   @PrimaryGeneratedColumn()
   id!: number;
 
-  @Column({ name: 'order_id' })
-  orderId!: number;
+  // Khoản tiền thuộc đúng một đơn: đơn hàng (order_id) hoặc đơn vé (ticket_order_id), cột còn lại null.
+  @Column({ name: 'order_id', type: 'integer', nullable: true })
+  orderId!: number | null;
 
   @ManyToOne(() => ShopOrder, { onDelete: 'RESTRICT' })
   @JoinColumn({
     name: 'order_id',
     foreignKeyConstraintName: 'fk_payments_order',
   })
-  order!: Relation<ShopOrder>;
+  order!: Relation<ShopOrder> | null;
+
+  @Column({ name: 'ticket_order_id', type: 'integer', nullable: true })
+  ticketOrderId!: number | null;
+
+  @ManyToOne(() => TicketOrder, { onDelete: 'RESTRICT' })
+  @JoinColumn({
+    name: 'ticket_order_id',
+    foreignKeyConstraintName: 'fk_payments_ticket_order',
+  })
+  ticketOrder!: Relation<TicketOrder> | null;
 
   @Column({ type: 'enum', enum: [...PAYMENT_PROVIDERS], default: 'SEPAY' })
   provider!: PaymentProvider;

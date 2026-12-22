@@ -916,6 +916,339 @@
         "tags": ["AdminOrders"]
       }
     },
+    "/public/ticket-sessions": {
+      "get": {
+        "operationId": "PublicTicketSessionsController_listSessions",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": ["PublicTicketSessions"]
+      }
+    },
+    "/me/ticket-orders": {
+      "post": {
+        "operationId": "MyTicketOrdersController_createOrder",
+        "parameters": [
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "description": "8–64 ký tự [A-Za-z0-9_-]; gửi lại cùng key thì trả đơn cũ",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateTicketOrderDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": ""
+          },
+          "400": {
+            "description": "IDEMPOTENCY_KEY_REQUIRED hoặc TICKET_SELECTION_INVALID"
+          },
+          "409": {
+            "description": "SEAT_TAKEN, TICKET_SOLD_OUT, TICKET_NOT_ON_SALE, hoặc TICKET_ORDER_PENDING (đang có đơn vé chờ thanh toán)"
+          }
+        },
+        "tags": ["MyTicketOrders"]
+      },
+      "get": {
+        "operationId": "MyTicketOrdersController_listMyOrders",
+        "parameters": [
+          {
+            "name": "page",
+            "required": false,
+            "in": "query",
+            "description": "Trang, từ 1 (mặc định 1, tối đa 10000)",
+            "schema": {
+              "minimum": 1,
+              "maximum": 10000,
+              "type": "number"
+            }
+          },
+          {
+            "name": "limit",
+            "required": false,
+            "in": "query",
+            "description": "Số dòng mỗi trang, 1–100 (mặc định 20)",
+            "schema": {
+              "minimum": 1,
+              "maximum": 100,
+              "type": "number"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": ["MyTicketOrders"]
+      }
+    },
+    "/me/ticket-orders/{code}": {
+      "get": {
+        "operationId": "MyTicketOrdersController_getMyOrder",
+        "parameters": [
+          {
+            "name": "code",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": ["MyTicketOrders"]
+      }
+    },
+    "/me/ticket-orders/{code}/cancel": {
+      "post": {
+        "operationId": "MyTicketOrdersController_cancelMyOrder",
+        "parameters": [
+          {
+            "name": "code",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": ["MyTicketOrders"]
+      }
+    },
+    "/admin/ticket-sessions": {
+      "get": {
+        "operationId": "AdminTicketSessionsController_listSessions",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": ["AdminTicketSessions"]
+      },
+      "post": {
+        "operationId": "AdminTicketSessionsController_createSession",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateTicketSessionDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": ""
+          }
+        },
+        "tags": ["AdminTicketSessions"]
+      }
+    },
+    "/admin/ticket-sessions/{id}": {
+      "patch": {
+        "operationId": "AdminTicketSessionsController_updateSession",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "number"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateTicketSessionDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": ["AdminTicketSessions"]
+      }
+    },
+    "/admin/ticket-orders": {
+      "get": {
+        "operationId": "AdminTicketOrdersController_listOrders",
+        "parameters": [
+          {
+            "name": "status",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "PENDING_PAYMENT",
+                "PAID",
+                "CANCELLED",
+                "REFUND_PENDING",
+                "REFUNDED"
+              ]
+            }
+          },
+          {
+            "name": "search",
+            "required": false,
+            "in": "query",
+            "description": "Tìm trong mã đơn vé",
+            "schema": {
+              "minLength": 1,
+              "maxLength": 50,
+              "type": "string"
+            }
+          },
+          {
+            "name": "page",
+            "required": false,
+            "in": "query",
+            "description": "Trang, từ 1 (mặc định 1, tối đa 10000)",
+            "schema": {
+              "minimum": 1,
+              "maximum": 10000,
+              "type": "number"
+            }
+          },
+          {
+            "name": "limit",
+            "required": false,
+            "in": "query",
+            "description": "Số dòng mỗi trang, 1–100 (mặc định 20)",
+            "schema": {
+              "minimum": 1,
+              "maximum": 100,
+              "type": "number"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": ["AdminTicketOrders"]
+      }
+    },
+    "/admin/ticket-orders/{code}/cancel": {
+      "post": {
+        "operationId": "AdminTicketOrdersController_cancelOrder",
+        "parameters": [
+          {
+            "name": "code",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OrderNoteDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": ["AdminTicketOrders"]
+      }
+    },
+    "/admin/ticket-orders/{code}/refund": {
+      "post": {
+        "operationId": "AdminTicketOrdersController_confirmRefund",
+        "parameters": [
+          {
+            "name": "code",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OrderNoteDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": ["AdminTicketOrders"]
+      }
+    },
+    "/admin/tickets/check-in": {
+      "post": {
+        "operationId": "AdminTicketsController_checkIn",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CheckInTicketDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": ["AdminTickets"]
+      }
+    },
     "/me/orders/{code}/checkout": {
       "post": {
         "operationId": "MyCheckoutController_createCheckout",
@@ -935,6 +1268,27 @@
           }
         },
         "tags": ["MyCheckout"]
+      }
+    },
+    "/me/ticket-orders/{code}/checkout": {
+      "post": {
+        "operationId": "MyTicketCheckoutController_createCheckout",
+        "parameters": [
+          {
+            "name": "code",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": ["MyTicketCheckout"]
       }
     },
     "/payments/sepay/ipn": {
@@ -1380,6 +1734,167 @@
             "maxLength": 500
           }
         }
+      },
+      "CreateTicketOrderDto": {
+        "type": "object",
+        "properties": {
+          "zone_id": {
+            "type": "number",
+            "description": "Id khu trong GET /public/ticket-sessions",
+            "minimum": 1,
+            "maximum": 2147483647
+          },
+          "seats": {
+            "description": "Mã ghế muốn mua, 1–4 ghế (khu có số ghế)",
+            "example": ["A1", "A2"],
+            "minItems": 1,
+            "type": "array",
+            "items": {
+              "type": "string",
+              "maxLength": 4
+            }
+          },
+          "quantity": {
+            "type": "number",
+            "description": "Số vé, 1–6 (khu ghế tự do)",
+            "minimum": 1,
+            "maximum": 6
+          }
+        },
+        "required": ["zone_id"]
+      },
+      "TicketZoneInputDto": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "string",
+            "description": "Vị trí trên sơ đồ khán đài: VIP, A, B, C",
+            "enum": ["VIP", "A", "B", "C"]
+          },
+          "name": {
+            "type": "string",
+            "example": "Khán đài A",
+            "minLength": 1,
+            "maxLength": 50
+          },
+          "note": {
+            "type": "string",
+            "example": "Chính diện thảm 1",
+            "maxLength": 255
+          },
+          "price": {
+            "type": "number",
+            "description": "Giá một vé (VND)",
+            "example": 250000,
+            "minimum": 0,
+            "maximum": 1000000000
+          },
+          "seat_rows": {
+            "type": "number",
+            "description": "Số hàng ghế, mỗi hàng 8 ghế",
+            "minimum": 1,
+            "maximum": 10
+          },
+          "capacity": {
+            "type": "number",
+            "description": "Số chỗ của khu ghế tự do",
+            "minimum": 1,
+            "maximum": 10000
+          }
+        },
+        "required": ["code", "name", "price"]
+      },
+      "CreateTicketSessionDto": {
+        "type": "object",
+        "properties": {
+          "event_name": {
+            "type": "string",
+            "example": "Giải vô địch Jujitsu Quốc gia 2026",
+            "minLength": 1,
+            "maxLength": 255
+          },
+          "name": {
+            "type": "string",
+            "example": "Chung kết Newaza NoGi",
+            "minLength": 1,
+            "maxLength": 255
+          },
+          "short_name": {
+            "type": "string",
+            "example": "Chung kết NoGi",
+            "minLength": 1,
+            "maxLength": 50
+          },
+          "venue": {
+            "type": "string",
+            "example": "Cung thể thao Tiên Sơn · Đà Nẵng",
+            "minLength": 1,
+            "maxLength": 255
+          },
+          "gate": {
+            "type": "string",
+            "example": "Cổng 3",
+            "minLength": 1,
+            "maxLength": 50
+          },
+          "doors_open_at": {
+            "type": "string",
+            "description": "Giờ mở cửa, không sau giờ bắt đầu",
+            "example": "2026-12-26T18:45:00+07:00"
+          },
+          "starts_at": {
+            "type": "string",
+            "description": "Giờ bắt đầu, phải ở tương lai; tới giờ này thì ngừng bán",
+            "example": "2026-12-26T19:30:00+07:00"
+          },
+          "zones": {
+            "description": "Các khu, mỗi mã khu một lần",
+            "uniqueItems": true,
+            "minItems": 1,
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/TicketZoneInputDto"
+            }
+          }
+        },
+        "required": [
+          "event_name",
+          "name",
+          "short_name",
+          "venue",
+          "gate",
+          "doors_open_at",
+          "starts_at",
+          "zones"
+        ]
+      },
+      "UpdateTicketSessionDto": {
+        "type": "object",
+        "properties": {
+          "is_on_sale": {
+            "type": "boolean"
+          }
+        },
+        "required": ["is_on_sale"]
+      },
+      "CheckInTicketDto": {
+        "type": "object",
+        "properties": {
+          "session_id": {
+            "type": "number",
+            "description": "Buổi đang soát vé; vé của buổi khác bị từ chối",
+            "minimum": 1,
+            "maximum": 2147483647
+          },
+          "code": {
+            "type": "string",
+            "description": "Nội dung quét được từ QR",
+            "example": "VJ-ABCDEFGH23456789",
+            "minLength": 1,
+            "maxLength": 32
+          }
+        },
+        "required": ["session_id", "code"]
       }
     }
   },

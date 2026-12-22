@@ -227,7 +227,56 @@ Response admin = response fan + `user_id`, `approved_at`, `cancelled_by` (`USER`
 | `ORDER_STATUS_INVALID`                                      | 409  | Thao tác không hợp với trạng thái đơn                         |
 | `ORDER_PAYMENT_EXPIRED`                                     | 409  | Mở thanh toán khi đơn đã quá hạn                              |
 
-## 8. SePay (cho người cấu hình)
+## 8. Bán vé
+
+Đặt vé giữ chỗ **15 phút**, trả qua SePay bằng cùng luồng WebView như mục 1 (mã đơn vé bắt đầu bằng `VE`, đơn hàng bằng
+`DH`). Vé chỉ dùng được khi đơn `PAID`.
+
+### 8.1 Fan
+
+| Route                                   | Token | Ghi chú                                                                                  |
+| --------------------------------------- | ----- | ---------------------------------------------------------------------------------------- |
+| `GET /public/ticket-sessions`           | không | Buổi đang bán, chưa bắt đầu: khu, giá, chỗ còn, `taken_seats`                            |
+| `POST /me/ticket-orders`                | fan   | Header `Idempotency-Key`. Body `{ zone_id, seats: ["A1"] }` hoặc `{ zone_id, quantity }` |
+| `GET /me/ticket-orders?page=&limit=`    | fan   | Mới nhất trước                                                                           |
+| `GET /me/ticket-orders/:code`           | fan   | Hỏi lại sau khi trả tiền                                                                 |
+| `POST /me/ticket-orders/:code/cancel`   | fan   | Chỉ khi `PENDING_PAYMENT`, nhả chỗ ngay                                                  |
+| `POST /me/ticket-orders/:code/checkout` | fan   | `{ action_url, fields, html }` như đơn hàng                                              |
+
+- `rows` rỗng là khu ghế tự do: gửi `quantity` (tối đa 6). Có `rows` thì gửi `seats` (tối đa 4), mỗi hàng `seats_per_row` ghế.
+- Phí dịch vụ `service_fee` tính trên mỗi vé. Server tự tính tiền, không nhận giá từ app.
+- `tickets[].code` là nội dung QR, `null` cho tới khi đơn `PAID`. Mỗi fan chỉ có một đơn chờ thanh toán.
+- Trạng thái: `PENDING_PAYMENT` → `PAID`; hủy hoặc hết hạn → `CANCELLED`; đã trả mà bị hủy, hoặc tiền về muộn →
+  `REFUND_PENDING` → `REFUNDED`.
+
+### 8.2 Admin
+
+| Route                                    | Quyền                    | Body                                           |
+| ---------------------------------------- | ------------------------ | ---------------------------------------------- |
+| `GET /admin/ticket-sessions`             | `TICKET_SESSIONS_LIST`   |                                                |
+| `POST /admin/ticket-sessions`            | `TICKET_SESSIONS_CREATE` | Buổi kèm `zones` (`seat_rows` hoặc `capacity`) |
+| `PATCH /admin/ticket-sessions/:id`       | `TICKET_SESSIONS_UPDATE` | `{ is_on_sale }`                               |
+| `GET /admin/ticket-orders`               | `TICKET_ORDERS_LIST`     | Không trả mã vé                                |
+| `POST /admin/ticket-orders/:code/cancel` | `TICKET_ORDERS_CANCEL`   | `{ note }`; đơn đã trả → `REFUND_PENDING`      |
+| `POST /admin/ticket-orders/:code/refund` | `TICKET_ORDERS_REFUND`   | `{ note }` mã chuyển khoản                     |
+| `POST /admin/tickets/check-in`           | `TICKETS_CHECK_IN`       | `{ session_id, code }`; mỗi vé vào cửa một lần |
+
+Mở bán dữ liệu demo: `node scripts/commerce-demo-tickets.mjs`.
+
+### 8.3 Mã lỗi
+
+| Mã                                                                      | HTTP | Khi nào                                       |
+| ----------------------------------------------------------------------- | ---- | --------------------------------------------- |
+| `TICKET_SELECTION_INVALID`                                              | 400  | Ghế không có trong khu, trùng, hoặc quá số vé |
+| `TICKET_SESSION_TIME_INVALID`, `TICKET_ZONE_CAPACITY_INVALID`           | 400  | Admin tạo buổi sai giờ hoặc sai sức chứa      |
+| `TICKET_ZONE_NOT_FOUND`, `TICKET_SESSION_NOT_FOUND`, `TICKET_NOT_FOUND` | 404  |                                               |
+| `SEAT_TAKEN`                                                            | 409  | Ghế vừa có người giữ                          |
+| `TICKET_SOLD_OUT`                                                       | 409  | Không đủ chỗ                                  |
+| `TICKET_NOT_ON_SALE`                                                    | 409  | Buổi ngừng bán hoặc đã bắt đầu                |
+| `TICKET_ORDER_PENDING`                                                  | 409  | Fan còn một đơn vé chờ thanh toán             |
+| `TICKET_NOT_PAID`, `TICKET_WRONG_SESSION`, `TICKET_ALREADY_USED`        | 409  | Soát vé bị từ chối                            |
+
+## 9. SePay (cho người cấu hình)
 
 - Đăng ký cổng thanh toán: `https://my.sepay.vn/register?onboarding=payment-gateway` → chọn **Sandbox** → lấy
   **MERCHANT ID** và **SECRET KEY** (`spsk_test_…`, chỉ hiện một lần) → điền `SEPAY_MERCHANT_ID`, `SEPAY_SECRET_KEY`.
