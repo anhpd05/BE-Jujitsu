@@ -38,6 +38,8 @@ export const REFEREE_NOTE_MAX_LENGTH = 255; // ghi chú khi thêm trọng tài v
 export const VIDEO_TITLE_MAX_LENGTH = 255;
 export const VIDEO_URL_MAX_LENGTH = 500;
 export const VIDEO_CATEGORY_MAX_LENGTH = 50;
+export const BANNER_TITLE_MAX_LENGTH = 255;
+export const BANNER_LINK_MAX_LENGTH = 500;
 export const WEIGHT_CLASS_MAX_LENGTH = 10;
 export const COLOR_LENGTH = 7; // #RRGGBB
 
@@ -134,6 +136,10 @@ export const MAX_SLOT_DISPLAY_ORDER = 100; // thứ tự hiển thị lớn nh�
 export const MAX_SLOTS_PER_EVENT = 300; // số sàn của mọi ngày trong một bảng xếp sàn
 
 // Link video hợp lệ: YouTube dạng youtube.com/watch?v=... hoặc youtu.be/...; giống isYoutubeUrl của FE.
+// Link khi bấm banner: link https ngoài, hoặc đường dẫn trong app/web mà app đổi được sang màn tương ứng
+// (/giai/:id, /vdv/:id, /cua-hang, /video).
+export const BANNER_LINK_PATTERN =
+  /^(?:https:\/\/[^\s]+|\/(?:giai|vdv)\/\d+|\/cua-hang|\/video)$/;
 export const YOUTUBE_URL_PATTERN =
   /^https:\/\/(www\.)?youtube\.com\/watch\?v=[\w-]+|^https:\/\/youtu\.be\/[\w-]+/;
 
@@ -170,6 +176,7 @@ export const UPLOAD_KINDS = [
   'product',
   'pro_event_poster',
   'pro_fighter_photo',
+  'banner',
 ] as const;
 export type UploadKind = (typeof UPLOAD_KINDS)[number];
 export const UPLOAD_FOLDERS: Record<UploadKind, string> = {
@@ -180,6 +187,7 @@ export const UPLOAD_FOLDERS: Record<UploadKind, string> = {
   product: 'vimma/products',
   pro_event_poster: 'vimma/pro/events',
   pro_fighter_photo: 'vimma/pro/fighters',
+  banner: 'vimma/banners',
 };
 // Cloudinary tự từ chối file ngoài các đuôi này (tham số được ký nên FE không đổi được); dung lượng tối đa chỉ để FE báo sớm.
 export const UPLOAD_ALLOWED_FORMATS = 'jpg,jpeg,png,webp';

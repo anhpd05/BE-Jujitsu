@@ -145,6 +145,10 @@ quyền ở cột "Cần kèm": thiếu thì identity trả `400 PERMISSION_DEPE
 | `VIDEOS_CREATE`                 | POST   | `/admin/videos`                                        | `VIDEOS_LIST`                                                                                                                                |
 | `VIDEOS_UPDATE`                 | PATCH  | `/admin/videos/:id`                                    | `VIDEOS_LIST`                                                                                                                                |
 | `VIDEOS_DELETE`                 | DELETE | `/admin/videos/:id`                                    | `VIDEOS_LIST`                                                                                                                                |
+| `BANNERS_LIST`                  | GET    | `/admin/banners`                                       | —                                                                                                                                            |
+| `BANNERS_CREATE`                | POST   | `/admin/banners`                                       | `BANNERS_LIST`                                                                                                                               |
+| `BANNERS_UPDATE`                | PATCH  | `/admin/banners/:id`                                   | `BANNERS_LIST`                                                                                                                               |
+| `BANNERS_DELETE`                | DELETE | `/admin/banners/:id`                                   | `BANNERS_LIST`                                                                                                                               |
 
 Các quyền `REFEREES_*`, `EVENT_REFEREES_*`, `VIDEOS_*` thuộc phần trọng tài và video, file này chưa mô tả route của chúng.
 
@@ -1181,7 +1185,7 @@ BE không nhận file. FE xin chữ ký rồi tải thẳng lên Cloudinary, l�
 | ------ | -------------------------- | ----------- |
 | POST   | `/admin/uploads/signature` | `ANY_ADMIN` |
 
-Body `{ "kind": "event_poster" | "announcement" | "athlete_avatar" | "athlete_cccd" | "product" | "pro_event_poster" | "pro_fighter_photo" }` (kind quyết định thư mục
+Body `{ "kind": "event_poster" | "announcement" | "athlete_avatar" | "athlete_cccd" | "product" | "pro_event_poster" | "pro_fighter_photo" | "banner" }` (kind quyết định thư mục
 `vimma/...` ở Cloudinary). Trả 200:
 
 ```json
@@ -1215,6 +1219,7 @@ Chỉ thấy giải có `is_public = true`. Giải ẩn hoặc không có đều
 | `GET /public/events/:eventId/results`       | Kết quả, tổng sắp: cùng dạng `GET /admin/events/:eventId/results`                      |
 | `GET /public/categories/:id/bracket`        | Sơ đồ cùng dạng route admin; chưa công bố hoặc giải ẩn thì body rỗng, không có thì 404 |
 | `GET /public/home`                          | Dữ liệu gom cho trang chủ app (mục 5.2), luôn 200                                      |
+| `GET /public/banners`                       | Banner đang hiện trên trang chủ (mục 5.3), theo thứ tự hiển thị                        |
 
 ```json
 {
@@ -1382,6 +1387,31 @@ có header `Cache-Control: public, max-age=60`; BE cũng giữ feed trong proces
 Phần nào lỗi riêng (DB, Mongo) thì trả `null` hoặc `[]`, các phần khác vẫn có, HTTP vẫn 200. Không bao giờ trả CCCD,
 ngày sinh của VĐV.
 
+### 5.3 Banner trang chủ (`GET /public/banners`, CMS `/admin/banners`)
+
+`GET /public/banners` trả mảng banner đang bật, đã tới `starts_at` (hoặc không đặt) và chưa tới `ends_at` (hoặc không
+đặt), theo `display_order`. BE không cache, nên tắt trên CMS là mất ngay.
+
+```json
+[
+  {
+    "id": "65f0c0ffee0000000000b001",
+    "title": "Giải vô địch toàn quốc 2027",
+    "image_url": "https://res.cloudinary.com/<cloud>/image/upload/v1/vimma/banners/abc.jpg",
+    "link_url": "/giai/9",
+    "display_order": 0
+  }
+]
+```
+
+`link_url` là `null` (banner không bấm được), link `https://…`, hoặc đường dẫn trong app/web: `/giai/:id`, `/vdv/:id`,
+`/cua-hang`, `/video`. App đổi đường dẫn sang màn tương ứng.
+
+CMS `GET /admin/banners` trả mọi banner (cả banner tắt, hết hạn), thêm `is_active`, `starts_at`, `ends_at`,
+`created_at`, `updated_at`. `POST` nhận `title`, `image_url` (bắt buộc, `https://`, tải lên với `kind=banner`),
+`link_url`, `is_active`, `starts_at`, `ends_at`, `position` (tính từ 1, không gửi thì xếp cuối). `PATCH /:id` nhận các
+trường đó (null ở `link_url`, `starts_at`, `ends_at` là xóa giá trị); `position` dùng để đổi thứ tự. `DELETE /:id` trả 204.
+
 ## 6. Mã lỗi
 
 FE đổi `message` (chữ hoa) sang câu tiếng Việt. Gợi ý nội dung:
@@ -1390,6 +1420,8 @@ FE đổi `message` (chữ hoa) sang câu tiếng Việt. Gợi ý nội dung:
 | ----------------------------- | ---- | -------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------ |
 | `INVALID_ID`                  | 400  | Id trên đường dẫn không phải số nguyên dương                                                       | Mã không hợp lệ.                                                         |
 | `EMPTY_UPDATE`                | 400  | PATCH không có trường nào                                                                          | Chưa có thay đổi nào để lưu.                                             |
+| `BANNER_INVALID_PERIOD`       | 400  | Banner có `ends_at` không sau `starts_at`                                                          | Thời điểm kết thúc phải sau thời điểm bắt đầu.                           |
+| `BANNER_NOT_FOUND`            | 404  | Banner không có hoặc đã xóa                                                                        | Không tìm thấy banner.                                                   |
 | `REGISTRATION_WINDOW_INVALID` | 400  | Mốc đóng đăng ký không sau mốc mở                                                                  | Thời điểm đóng đăng ký phải sau thời điểm mở.                            |
 | `AGE_RANGE_INVALID`           | 400  | `age_min` lớn hơn `age_max`                                                                        | Tuổi tối thiểu không được lớn hơn tuổi tối đa.                           |
 | `DISCIPLINE_INACTIVE`         | 400  | Chọn loại hình đang tắt                                                                            | Loại hình này đang tắt, chọn loại hình khác.                             |
