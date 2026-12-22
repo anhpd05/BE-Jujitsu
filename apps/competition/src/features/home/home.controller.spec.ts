@@ -142,6 +142,8 @@ describe('toHomeResponse', () => {
         title: 'Kết quả',
         body: 'Nội dung',
         image_url: null,
+        athlete_id: null,
+        match_id: null,
         created_at: START,
       },
     ]);

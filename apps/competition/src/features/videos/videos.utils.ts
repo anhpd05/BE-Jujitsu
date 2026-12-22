@@ -1,4 +1,5 @@
 import type { VideoRecord } from './schemas/video.schema';
+import type { IVideoWithMatchLabel } from './types/videos.types';
 
 // Lấy id video từ link YouTube (watch?v=… hoặc youtu.be/…); link lạ thì null.
 export function youtubeIdOf(url: string): string | null {
@@ -24,7 +25,10 @@ export function matchIdOf(video: Pick<VideoRecord, 'matchId'>): number | null {
 }
 
 // Đổi video sang response cho fan: chỉ trường công khai.
-export function toPublicVideoResponse(video: VideoRecord) {
+export function toPublicVideoResponse({
+  video,
+  matchLabel,
+}: IVideoWithMatchLabel) {
   return {
     id: video._id.toString(),
     title: video.title,
@@ -36,6 +40,7 @@ export function toPublicVideoResponse(video: VideoRecord) {
     event_id: video.eventId,
     athlete_id: video.athleteId,
     match_id: matchIdOf(video),
+    match_label: matchLabel,
     created_at: video.createdAt,
   };
 }

@@ -1,7 +1,7 @@
 import { NotFoundException } from '@nestjs/common';
 import { type Model, Types } from 'mongoose';
 import type { Repository } from 'typeorm';
-import type { Athlete } from '../athletes/entities/athlete.entity';
+import type { ContentLinksService } from '../content-links/content-links.service';
 import type { Event } from '../events/entities/event.entity';
 import type { Video, VideoRecord } from './schemas/video.schema';
 import { VideosService } from './videos.service';
@@ -17,26 +17,39 @@ const VISIBLE = {
 };
 
 // Dựng VideosService với Model Mongo và Repository giả; `matchedCount` = số video khớp khi cộng lượt xem.
-function createVideosServiceWithMocks(matchedCount = 1) {
+function createVideosServiceWithMocks(
+  matchedCount = 1,
+  current: Partial<VideoRecord> = {},
+) {
   const query = {
     sort: jest.fn().mockReturnThis(),
     skip: jest.fn().mockReturnThis(),
     limit: jest.fn().mockReturnThis(),
-    lean: jest.fn(async () => [{ title: 'A' }]),
+    lean: jest.fn(async () => [{ title: 'A', matchId: '351' }]),
   };
   const videos = {
     find: jest.fn(() => query),
+    findOne: jest.fn(() => ({ lean: async () => current })),
+    create: jest.fn(async () => ({ _id: new Types.ObjectId(VIDEO_ID) })),
     countDocuments: jest.fn(async () => 25),
     updateOne: jest.fn(async () => ({ matchedCount })),
   };
-  const events = { find: jest.fn(async () => [{ id: 9 }, { id: 41 }]) };
+  const events = {
+    find: jest.fn(async () => [{ id: 9 }, { id: 41 }]),
+    existsBy: jest.fn(async () => true),
+  };
+  const links = {
+    assertAthleteExists: jest.fn(async () => undefined),
+    resolveMatchEvent: jest.fn(async () => 41),
+    findMatchLabels: jest.fn(async () => new Map([[351, '#1 · Nam 62kg']])),
+  };
   const service = new VideosService(
     videos as unknown as Model<Video>,
     events as unknown as Repository<Event>,
-    {} as Repository<Athlete>,
+    links as unknown as ContentLinksService,
     {} as YoutubeMetadataService,
   );
-  return { service, videos, events, query };
+  return { service, videos, events, query, links };
 }
 
 describe('VideosService.listPublicVideos', () => {
@@ -48,7 +61,12 @@ describe('VideosService.listPublicVideos', () => {
     );
     expect(videos.find).toHaveBeenCalledWith({ $and: [VISIBLE] });
     expect(page).toEqual({
-      items: [{ title: 'A' }],
+      items: [
+        {
+          video: { title: 'A', matchId: '351' },
+          matchLabel: '#1 · Nam 62kg',
+        },
+      ],
       total: 25,
       page: 1,
       limit: 20,
@@ -98,6 +116,46 @@ describe('VideosService.addView', () => {
   });
 });
 
+describe('VideosService: gắn trận', () => {
+  it('thêm video chỉ gắn trận thì tự lấy giải của trận, lưu id trận dạng chuỗi', async () => {
+    const { service, videos, links } = createVideosServiceWithMocks();
+    await service.createVideo({
+      url: 'https://youtu.be/a',
+      title: 'A',
+      matchId: 351,
+    });
+    expect(links.resolveMatchEvent).toHaveBeenCalledWith(351, null);
+    expect(videos.create).toHaveBeenCalledWith(
+      expect.objectContaining({ eventId: 41, matchId: '351' }),
+    );
+  });
+
+  it('sửa tiêu đề, gửi lại giải và trận cũ thì không kiểm lại trận', async () => {
+    const { service, videos, links } = createVideosServiceWithMocks(1, {
+      eventId: 41,
+      matchId: '351',
+    });
+    await service.updateVideo(VIDEO_ID, {
+      title: 'Mới',
+      eventId: 41,
+      matchId: 351,
+    });
+    expect(links.resolveMatchEvent).not.toHaveBeenCalled();
+    expect(videos.updateOne).toHaveBeenCalledWith(expect.anything(), {
+      $set: { title: 'Mới', eventId: 41, matchId: '351' },
+    });
+  });
+
+  it('chỉ đổi giải thì kiểm trận đang gắn với giải mới', async () => {
+    const { service, links } = createVideosServiceWithMocks(1, {
+      eventId: 41,
+      matchId: '351',
+    });
+    await service.updateVideo(VIDEO_ID, { eventId: 9 });
+    expect(links.resolveMatchEvent).toHaveBeenCalledWith(351, 9);
+  });
+});
+
 describe('youtubeIdOf', () => {
   it.each([
     ['https://www.youtube.com/watch?v=-QcGoiZoFPo', '-QcGoiZoFPo'],
@@ -128,7 +186,9 @@ describe('toPublicVideoResponse', () => {
   } satisfies VideoRecord;
 
   it('trả id YouTube, ảnh bìa, match_id dạng số; không trả trường nội bộ', () => {
-    expect(toPublicVideoResponse(video)).toEqual({
+    expect(
+      toPublicVideoResponse({ video, matchLabel: '#1 · Nam 62kg' }),
+    ).toEqual({
       id: VIDEO_ID,
       title: 'Chung kết',
       url: 'https://youtu.be/dQw4w9WgXcQ',
@@ -140,13 +200,17 @@ describe('toPublicVideoResponse', () => {
       event_id: 41,
       athlete_id: null,
       match_id: 351,
+      match_label: '#1 · Nam 62kg',
       created_at: new Date(0),
     });
   });
 
   it('match_id cũ không phải số thì coi như không gắn trận', () => {
     expect(
-      toPublicVideoResponse({ ...video, matchId: 'm_17' }).match_id,
+      toPublicVideoResponse({
+        video: { ...video, matchId: 'm_17' },
+        matchLabel: null,
+      }).match_id,
     ).toBeNull();
   });
 });
