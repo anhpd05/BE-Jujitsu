@@ -3,7 +3,10 @@ import { MongooseModule } from '@nestjs/mongoose';
 import { AthletesModule } from '../athletes/athletes.module';
 import { EventsModule } from '../events/events.module';
 import { VideoSchema, Video } from './schemas/video.schema';
-import { AdminVideosController } from './videos.controller';
+import {
+  AdminVideosController,
+  PublicVideosController,
+} from './videos.controller';
 import { VideosService } from './videos.service';
 import { YoutubeMetadataService } from './youtube-metadata.service';
 
@@ -15,7 +18,7 @@ import { YoutubeMetadataService } from './youtube-metadata.service';
     EventsModule,
     AthletesModule,
   ],
-  controllers: [AdminVideosController],
+  controllers: [PublicVideosController, AdminVideosController],
   providers: [VideosService, YoutubeMetadataService],
 })
 export class VideosModule {}
