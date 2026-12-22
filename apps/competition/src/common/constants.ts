@@ -184,6 +184,10 @@ export const UPLOAD_FOLDERS: Record<UploadKind, string> = {
 // Cloudinary tự từ chối file ngoài các đuôi này (tham số được ký nên FE không đổi được); dung lượng tối đa chỉ để FE báo sớm.
 export const UPLOAD_ALLOWED_FORMATS = 'jpg,jpeg,png,webp';
 export const UPLOAD_MAX_BYTES = 4 * 1024 * 1024;
+// Ảnh CCCD tải lên dạng riêng tư (type=authenticated): link trần không mở được, CMS xem qua link tải có chữ ký, hết hạn
+// sau chừng này giây (đủ để mở form và xem; tải lại màn là có link mới).
+export const CCCD_UPLOAD_TYPE = 'authenticated';
+export const CCCD_VIEW_URL_TTL_SECONDS = 10 * 60;
 // Trang chủ app (GET /public/home): số dòng mỗi phần và thời gian giữ feed trong process.
 export const HOME_RECAP_STANDINGS_LIMIT = 3; // số CLB đầu bảng tổng sắp ở card tổng kết giải
 export const HOME_FEATURED_VIDEO_LIMIT = 3; // số video nổi bật

@@ -5,6 +5,8 @@ export interface IUploadSignature {
   timestamp: number;
   folder: string;
   allowed_formats: string;
+  // Chỉ có ở ảnh CCCD ('authenticated'): FE gửi kèm như các trường khác, Cloudinary lưu ảnh dạng riêng tư.
+  type?: string;
   signature: string;
   max_bytes: number;
 }

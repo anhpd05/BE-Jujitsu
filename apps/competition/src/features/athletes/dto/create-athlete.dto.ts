@@ -67,7 +67,7 @@ export class CreateAthleteDto {
   cccd?: string;
 
   /**
-   * Địa chỉ ảnh CCCD mặt trước, tối đa 500 ký tự; chưa có endpoint upload nên chỉ lưu chuỗi
+   * Địa chỉ ảnh CCCD mặt trước (secure_url Cloudinary), tối đa 500 ký tự; ảnh riêng tư được bỏ chữ ký trước khi lưu
    * @example "https://example.vn/cccd-truoc.jpg"
    */
   @ValidateIf((_, value) => value !== undefined && value !== null)

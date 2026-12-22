@@ -21,6 +21,7 @@ import {
   type CategoryType,
 } from '../categories/entities/category.entity';
 import { Event } from '../events/entities/event.entity';
+import { stripCccdSignature } from '../uploads/cccd-image.service';
 import { Match } from '../matches/entities/match.entity';
 import type { CreateIndividualRegistrationDto } from './dto/create-individual-registration.dto';
 import type { CreateTeamRegistrationDto } from './dto/create-team-registration.dto';
@@ -344,6 +345,13 @@ export class RegistrationsService {
       const changes = Object.fromEntries(
         Object.entries(dto).filter(([, value]) => value !== undefined),
       ) as Partial<IAthleteSnapshot>;
+      // Ảnh CCCD riêng tư: lưu link đã bỏ chữ ký để link trong DB không tự mở được ảnh.
+      if (changes.cccd_front_url !== undefined) {
+        changes.cccd_front_url = stripCccdSignature(changes.cccd_front_url);
+      }
+      if (changes.cccd_back_url !== undefined) {
+        changes.cccd_back_url = stripCccdSignature(changes.cccd_back_url);
+      }
       const snapshot: IAthleteSnapshot = { ...current, ...changes };
       const category = await manager.findOneOrFail(Category, {
         where: { id: registration.categoryId },
