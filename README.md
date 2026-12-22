@@ -277,13 +277,14 @@ Thư viện được import theo từng file, ví dụ `import { X } from '@org/
 - **competition**: CLB, VĐV, loại hình, giải, hạng mục, đăng ký, sơ đồ thi đấu, trận và kết quả chính thức, lịch theo
   sàn, cân, huy chương và điều chỉnh huy chương, trọng tài và phân công, video, thông báo (gửi đẩy FCM), nhánh PRO,
   tải ảnh lên Cloudinary, route công khai cho fan (giải, hạng mục, lịch, sơ đồ, kết quả, hồ sơ VĐV).
-- **commerce**: cửa hàng (sản phẩm, giỏ hàng, đơn hàng), thanh toán SePay (IPN, giữ hàng 15 phút, hoàn tiền).
+- **commerce**: cửa hàng (sản phẩm, giỏ hàng, đơn hàng), bán vé theo buổi (giữ chỗ 15 phút, mã QR, soát vé), thanh toán
+  SePay (IPN, giữ hàng 15 phút, hoàn tiền).
 - **scoring** (vai writer): kênh V cho laptop sân, mở trận qua S1, chốt kết quả qua E1, tra phiếu điểm cho CMS.
 - **scoring-venue**: chấm điểm tại sân qua LAN (Socket.IO, Redis, đồng hồ, PIN), đồng bộ lên cloud khi có mạng.
 
 Hướng mở rộng (có trong thiết kế ở các mục trên, chưa làm, nằm ngoài phạm vi BTL):
 
-- Bán vé theo ngày thi đấu, giữ chỗ, soát vé QR; kéo theo S2 và E2 (outbox) giữa commerce và competition.
+- Đổi hoặc hủy vé tự động khi ngày thi đấu đổi: cần S2 và E2 (outbox) giữa commerce và competition.
 - Vai live của scoring phát điểm trực tiếp cho người xem; gateway chưa proxy WebSocket.
 - Rate limit và cache ở nginx; chạy nhiều instance (N+1).
 

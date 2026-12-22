@@ -60,6 +60,22 @@ export const ORDER_EXPIRY_LOOKUP_GRACE_MINUTES = 30;
 // Mỗi lượt job hết hạn xử lý tối đa chừng này đơn, phần còn lại để lượt sau.
 export const ORDER_EXPIRY_BATCH_SIZE = 50;
 
+// Vé: mã đơn vé cùng dạng mã đơn hàng nhưng tiền tố VE (IPN dựa vào tiền tố để biết loại đơn); phí dịch vụ mỗi vé.
+export const TICKET_ORDER_CODE_PREFIX = 'VE';
+export const TICKET_SERVICE_FEE_VND = 5_000;
+// Số vé tối đa một đơn: khu có số ghế và khu ghế tự do.
+export const TICKET_MAX_SEATED_PER_ORDER = 4;
+export const TICKET_MAX_GENERAL_PER_ORDER = 6;
+// Khu có số ghế: mỗi hàng 8 ghế (sơ đồ trên app vẽ 4 ghế mỗi bên lối đi), hàng đặt tên A, B, C…
+export const TICKET_SEATS_PER_ROW = 8;
+export const TICKET_MAX_SEAT_ROWS = 10;
+export const TICKET_ZONE_MAX_CAPACITY = 10_000;
+// Mã vé in trong QR: VJ- + phần ngẫu nhiên đủ dài để không đoán được (32^16).
+export const TICKET_CODE_PREFIX = 'VJ-';
+export const TICKET_CODE_RANDOM_LENGTH = 16;
+export const TICKET_CODE_LENGTH = 32;
+export const TICKET_SHORT_TEXT_MAX_LENGTH = 50; // tên ngắn của buổi, tên khu, cổng
+
 // SePay: đơn vị tiền tệ, nội dung đơn hiện trên trang thanh toán, thời gian chờ khi gọi API tra đơn.
 export const SEPAY_CURRENCY = 'VND';
 export const SEPAY_REQUEST_TIMEOUT_MS = 5_000;

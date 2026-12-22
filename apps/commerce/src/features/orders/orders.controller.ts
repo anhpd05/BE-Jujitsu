@@ -12,6 +12,7 @@ import {
 import { AdminRoute, CurrentUser, UserRoute } from '@org/guards/auth.guard';
 import type { IAuthUser } from '@org/guards/auth.model';
 import { LIST_DEFAULT_PAGE_SIZE } from '../../common/constants';
+import { requireIdempotencyKey } from '../../common/utils';
 import { CreateOrderDto } from './dto/create-order.dto';
 import { ListMyOrdersQueryDto } from './dto/list-my-orders-query.dto';
 import { ListOrdersQueryDto } from './dto/list-orders-query.dto';
@@ -20,9 +21,6 @@ import type { ShopOrderItem } from './entities/shop-order-item.entity';
 import type { ShopOrder } from './entities/shop-order.entity';
 import { ApiHeader, ApiResponse } from '@nestjs/swagger';
 import { OrdersService } from './orders.service';
-
-// Idempotency-Key: 8–64 ký tự chữ, số, gạch ngang, gạch dưới (app thường gửi UUID).
-const IDEMPOTENCY_KEY_PATTERN = /^[A-Za-z0-9_-]{8,64}$/;
 
 // Đơn hàng của fan đang đăng nhập.
 @Controller('me/orders')
@@ -53,13 +51,10 @@ export class MyOrdersController {
     @Headers('idempotency-key') idempotencyKey: string | undefined,
     @Body() dto: CreateOrderDto,
   ) {
-    if (!idempotencyKey || !IDEMPOTENCY_KEY_PATTERN.test(idempotencyKey)) {
-      throw new BadRequestException('IDEMPOTENCY_KEY_REQUIRED');
-    }
     return toOrderResponse(
       await this.orders.createOrder(user.id, {
         variantIds: dto.variant_ids,
-        idempotencyKey,
+        idempotencyKey: requireIdempotencyKey(idempotencyKey),
         deliveryInfo: {
           fullName: dto.delivery_info.full_name,
           phone: dto.delivery_info.phone,

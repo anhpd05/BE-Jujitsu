@@ -17,6 +17,7 @@ Thanh toán qua cổng SePay (PG): form thanh toán đã ký, IPN, trang trả v
 | Method | Path                                    | Ai gọi                                                     |
 | ------ | --------------------------------------- | ---------------------------------------------------------- |
 | POST   | `/me/orders/:code/checkout`             | Fan: `{action_url, fields, html}`                          |
+| POST   | `/me/ticket-orders/:code/checkout`      | Fan: như trên, cho đơn vé (`VE…`)                          |
 | POST   | `/payments/sepay/ipn`                   | SePay (`@Public`, header `X-Secret-Key`)                   |
 | GET    | `/payments/sepay/return/:result?order=` | Công khai: trang HTML SePay đưa fan về (WebView)           |
 | GET    | `/payments/sepay/status/:code`          | Công khai: `{order_code, status}` cho trang trả về hỏi lại |
@@ -34,7 +35,8 @@ Thanh toán qua cổng SePay (PG): form thanh toán đã ký, IPN, trang trả v
 
 ## Phụ thuộc
 
-- `orders` (`OrdersService`). SDK `sepay-pg-node` (ký form). Env `SEPAY_*`, `PUBLIC_API_URL`.
+- `orders` (`OrdersService`), `tickets` (`TicketOrdersService`): mã `DH…` là đơn hàng, `VE…` là đơn vé; `payments` có
+  đúng một trong `order_id`, `ticket_order_id`. SDK `sepay-pg-node` (ký form). Env `SEPAY_*`, `PUBLIC_API_URL`.
 
 ## Luật nghiệp vụ chính
 

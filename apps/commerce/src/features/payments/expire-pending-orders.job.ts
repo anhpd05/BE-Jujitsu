@@ -3,10 +3,11 @@ import { Cron, CronExpression } from '@nestjs/schedule';
 import { ORDER_EXPIRY_LOOKUP_GRACE_MINUTES } from '../../common/constants';
 import type { ShopOrder } from '../orders/entities/shop-order.entity';
 import { OrdersService } from '../orders/orders.service';
+import { TicketOrdersService } from '../tickets/ticket-orders.service';
 import { PaymentsService } from './payments.service';
 import { SepayGateway } from './sepay-gateway';
 
-// Mỗi phút: hủy đơn chờ thanh toán đã quá hạn và trả hàng về kho. Trước khi hủy hỏi SePay để không hủy nhầm đơn fan đã
+// Mỗi phút: hủy đơn hàng, đơn vé chờ thanh toán đã quá hạn và trả hàng về kho, nhả ghế. Trước khi hủy hỏi SePay để không hủy nhầm đơn fan đã
 // trả mà IPN chưa tới (hoặc SePay gửi IPN hỏng hết lượt): SePay báo đã thu thì tự ghi nhận khoản tiền theo đúng mã giao
 // dịch (IPN tới sau bị chặn trùng); đã thu mà đơn vẫn chưa PAID (lệch số tiền) thì hủy và chuyển chờ hoàn tiền. Hỏi
 // không được thì để lượt sau, trừ khi đã quá hạn lâu (ORDER_EXPIRY_LOOKUP_GRACE_MINUTES) thì vẫn hủy để không giữ hàng mãi.
@@ -20,6 +21,7 @@ export class ExpirePendingOrdersJob {
     private readonly orders: OrdersService,
     private readonly gateway: SepayGateway,
     private readonly payments: PaymentsService,
+    private readonly ticketOrders: TicketOrdersService,
   ) {}
 
   // Chạy một lượt; lỗi được log, không làm dừng app.
@@ -29,8 +31,11 @@ export class ExpirePendingOrdersJob {
     this.running = true;
     try {
       const now = new Date();
-      const expired = await this.orders.findExpiredPendingOrders(now);
-      for (const order of expired) await this.expireOrder(order, now);
+      for (const service of [this.orders, this.ticketOrders]) {
+        const expired = await service.findExpiredPendingOrders(now);
+        for (const order of expired)
+          await this.expireOrder(service, order, now);
+      }
     } catch (err) {
       this.logger.error(
         `Lượt hủy đơn hết hạn lỗi: ${err instanceof Error ? err.message : String(err)}`,
@@ -40,8 +45,9 @@ export class ExpirePendingOrdersJob {
     }
   }
 
-  // Xử lý một đơn quá hạn theo kết quả hỏi SePay.
+  // Xử lý một đơn hàng hoặc đơn vé quá hạn theo kết quả hỏi SePay.
   private async expireOrder(
+    service: OrdersService | TicketOrdersService,
     { code, expiresAt }: Pick<ShopOrder, 'code' | 'expiresAt'>,
     now: Date,
   ): Promise<void> {
@@ -58,14 +64,14 @@ export class ExpirePendingOrdersJob {
           `Đơn ${code}: chưa có IPN, ghi nhận từ tra SePay giao dịch ${notice.transactionId}: ${result}`,
         );
       }
-      if (await this.orders.refundUnmatchedPayment(code, now)) {
+      if (await service.refundUnmatchedPayment(code, now)) {
         this.logger.error(
           `Đơn ${code}: SePay đã thu nhưng số tiền không khớp đơn, đã hủy và chuyển chờ hoàn tiền`,
         );
       }
       return;
     }
-    if (await this.orders.cancelExpiredOrder(code, now)) {
+    if (await service.cancelExpiredOrder(code, now)) {
       this.logger.log(
         `Đơn ${code} hết hạn thanh toán, đã hủy và trả hàng về kho`,
       );

@@ -9,10 +9,15 @@ import { Payment } from '../../features/payments/entities/payment.entity';
 import { PaymentIpnLog } from '../../features/payments/entities/payment-ipn-log.entity';
 import { ProductVariant } from '../../features/products/entities/product-variant.entity';
 import { Product } from '../../features/products/entities/product.entity';
+import { TicketOrder } from '../../features/tickets/entities/ticket-order.entity';
+import { TicketSession } from '../../features/tickets/entities/ticket-session.entity';
+import { TicketZone } from '../../features/tickets/entities/ticket-zone.entity';
+import { Ticket } from '../../features/tickets/entities/ticket.entity';
 import { InitShop1796720083980 } from './1796720083980-InitShop';
 import { VariantNameUniquePerProduct1796720100000 } from './1796720100000-VariantNameUniquePerProduct';
 import { MoveCartToRedis1796800000000 } from './1796800000000-MoveCartToRedis';
 import { AddPaymentIpnLogs1796745844665 } from './1796745844665-AddPaymentIpnLogs';
+import { AddTickets1797953542089 } from './1797953542089-AddTickets';
 
 export const COMMERCE_ENTITIES = [
   Product,
@@ -21,6 +26,10 @@ export const COMMERCE_ENTITIES = [
   ShopOrderItem,
   Payment,
   PaymentIpnLog,
+  TicketSession,
+  TicketZone,
+  TicketOrder,
+  Ticket,
 ];
 
 // Theo thứ tự chạy; khai tường minh, không dùng glob vì webpack gộp code vào một file.
@@ -29,6 +38,7 @@ export const COMMERCE_MIGRATIONS = [
   VariantNameUniquePerProduct1796720100000,
   MoveCartToRedis1796800000000,
   AddPaymentIpnLogs1796745844665,
+  AddTickets1797953542089,
 ];
 
 // Tạo DataSource (kết nối TypeORM) tới `databaseUrl`, chỉ nạp entity và migration của commerce.

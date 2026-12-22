@@ -517,16 +517,19 @@ async function restoreStock(
 }
 
 // Hạn thanh toán: bây giờ + ORDER_PAYMENT_WINDOW_MINUTES phút.
-function paymentDeadline(now: Date): Date {
+export function paymentDeadline(now: Date): Date {
   return new Date(now.getTime() + ORDER_PAYMENT_WINDOW_MINUTES * 60_000);
 }
 
-// Mã đơn dạng DH + yymmdd + 8 ký tự ngẫu nhiên (bảng chữ không có 0/O, 1/I để fan đọc qua điện thoại không nhầm).
-export function generateOrderCode(now: Date): string {
+// Mã đơn dạng tiền tố (DH đơn hàng, VE đơn vé) + yymmdd + 8 ký tự ngẫu nhiên (bảng chữ không có 0/O, 1/I để fan đọc qua điện thoại không nhầm).
+export function generateOrderCode(
+  now: Date,
+  prefix = ORDER_CODE_PREFIX,
+): string {
   const yymmdd = now.toISOString().slice(2, 10).replace(/-/g, '');
   let random = '';
   for (let i = 0; i < ORDER_CODE_RANDOM_LENGTH; i += 1) {
     random += ORDER_CODE_ALPHABET[randomInt(ORDER_CODE_ALPHABET.length)];
   }
-  return `${ORDER_CODE_PREFIX}${yymmdd}${random}`;
+  return `${prefix}${yymmdd}${random}`;
 }
