@@ -5,12 +5,14 @@ import {
 } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
 import { InjectRepository } from '@nestjs/typeorm';
-import type { Model } from 'mongoose';
+import type { Model, QueryFilter } from 'mongoose';
 import { Repository } from 'typeorm';
+import type { IPage } from '../../common/types';
 import { Athlete } from '../athletes/entities/athlete.entity';
 import { Event } from '../events/entities/event.entity';
 import { Video, type VideoRecord } from './schemas/video.schema';
 import type {
+  IPublicVideoFilter,
   IVideoChanges,
   IVideoCreateInput,
   IYoutubeMetadata,
@@ -33,6 +35,45 @@ export class VideosService {
       .find({ deletedAt: null })
       .sort({ displayOrder: 1, createdAt: -1 })
       .lean<VideoRecord[]>();
+  }
+
+  // Trả một trang video fan xem được: nổi bật trước, rồi theo thứ tự hiển thị, cùng thứ tự thì mới đăng trước.
+  async listPublicVideos(
+    filter: IPublicVideoFilter,
+  ): Promise<IPage<VideoRecord>> {
+    const conditions: QueryFilter<Video>[] = [await this.visibleToFans()];
+    if (filter.eventId !== undefined)
+      conditions.push({ eventId: filter.eventId });
+    if (filter.athleteId !== undefined)
+      conditions.push({ athleteId: filter.athleteId });
+    if (filter.category !== undefined)
+      conditions.push({ category: filter.category });
+    if (filter.isFeatured !== undefined)
+      conditions.push({ isFeatured: filter.isFeatured });
+    const where: QueryFilter<Video> = { $and: conditions };
+    const [items, total] = await Promise.all([
+      this.videos
+        .find(where)
+        // Thêm _id để thứ tự luôn cố định: lật trang không lặp hay sót video.
+        .sort({ isFeatured: -1, displayOrder: 1, createdAt: -1, _id: -1 })
+        .skip((filter.page - 1) * filter.limit)
+        .limit(filter.limit)
+        .lean<VideoRecord[]>(),
+      this.videos.countDocuments(where),
+    ]);
+    return { items, total, page: filter.page, limit: filter.limit };
+  }
+
+  // Cộng một lượt xem cho video fan đang xem được; ẩn, đã xóa hoặc thuộc giải ẩn thì 404 VIDEO_NOT_FOUND.
+  async addView(id: string): Promise<void> {
+    const result = await this.videos.updateOne(
+      { $and: [{ _id: id }, await this.visibleToFans()] },
+      { $inc: { viewCount: 1 } },
+      // Lượt xem không phải lần sửa của BTC nên giữ nguyên updatedAt.
+      { timestamps: false },
+    );
+    if (result.matchedCount === 0)
+      throw new NotFoundException('VIDEO_NOT_FOUND');
   }
 
   // Đăng video, trả video vừa tạo; giải hoặc VĐV gắn kèm không có thì 404 EVENT_NOT_FOUND / ATHLETE_NOT_FOUND.
@@ -81,6 +122,22 @@ export class VideosService {
   // Lấy tên video và kênh từ YouTube để điền sẵn vào form; xem YoutubeMetadataService cho các mã lỗi.
   fetchMetadata(videoUrl: string): Promise<IYoutubeMetadata> {
     return this.youtube.fetchMetadata(videoUrl);
+  }
+
+  // Điều kiện video fan xem được: đang hiện, chưa xóa, không gắn giải hoặc gắn giải công khai (cùng luật với trang chủ).
+  private async visibleToFans(): Promise<QueryFilter<Video>> {
+    const publicEvents = await this.events.find({
+      where: { isPublic: true },
+      select: { id: true },
+    });
+    return {
+      isActive: true,
+      deletedAt: null,
+      $or: [
+        { eventId: null },
+        { eventId: { $in: publicEvents.map((event) => event.id) } },
+      ],
+    };
   }
 
   // Trả một video chưa xóa; không có thì 404 VIDEO_NOT_FOUND.

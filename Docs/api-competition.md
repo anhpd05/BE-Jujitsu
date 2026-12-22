@@ -1215,6 +1215,8 @@ Chỉ thấy giải có `is_public = true`. Giải ẩn hoặc không có đều
 | `GET /public/events/:eventId/results`       | Kết quả, tổng sắp: cùng dạng `GET /admin/events/:eventId/results`                      |
 | `GET /public/categories/:id/bracket`        | Sơ đồ cùng dạng route admin; chưa công bố hoặc giải ẩn thì body rỗng, không có thì 404 |
 | `GET /public/home`                          | Dữ liệu gom cho trang chủ app (mục 5.2), luôn 200                                      |
+| `GET /public/videos`                        | Thư viện video, phân trang (mục 5.4)                                                   |
+| `POST /public/videos/:id/view`              | Cộng một lượt xem, 204 (mục 5.4)                                                       |
 
 ```json
 {
@@ -1353,6 +1355,8 @@ có header `Cache-Control: public, max-age=60`; BE cũng giữ feed trong proces
       "id": "65f0c0ffee0000000000000b",
       "title": "Chung kết Newaza 62kg",
       "url": "https://youtu.be/…",
+      "youtube_id": "…",
+      "thumbnail_url": "https://i.ytimg.com/vi/…/hqdefault.jpg",
       "view_count": 0,
       "event_id": 9
     }
@@ -1381,6 +1385,49 @@ có header `Cache-Control: public, max-age=60`; BE cũng giữ feed trong proces
 
 Phần nào lỗi riêng (DB, Mongo) thì trả `null` hoặc `[]`, các phần khác vẫn có, HTTP vẫn 200. Không bao giờ trả CCCD,
 ngày sinh của VĐV.
+
+### 5.4 Thư viện video (`GET /public/videos`, `POST /public/videos/:id/view`)
+
+Chỉ có video đang hiện, không gắn giải hoặc gắn giải `is_public`. Sắp: nổi bật trước, rồi thứ tự hiển thị trên CMS, rồi mới
+đăng trước.
+
+| Query           | Ghi chú                                                                                      |
+| --------------- | -------------------------------------------------------------------------------------------- |
+| `page`, `limit` | Mặc định 1 và 20, `limit` tối đa 100                                                         |
+| `event_id`      | Video gắn giải; giải ẩn hoặc không có → danh sách rỗng (không 404)                           |
+| `athlete_id`    | Video gắn VĐV                                                                                |
+| `category`      | Khớp đúng tên nhóm. CMS dùng: `Full fight`, `Highlight`, `Hướng dẫn`, `Phỏng vấn`, `Faceoff` |
+| `featured`      | `true` chỉ video nổi bật, `false` chỉ video thường                                           |
+
+```json
+{
+  "items": [
+    {
+      "id": "65f0c0ffee0000000000000b",
+      "title": "Chung kết nogi nam -56kg",
+      "url": "https://www.youtube.com/watch?v=AvdSXJvzz5Y",
+      "youtube_id": "AvdSXJvzz5Y",
+      "thumbnail_url": "https://i.ytimg.com/vi/AvdSXJvzz5Y/hqdefault.jpg",
+      "category": "Full fight",
+      "is_featured": false,
+      "view_count": 0,
+      "event_id": 41,
+      "athlete_id": null,
+      "match_id": null,
+      "created_at": "2026-12-20T17:00:00.000Z"
+    }
+  ],
+  "total": 5,
+  "page": 1,
+  "limit": 20
+}
+```
+
+Phát bằng player YouTube nhúng: `https://www.youtube-nocookie.com/embed/<youtube_id>`. `match_id` là số như id trận ở các
+API khác. BE không có thời lượng video.
+
+`POST /public/videos/:id/view` không có body, trả 204; gọi một lần mỗi khi fan mở video. `400 INVALID_ID` khi id không phải
+ObjectId, `404 VIDEO_NOT_FOUND` khi fan không xem được video đó. BE không chống bấm lặp.
 
 ## 6. Mã lỗi
 
