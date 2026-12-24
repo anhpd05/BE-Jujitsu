@@ -25,7 +25,7 @@ const RIVAL_LIMIT = 3;
 export class PublicAthletesController {
   constructor(private readonly profiles: AthleteProfilesService) {}
 
-  // Trả một trang VĐV đã thi giải công khai (theo tên), kèm loại hình, hạng mục gần nhất, số HCV.
+  // Trả một trang VĐV đã thi giải công khai (có ảnh trước, rồi theo tên), kèm loại hình, hạng mục gần nhất, số HCV.
   @Public()
   @Get()
   async listAthletes(@Query() query: ListPublicAthletesQueryDto) {
@@ -41,6 +41,13 @@ export class PublicAthletesController {
       page: result.page,
       limit: result.limit,
     };
+  }
+
+  // Trả mã các loại hình có VĐV thi, dùng làm nút lọc. Đứng trước ':id' để không bị hiểu là id.
+  @Public()
+  @Get('disciplines')
+  listDisciplines(): Promise<string[]> {
+    return this.profiles.listDisciplineCodes();
   }
 
   // Trả hồ sơ một VĐV: thống kê, huy chương, các lần thi kèm trận, 3 đối thủ gặp nhiều nhất; không có thì 404.

@@ -31,6 +31,15 @@ export function escapeLike(text: string): string {
   return text.replace(/[\\%_]/g, (char) => `\\${char}`);
 }
 
+// Bỏ dấu tiếng Việt, giữ nguyên hoa thường: "Đức Ánh" → "Duc Anh". Cùng quy tắc với cột tìm kiếm viết bằng SQL.
+export function stripDiacritics(text: string): string {
+  return text
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/đ/g, 'd')
+    .replace(/Đ/g, 'D');
+}
+
 // "YYYY-MM-DDTHH:mm" giờ VN → Date.
 export function fromVnLocal(value: string): Date {
   return new Date(Date.parse(`${value}:00Z`) - VN_UTC_OFFSET_MS);

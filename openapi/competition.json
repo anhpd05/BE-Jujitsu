@@ -2756,7 +2756,7 @@
             "name": "search",
             "required": false,
             "in": "query",
-            "description": "Tìm trong họ tên, không phân biệt hoa thường",
+            "description": "Tìm trong họ tên và tên đoàn, không phân biệt hoa thường, có dấu hay không dấu",
             "schema": {
               "minLength": 1,
               "maxLength": 255,
@@ -2800,6 +2800,28 @@
         "responses": {
           "200": {
             "description": ""
+          }
+        },
+        "tags": ["PublicAthletes"]
+      }
+    },
+    "/public/athletes/disciplines": {
+      "get": {
+        "operationId": "PublicAthletesController_listDisciplines",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                }
+              }
+            }
           }
         },
         "tags": ["PublicAthletes"]
