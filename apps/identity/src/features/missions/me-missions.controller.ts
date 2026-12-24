@@ -8,7 +8,7 @@ import { toMissionResponse, toWalletResponse } from './missions.controller';
 import { MyMissionsService, periodResetsAt } from './my-missions.service';
 import type { IMyMission } from './types/missions.types';
 
-// Nhiệm vụ, ví Xu, chuỗi đăng nhập của fan đang đăng nhập (app). Xu chỉ để hiển thị, không đổi được gì.
+// Nhiệm vụ, ví Xu, chuỗi đăng nhập của fan đang đăng nhập (app). Đổi Xu lấy quà nằm ở features/rewards.
 @Controller('me')
 export class MeMissionsController {
   constructor(private readonly myMissions: MyMissionsService) {}
