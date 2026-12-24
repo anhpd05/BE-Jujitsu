@@ -43,6 +43,13 @@ export class PublicAthletesController {
     };
   }
 
+  // Trả mã các loại hình có VĐV thi, dùng làm nút lọc. Đứng trước ':id' để không bị hiểu là id.
+  @Public()
+  @Get('disciplines')
+  listDisciplines(): Promise<string[]> {
+    return this.profiles.listDisciplineCodes();
+  }
+
   // Trả hồ sơ một VĐV: thống kê, huy chương, các lần thi kèm trận, 3 đối thủ gặp nhiều nhất; không có thì 404.
   @Public()
   @Get(':id')

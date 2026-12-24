@@ -12,6 +12,7 @@ Hồ sơ VĐV công khai cho tab Võ sĩ của app khán giả. Chỉ đọc, kh
 | Method | Path                                                | Trả về                                                                                                                |
 | ------ | --------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------- |
 | GET    | `/public/athletes?search=&discipline=&page=&limit=` | trang VĐV: `full_name`, `club_name`, `avatar_url`, `division`, `disciplines[]`, `gold_medals`, `has_profile`          |
+| GET    | `/public/athletes/disciplines`                      | mã các loại hình có VĐV trong danh sách, theo bảng chữ cái: `["FIGHTING", "JJ_GI"]`                                   |
 | GET    | `/public/athletes/:id`                              | `age`, `first_year`, `last_year`, `stats`, `medals`, `career[]` (kèm `matches[]`, `has_video`, `is_live`), `rivals[]` |
 
 ## Luật

@@ -80,6 +80,23 @@ export class AthleteProfilesService {
     };
   }
 
+  // Mã các loại hình mà VĐV trong danh sách đã thi, theo bảng chữ cái: app dùng làm nút lọc.
+  async listDisciplineCodes(): Promise<string[]> {
+    const rows = await this.registrations
+      .createQueryBuilder('registration')
+      .innerJoin('registration.athlete', 'athlete')
+      .innerJoin('registration.event', 'event')
+      .innerJoin('registration.category', 'category')
+      .innerJoin('category.discipline', 'discipline')
+      .select('DISTINCT discipline.code', 'code')
+      .where("registration.status = 'CONFIRMED'")
+      .andWhere('athlete.isActive = true')
+      .andWhere('event.isPublic = true')
+      .orderBy('code', 'ASC')
+      .getRawMany<{ code: string }>();
+    return rows.map((row) => row.code);
+  }
+
   // Trả hồ sơ một VĐV; không có, ngừng hoạt động hoặc chưa thi giải công khai nào thì 404 ATHLETE_NOT_FOUND.
   async getProfile(id: number): Promise<IAthleteProfile> {
     const athlete = await this.athletes.findOne({

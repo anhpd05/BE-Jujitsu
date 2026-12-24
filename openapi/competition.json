@@ -2805,6 +2805,28 @@
         "tags": ["PublicAthletes"]
       }
     },
+    "/public/athletes/disciplines": {
+      "get": {
+        "operationId": "PublicAthletesController_listDisciplines",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "tags": ["PublicAthletes"]
+      }
+    },
     "/public/athletes/{id}": {
       "get": {
         "operationId": "PublicAthletesController_getAthlete",
