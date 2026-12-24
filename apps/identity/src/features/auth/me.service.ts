@@ -21,7 +21,11 @@ import {
   readUserProfileHash,
   userProfileToHash,
 } from './profile-cache';
-import type { IAdminProfile, IUserProfile } from './types/auth.types';
+import type {
+  IAdminProfile,
+  IUserProfile,
+  IUserProfileChanges,
+} from './types/auth.types';
 
 // Hồ sơ của chính người đang đăng nhập, có cache Redis (cache-aside).
 // Chỉ dùng để hiển thị; làm mới token và kiểm quyền không đọc cache này (Q1).
@@ -54,6 +58,7 @@ export class MeService {
           email: user.email,
           full_name: user.fullName,
           phone: user.phone,
+          avatar_url: user.avatarUrl,
           status: user.status,
         };
       },
@@ -98,10 +103,7 @@ export class MeService {
   }
 
   // Ghi thay đổi hồ sơ fan vào DB, xóa cache rồi trả hồ sơ mới; xóa cache hỏng thì lỗi 503.
-  async updateUserProfile(
-    userId: string,
-    changes: { fullName?: string; phone?: string },
-  ) {
+  async updateUserProfile(userId: string, changes: IUserProfileChanges) {
     // changes chỉ chứa trường có giá trị (controller đã lọc): TypeORM 1.x báo lỗi khi gặp undefined.
     // update() không tự lọc dòng đã xóa mềm: thêm deletedAt IsNull() và status ACTIVE để fan đã xóa hoặc bị khóa
     // (access token còn hạn) không sửa được hồ sơ.

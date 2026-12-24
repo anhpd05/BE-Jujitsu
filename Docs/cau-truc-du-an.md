@@ -264,6 +264,7 @@ Response đi ngược lại; gateway ghi dòng "← 200 POST /api/... identity 1
 | POST       | `/auth/register`, `/auth/login`, `/auth/refresh` | Public                                   |
 | POST       | `/auth/logout`                                   | Fan đã đăng nhập                         |
 | GET, PATCH | `/me`                                            | Fan                                      |
+| POST       | `/me/avatar/signature`                           | Fan (chữ ký tải ảnh lên Cloudinary)      |
 | POST       | `/admin/auth/login`, `/admin/auth/refresh`       | Public (refresh đọc cookie)              |
 | POST       | `/admin/auth/logout`                             | Mọi admin                                |
 | GET        | `/admin/me`                                      | Mọi admin                                |
@@ -385,14 +386,14 @@ Chỉ tạo file cần dùng.
 
 ### 7.2 Ví dụ: các feature của identity
 
-| Feature        | Việc                                                                   | Gồm                                                                                                                                                                                                                                         |
-| -------------- | ---------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `auth/`        | register, login, refresh, logout, `/me`, `/admin/me`, chặn dò mật khẩu | `auth.controller.ts` (hai class: `AuthController` cho fan, `AdminAuthController` cho admin), `auth.service.ts`, `me.controller.ts`, `me.service.ts`, `login-attempts.service.ts` + `.script.ts` (Lua), `profile-cache.ts`, `dto/`, `types/` |
-| `session/`     | Phiên Redis, ký access token, xoay refresh token, JWKS                 | `session.service.ts`, `token.service.ts` (cũng là `AccessTokenVerifier`), `refresh-token.ts`, `session.scripts.ts` (Lua), `jwks.controller.ts`                                                                                              |
-| `users/`       | Bảng `users`; API admin quản lý fan (`/admin/users`)                   | `users.controller.ts`, `users.service.ts` (cũng dùng cho đăng ký), `entities/user.entity.ts`, `dto/`                                                                                                                                        |
-| `admins/`      | Bảng `admins`; API quản lý tài khoản admin                             | `admins.controller.ts`, `admins.service.ts`, `entities/admin.entity.ts`, `dto/`                                                                                                                                                             |
-| `roles/`       | Bảng `roles`, `role_permissions`; tạo, đổi tên, xóa role, gán quyền    | `roles.controller.ts`, `roles.service.ts`, `entities/role.entity.ts`, `dto/`                                                                                                                                                                |
-| `permissions/` | Bảng `permissions`; ghi danh mục quyền vào DB lúc khởi động            | `permission-sync.service.ts`, `permissions.controller.ts`, `permissions.service.ts`, `entities/permission.entity.ts`                                                                                                                        |
+| Feature        | Việc                                                                   | Gồm                                                                                                                                                                                                                                                              |
+| -------------- | ---------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `auth/`        | register, login, refresh, logout, `/me`, `/admin/me`, chặn dò mật khẩu | `auth.controller.ts` (hai class: `AuthController` cho fan, `AdminAuthController` cho admin), `auth.service.ts`, `me.controller.ts`, `me.service.ts`, `avatar.service.ts`, `login-attempts.service.ts` + `.script.ts` (Lua), `profile-cache.ts`, `dto/`, `types/` |
+| `session/`     | Phiên Redis, ký access token, xoay refresh token, JWKS                 | `session.service.ts`, `token.service.ts` (cũng là `AccessTokenVerifier`), `refresh-token.ts`, `session.scripts.ts` (Lua), `jwks.controller.ts`                                                                                                                   |
+| `users/`       | Bảng `users`; API admin quản lý fan (`/admin/users`)                   | `users.controller.ts`, `users.service.ts` (cũng dùng cho đăng ký), `entities/user.entity.ts`, `dto/`                                                                                                                                                             |
+| `admins/`      | Bảng `admins`; API quản lý tài khoản admin                             | `admins.controller.ts`, `admins.service.ts`, `entities/admin.entity.ts`, `dto/`                                                                                                                                                                                  |
+| `roles/`       | Bảng `roles`, `role_permissions`; tạo, đổi tên, xóa role, gán quyền    | `roles.controller.ts`, `roles.service.ts`, `entities/role.entity.ts`, `dto/`                                                                                                                                                                                     |
+| `permissions/` | Bảng `permissions`; ghi danh mục quyền vào DB lúc khởi động            | `permission-sync.service.ts`, `permissions.controller.ts`, `permissions.service.ts`, `entities/permission.entity.ts`                                                                                                                                             |
 
 Ví dụ khác: `apps/competition/src/features/` có `clubs/`, `athletes/`, `disciplines/`, `events/`, `categories/`; mỗi
 feature một module, một hoặc hai controller (route công khai của fan trước, route admin sau, cùng file), service dùng
@@ -761,7 +762,8 @@ Image nền `node:24-bookworm-slim` (Debian, không dùng alpine vì `bcrypt` l�
   vào `vijj-nw`.** Không container nào publish cổng ra ngoài VPS.
 - Biến bí mật viết dạng `${TÊN:?}`; giá trị thật điền trong Coolify → Environment Variables, **không ghi vào git**.
   Identity cần: `IDENTITY_DATABASE_URL`, `IDENTITY_REDIS_URL`, `IDENTITY_REFRESH_TOKEN_HMAC_KEY`. Cặp khóa JWT nằm ở
-  `/opt/vijj/keys/identity/` trên VPS, mount read-only vào `/run/keys`.
+  `/opt/vijj/keys/identity/` trên VPS, mount read-only vào `/run/keys`. Không bắt buộc: `IDENTITY_CLOUDINARY_CLOUD_NAME`,
+  `IDENTITY_CLOUDINARY_API_KEY`, `IDENTITY_CLOUDINARY_API_SECRET` (thiếu thì fan không đổi được ảnh đại diện).
 - Gateway gọi service bằng tên: `IDENTITY_URL=http://identity:3001`, `COMPETITION_URL=http://competition:3002`,
   `COMMERCE_URL=http://commerce:3004`, `JWKS_URL=http://identity:3001/api/.well-known/jwks.json`.
 

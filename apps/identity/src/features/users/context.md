@@ -4,7 +4,7 @@ Tài khoản fan: bảng `users`, API quản lý fan cho admin CMS và nghiệp 
 
 ## Dữ liệu sở hữu
 
-- Bảng `users`: `created_at`, `updated_at`, `deleted_at` từ `TimestampedEntity`.
+- Bảng `users`: `created_at`, `updated_at`, `deleted_at` từ `TimestampedEntity`. `avatar_url` do fan tự đổi qua `PATCH /me`; API admin chỉ trả về, không sửa.
 - Khóa Redis: không sở hữu; xóa `identity:profile:user:<id>` (cache `/me` của `auth`) sau PATCH, DELETE, restore.
 
 ## API (prefix `/api`; qua gateway `/api/identity/...`)

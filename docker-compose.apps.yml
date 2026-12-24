@@ -79,6 +79,11 @@ services:
       JWT_PUBLIC_KEY_PATH: /run/keys/jwt-public.pem
       # Proxy của mình đứng trước identity: Traefik + gateway; để khóa đăng nhập (email + IP) đọc đúng IP người dùng
       TRUST_PROXY_HOPS: 2
+      # Cloudinary lưu ảnh đại diện của fan, dùng chung tài khoản với competition. Không bắt buộc: để trống thì identity vẫn
+      # chạy, chỉ POST /me/avatar/signature và lưu ảnh mới trả 503. Điền trong Coolify: cloudinary.com → Settings → API Keys.
+      CLOUDINARY_CLOUD_NAME: ${IDENTITY_CLOUDINARY_CLOUD_NAME:-}
+      CLOUDINARY_API_KEY: ${IDENTITY_CLOUDINARY_API_KEY:-}
+      CLOUDINARY_API_SECRET: ${IDENTITY_CLOUDINARY_API_SECRET:-}
     # Cặp khóa sinh riêng cho VPS ở /opt/vijj/keys/identity (không nằm trong git/image); user node (uid 1000) phải đọc được.
     # Thư mục chưa có thì Docker tự tạo thư mục rỗng → app báo "Không đọc được JWT_PRIVATE_KEY_PATH: ENOENT".
     volumes:

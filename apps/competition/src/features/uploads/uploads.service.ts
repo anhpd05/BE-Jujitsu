@@ -1,6 +1,6 @@
-import { createHash } from 'node:crypto';
 import { Injectable, ServiceUnavailableException } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
+import { signCloudinaryParams } from '@org/configuration/cloudinary';
 import {
   CCCD_UPLOAD_TYPE,
   UPLOAD_ALLOWED_FORMATS,
@@ -41,18 +41,4 @@ export class UploadsService {
       max_bytes: UPLOAD_MAX_BYTES,
     };
   }
-}
-
-// Chữ ký Cloudinary: sắp tham số theo tên, nối `tên=giá trị` bằng "&", thêm API secret ngay sau rồi băm SHA-1 (hex).
-export function signCloudinaryParams(
-  params: Record<string, string | number>,
-  apiSecret: string,
-): string {
-  const toSign = Object.keys(params)
-    .sort()
-    .map((key) => `${key}=${params[key]}`)
-    .join('&');
-  return createHash('sha1')
-    .update(toSign + apiSecret)
-    .digest('hex');
 }

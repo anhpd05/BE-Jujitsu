@@ -1,6 +1,7 @@
 import { ServiceUnavailableException } from '@nestjs/common';
 import type { ConfigService } from '@nestjs/config';
-import { signCloudinaryParams, UploadsService } from './uploads.service';
+import { signCloudinaryParams } from '@org/configuration/cloudinary';
+import { UploadsService } from './uploads.service';
 
 const fakeConfig = (values: Record<string, string>) =>
   ({ get: (key: string) => values[key] }) as unknown as ConfigService;

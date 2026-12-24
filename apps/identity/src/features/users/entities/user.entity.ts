@@ -26,6 +26,10 @@ export class User extends TimestampedEntity {
   @Column({ type: 'varchar', length: 20, nullable: true })
   phone!: string | null;
 
+  // Link ảnh đại diện trên Cloudinary; null là chưa có ảnh.
+  @Column({ name: 'avatar_url', type: 'varchar', length: 500, nullable: true })
+  avatarUrl!: string | null;
+
   @Column({ type: 'varchar', length: 10, default: 'ACTIVE' })
   status!: AccountStatus;
 }

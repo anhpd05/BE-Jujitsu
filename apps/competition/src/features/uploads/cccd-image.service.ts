@@ -1,7 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
+import { signCloudinaryParams } from '@org/configuration/cloudinary';
 import { CCCD_VIEW_URL_TTL_SECONDS } from '../../common/constants';
-import { signCloudinaryParams } from './uploads.service';
 
 // Link ảnh riêng tư Cloudinary: https://res.cloudinary.com/<cloud>/image/authenticated/[s--<chữ ký>--/][v<số>/]<public_id>.<đuôi>
 const AUTHENTICATED_IMAGE =

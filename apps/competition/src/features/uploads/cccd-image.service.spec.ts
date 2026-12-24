@@ -1,6 +1,6 @@
 import type { ConfigService } from '@nestjs/config';
+import { signCloudinaryParams } from '@org/configuration/cloudinary';
 import { CccdImageService, stripCccdSignature } from './cccd-image.service';
-import { signCloudinaryParams } from './uploads.service';
 
 const fakeConfig = (values: Record<string, string>) =>
   ({ get: (key: string) => values[key] }) as unknown as ConfigService;
