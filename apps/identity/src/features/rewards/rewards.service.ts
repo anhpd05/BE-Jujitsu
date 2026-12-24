@@ -44,7 +44,9 @@ export class RewardsService {
     rewardId: number,
     now = new Date(),
   ): Promise<{ redemption: Redemption; balance: number }> {
-    if (rewardId > PG_INT_MAX) throw new NotFoundException('REWARD_NOT_FOUND');
+    if (rewardId < 1 || rewardId > PG_INT_MAX) {
+      throw new NotFoundException('REWARD_NOT_FOUND');
+    }
     return this.dataSource.transaction(async (manager) => {
       const user = await manager.findOne(User, {
         select: { id: true },

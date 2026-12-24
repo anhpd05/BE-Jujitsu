@@ -174,9 +174,11 @@ describeWithDatabase(`Đổi quà (Postgres thật, ${TEST_DATABASE})`, () => {
       await expect(service.redeem(fan, await createReward())).rejects.toThrow(
         'REWARD_NOT_FOUND',
       );
-      await expect(service.redeem(fan, 2_147_483_648)).rejects.toThrow(
-        'REWARD_NOT_FOUND',
-      );
+      for (const id of [2_147_483_648, -2_147_483_649, 0]) {
+        await expect(service.redeem(fan, id)).rejects.toThrow(
+          'REWARD_NOT_FOUND',
+        );
+      }
       expect(await balanceOf(fan)).toBe(99);
     },
     VPS_TIMEOUT_MS,
