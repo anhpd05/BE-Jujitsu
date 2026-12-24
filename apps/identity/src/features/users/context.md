@@ -24,8 +24,9 @@ Tài khoản fan: bảng `users`, API quản lý fan cho admin CMS và nghiệp 
 ## Luật nghiệp vụ chính
 
 - Xóa mềm hoặc khóa: login, refresh từ chối; `GET /me`, `PATCH /me` trả 404. Access token còn hạn (≤ 15 phút) vẫn qua guard ở API khác.
+- Admin xóa thì giữ nguyên thông tin và khôi phục được. Fan tự xóa (`DELETE /me` của `auth`) thì thông tin cá nhân đã bị thay: restore chỉ hiện lại dòng "Tài khoản đã xóa", không đăng nhập được.
 - Khóa/xóa không hủy phiên Redis (quyết định D6): khôi phục hoặc mở khóa trong 7 ngày thì refresh token chưa dùng tới lại dùng được. Đã chấp nhận.
-- Email so bằng `lower(email)`; fan đã xóa vẫn giữ email (`uq_users_email_ci`): tạo trùng → 409 `EMAIL_EXISTS`.
+- Email so bằng `lower(email)`; fan bị admin xóa vẫn giữ email (`uq_users_email_ci`): tạo trùng → 409 `EMAIL_EXISTS`.
 - PATCH, DELETE chỉ tác động fan chưa xóa (không có/đã xóa → 404 `USER_NOT_FOUND`); restore fan chưa xóa trả luôn.
 - `password_hash` là cột `select: false` (chỉ đăng nhập lấy), không bao giờ có trong response.
 - Xóa cache hỏng sau khi đã ghi DB → 503 `PROFILE_CACHE_UNAVAILABLE`, dữ liệu DB đã đổi.
