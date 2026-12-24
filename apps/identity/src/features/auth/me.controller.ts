@@ -2,6 +2,7 @@ import {
   BadRequestException,
   Body,
   Controller,
+  Delete,
   Get,
   HttpCode,
   Patch,
@@ -54,6 +55,14 @@ export class MeController {
       throw new BadRequestException('EMPTY_UPDATE');
     }
     return this.me.updateUserProfile(user.id, changes);
+  }
+
+  // Fan tự xóa tài khoản của mình, không khôi phục được; thành công trả 204, đã xóa hoặc bị khóa thì 404.
+  @UserRoute()
+  @Delete()
+  @HttpCode(204)
+  deleteMyAccount(@CurrentUser() user: IAuthUser) {
+    return this.me.deleteUserAccount(user.id);
   }
 }
 

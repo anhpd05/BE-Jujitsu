@@ -344,6 +344,16 @@
           }
         },
         "tags": ["Me"]
+      },
+      "delete": {
+        "operationId": "MeController_deleteMyAccount",
+        "parameters": [],
+        "responses": {
+          "204": {
+            "description": ""
+          }
+        },
+        "tags": ["Me"]
       }
     },
     "/me/avatar/signature": {
