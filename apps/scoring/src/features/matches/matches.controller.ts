@@ -127,10 +127,12 @@ export class PublicMatchScoresController {
   })
   @Get('matches/:id/score')
   async score(@Param() params: MatchParamsDto): Promise<IPublicScore> {
+    // Hỏi quyền sau khi đọc: Mongo đọc chậm thì vẫn theo câu trả lời còn hạn lúc gửi.
+    const score = await this.matches.getPublicScore(params.id);
     // Trận bị ẩn trả giống hệt trận không có, không lộ giải ẩn có tồn tại.
     if (!(await this.visibility.isPublic(params.id)))
       throw new NotFoundException('MATCH_NOT_FOUND');
-    return this.matches.getPublicScore(params.id);
+    return score;
   }
 }
 

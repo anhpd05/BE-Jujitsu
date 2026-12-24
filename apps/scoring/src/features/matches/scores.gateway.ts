@@ -82,10 +82,13 @@ export class ScoresGateway implements OnGatewayInit, OnModuleDestroy {
       // Vào phòng trước, đọc điểm sau: điểm đổi đúng lúc đang đọc thì vẫn được đẩy tới.
       await client.join(roomOf(matchId));
       const score = await this.matches.getPublicScore(matchId);
+      // Hỏi lại ngay trước khi trả (thường có sẵn câu trả lời đã nhớ): Mongo đọc chậm thì giải có thể vừa bị ẩn.
+      const stillVisible = await this.visibility.isPublic(matchId);
       if (!isCurrent()) return { ok: false, code: 'WATCH_REPLACED' };
-      // Giải vừa bị ẩn trong lúc đọc: lượt đẩy đã đưa máy này ra khỏi phòng, không trả điểm nữa.
-      if (!client.rooms.has(roomOf(matchId)))
+      if (!stillVisible) {
+        this.leaveRooms(client);
         return { ok: false, code: 'MATCH_NOT_FOUND' };
+      }
       return { ok: true, score };
     } catch (err) {
       this.logger.warn(`Chưa mở được điểm trận ${matchId}: ${String(err)}`);
@@ -135,13 +138,14 @@ export class ScoresGateway implements OnGatewayInit, OnModuleDestroy {
 
   private async pushOnce(matchId: number): Promise<void> {
     const room = roomOf(matchId);
-    if (!(await this.visibility.isPublic(matchId))) {
-      this.server.to(room).emit('hidden', { matchId });
-      this.server.in(room).socketsLeave(room);
+    const score = await this.matches.getPublicScore(matchId);
+    // Hỏi quyền sau khi đọc, ngay trước khi gửi: đọc chậm cũng không đẩy điểm bằng câu trả lời đã hết hạn.
+    if (await this.visibility.isPublic(matchId)) {
+      this.server.to(room).emit('score', score);
       return;
     }
-    const score = await this.matches.getPublicScore(matchId);
-    this.server.to(room).emit('score', score);
+    this.server.to(room).emit('hidden', { matchId });
+    this.server.in(room).socketsLeave(room);
   }
 
   private hasViewers(matchId: number): boolean {

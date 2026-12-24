@@ -154,20 +154,32 @@ describe('ScoresGateway', () => {
     expect(rooms.size).toBe(0);
   });
 
-  it('giải bị ẩn đúng lúc máy đang đọc điểm để vào xem → không trả điểm', async () => {
+  it('giải bị ẩn đúng lúc máy đang đọc điểm để vào xem → không trả điểm, ra khỏi phòng', async () => {
     const reading = createDeferred<unknown>();
     getPublicScore.mockImplementationOnce(() => reading.promise);
     const client = new FakeSocket('a');
     const pending = watch(client, { matchId: 7 });
     await settle();
     isPublic.mockResolvedValue(false);
-    changed(7);
-    await settle();
     reading.resolve({ matchId: 7 });
     await expect(pending).resolves.toEqual({
       ok: false,
       code: 'MATCH_NOT_FOUND',
     });
+    expect(rooms.size).toBe(0);
+  });
+
+  it('giải bị ẩn đúng lúc đang đọc điểm để đẩy → không đẩy điểm, báo hidden', async () => {
+    const client = new FakeSocket('a');
+    await watch(client, { matchId: 7 });
+    const reading = createDeferred<unknown>();
+    getPublicScore.mockImplementationOnce(() => reading.promise);
+    changed(7);
+    await settle();
+    isPublic.mockResolvedValue(false);
+    reading.resolve({ matchId: 7 });
+    await settle();
+    expect(client.received).toEqual([['hidden', { matchId: 7 }]]);
   });
 
   it('competition lỗi đúng lượt chốt rồi hồi phục → tự thử lại, điểm mới nhất vẫn tới', async () => {
