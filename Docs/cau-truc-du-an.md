@@ -186,8 +186,8 @@ message; `libs/contracts` giữ `error-body`, `permissions`. Cách xử lý Rabb
 
 Từ đợt 2, competition nghe:
 
-- **S1** qua TCP 4002: `match.start`, `match.abort`, `day-package.get`. Cổng 4002 không có xác thực nên chỉ mở trong
-  mạng nội bộ (máy dev nghe `127.0.0.1`, Docker không publish cổng ra host).
+- **S1** qua TCP 4002: `match.start`, `match.abort`, `day-package.get`, `match.public-check`. Cổng 4002 không có xác thực
+  nên chỉ mở trong mạng nội bộ (máy dev nghe `127.0.0.1`, Docker không publish cổng ra host).
 - **E1** qua queue `competition.match-finished` (tin lỗi vào `competition.match-finished.dlq`). Luật: kết quả từ sân luôn
   được ghi (đè cả kết quả BTC nhập tay), tin trùng đúng kết quả đang lưu thì bỏ qua, chỉ nhận trận đã nằm trong lịch công
   bố. Chỉ được có **một** competition nghe queue chung.
