@@ -103,6 +103,7 @@ export class MatchesService {
       throw new ConflictException('MATCH_ALREADY_FINISHED');
     if (decision === 'stale') throw new ConflictException('STALE_OPEN_ID');
     try {
+      // nếu decision === 'write' thì ghi hồ sơ, nếu gửi lại y hệt thì coi là gửi lại và ghi đè phiếu cũ.
       await this.writeOpening(matchId, dto.openId, dto.match);
     } catch (error) {
       if (error instanceof ConflictException) throw error;
@@ -158,7 +159,9 @@ export class MatchesService {
       finishTime: dto.finishTime,
       description: dto.description,
     };
-    await this.writeResult(matchId, dto.openId, result, dto.match);
+    await this.writeResult(matchId, dto.openId, result, dto.match); // mongo
+
+    // E1 lỗi → 503, sân gửi lại đúng lệnh này. E1 xác nhận → 200.
     await this.competition.matchFinished({
       matchId,
       openId: dto.openId,
@@ -248,7 +251,7 @@ export class MatchesService {
   ): Promise<void> {
     try {
       await this.scores.updateOne(
-        { _id: matchId, openId, result: null },
+        { _id: matchId, openId, result: null }, // Chi ghi trận chưa có kq
         {
           $set: { result },
           $setOnInsert: { eventId: match.eventId, bout: match.bout, match },
