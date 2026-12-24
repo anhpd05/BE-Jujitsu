@@ -22,15 +22,19 @@ Laptop sân không bao giờ gọi thẳng competition.
 | PUT    | `/api/scoring/venue/matches/:id/rounds/:round`    | laptop sân (V) | header `x-venue-key`            |
 | POST   | `/api/scoring/venue/matches/:id/finish`           | laptop sân (V) | header `x-venue-key`            |
 | GET    | `/api/scoring/admin/events/:eventId/scores?bout=` | CMS            | JWT + quyền `MATCH_SCORES_VIEW` |
+| GET    | `/api/scoring/public/matches/:id/score`           | app khán giả   | công khai                       |
+| WS     | `/api/scoring/socket.io` (lệnh `watch`)           | app khán giả   | công khai                       |
 
 - `VenueMatchesController` (`@Public()` + `VenueApiKeyGuard`): kênh V. Sai hoặc thiếu khóa → 401 `VENUE_KEY_INVALID`.
 - `AdminMatchScoresController` (`@AdminRoute('MATCH_SCORES_VIEW')`): tra phiếu theo hiệp, trả `ScoreLookup`.
+- `PublicMatchScoresController`, `ScoresGateway` (`@Public()`): điểm trực tiếp, chỉ xem. Cả hai hỏi
+  `MatchVisibilityService` trước khi đọc điểm.
 - Mô tả từng route, body, mã lỗi: [Docs/api-scoring.md](../../../../../Docs/api-scoring.md).
 
 ## Phụ thuộc
 
-- Service khác: competition. S1 qua TCP (`match.start`, `match.abort`, `day-package.get`, chờ tối đa 3 giây), E1 qua
-  RabbitMQ (`match.finished`, chờ RabbitMQ xác nhận tối đa 5 giây). Cả hai nằm trong `competition.client.ts`.
+- Service khác: competition. S1 qua TCP (`match.start`, `match.abort`, `day-package.get`, `match.public-check`, chờ tối đa
+  3 giây; lệnh cuối có circuit breaker riêng để khán giả không làm nghẽn lệnh của sân), E1 qua RabbitMQ (`match.finished`, chờ RabbitMQ xác nhận tối đa 5 giây). Cả hai nằm trong `competition.client.ts`.
 - Lib: `@org/messaging/scoring-competition.contract` (tên lệnh, queue, khuôn dữ liệu), `@org/messaging/rabbitmq-tcp.transport`
   (`quorumQueueOptions`: client RabbitMQ khai queue đúng tham số của competition), `@org/guards/auth.guard` (`@Public`,
   `@AdminRoute`), `@org/contracts/permissions` (mã quyền).
@@ -65,5 +69,8 @@ Laptop sân không bao giờ gọi thẳng competition.
   lịch). Không có hồ sơ hoặc hồ sơ không có `match` → `notfound`; chưa có phiếu nào `skipped: false` → `nopoints` (kèm
   `match`); còn lại `ok` với `rounds` sắp tăng dần theo số hiệp và `source` là `archive` khi `result` khác `null`,
   ngược lại `live`.
+- **Điểm trực tiếp:** `open`, `abort`, `rounds`, `finish` ghi Mongo xong thì báo `onChange`; `ScoresGateway` hỏi quyền xem
+  rồi đẩy trọn bảng điểm cho phòng `match:<id>`. Mỗi trận một vòng đẩy tuần tự; lỗi thì tự thử lại khi còn người xem.
+  Đẩy không bao giờ làm chậm hay hỏng lệnh của sân. `finish` báo trước khi gửi E1.
 - **Điều kiện laptop sân phải giữ** (writer không khóa theo trận): một trận một laptop, lệnh của một trận gửi tuần tự, không
   gửi lại `open` của mã đã bị thay.

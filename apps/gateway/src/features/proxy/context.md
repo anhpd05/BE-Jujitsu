@@ -14,7 +14,9 @@ Không có nghiệp vụ, không đọc body, không kiểm quyền (quyền do 
 | \*     | `/api/identity/**`    | FE, CMS → identity (bỏ `/identity` khỏi path, `stripName`) |
 | \*     | `/api/competition/**` | FE, CMS → competition                                      |
 | \*     | `/api/commerce/**`    | FE, CMS → commerce                                         |
-| \*     | `/api/scoring/**`     | sân (kênh V), CMS → scoring                                |
+| \*     | `/api/scoring/**`     | sân (kênh V), CMS, app → scoring                           |
+
+WebSocket: chỉ `/api/scoring/socket.io/` (điểm trực tiếp cho khán giả) được chuyển sang scoring; đường khác bị đóng.
 
 ## Phụ thuộc
 
@@ -25,6 +27,8 @@ Không có nghiệp vụ, không đọc body, không kiểm quyền (quyền do 
 
 - Thứ tự trong `main.ts`: mã request + log → CORS → kiểm JWT → xóa `x-user-*` → proxy. Đều gắn bằng `app.use` vì phải
   chạy trước router Nest.
+- WebSocket **không** đi qua các bước trên (Node bắn sự kiện `upgrade` riêng): không log, không kiểm JWT. Vì vậy chỉ mở
+  đường công khai, chỉ xem; đường cần đăng nhập phải tự kiểm token trong `ScoreSocketProxy`.
 - Có `Authorization` (ở mọi path) mà sai dạng, sai chữ ký, hết hạn → 401 `UNAUTHORIZED`; không tải được JWKS → 503.
 - Service không trả lời → 503 `SERVICE_UNAVAILABLE`; chưa trả header sau `PROXY_TIMEOUT_MS` → 504 `GATEWAY_TIMEOUT`.
 - Xóa header `x-user-*` của client; bỏ `access-control-*`, `x-request-id`, `x-powered-by` của service (gộp `Vary`);

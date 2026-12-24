@@ -3,6 +3,7 @@ import {
   Controller,
   Get,
   HttpCode,
+  NotFoundException,
   Param,
   Post,
   Put,
@@ -21,7 +22,9 @@ import { OpenMatchDto } from './dto/open-match.dto';
 import { SaveRoundDto } from './dto/save-round.dto';
 import { ScoreLookupParamsDto } from './dto/score-lookup-params.dto';
 import { ScoreLookupQueryDto } from './dto/score-lookup-query.dto';
+import { MatchVisibilityService } from './match-visibility.service';
 import { MatchesService } from './matches.service';
+import type { IPublicScore } from './types/matches.types';
 import { VenueApiKeyGuard } from './venue-api-key.guard';
 
 // Kênh V: laptop tại sân gọi qua gateway, xác thực bằng header x-venue-key (không dùng JWT).
@@ -99,6 +102,37 @@ export class VenueMatchesController {
   async finish(@Param() params: MatchParamsDto, @Body() dto: FinishMatchDto) {
     await this.matches.finish(params.id, dto);
     return { matchId: params.id, openId: dto.openId };
+  }
+}
+
+// App khán giả, không cần đăng nhập: điểm hiện tại của một trận. Điểm mới được đẩy qua Socket.IO (scores.gateway.ts).
+@ApiTags('public')
+@Public()
+@Controller('public')
+export class PublicMatchScoresController {
+  constructor(
+    private readonly matches: MatchesService,
+    private readonly visibility: MatchVisibilityService,
+  ) {}
+
+  @ApiResponse({
+    status: 404,
+    description:
+      'MATCH_NOT_FOUND: trận không có, hoặc không nằm trên lịch công khai',
+  })
+  @ApiResponse({
+    status: 503,
+    description:
+      'COMPETITION_UNAVAILABLE: tạm chưa kiểm được quyền xem, thử lại',
+  })
+  @Get('matches/:id/score')
+  async score(@Param() params: MatchParamsDto): Promise<IPublicScore> {
+    // Hỏi quyền sau khi đọc: Mongo đọc chậm thì vẫn theo câu trả lời còn hạn lúc gửi.
+    const score = await this.matches.getPublicScore(params.id);
+    // Trận bị ẩn trả giống hệt trận không có, không lộ giải ẩn có tồn tại.
+    if (!(await this.visibility.isPublic(params.id)))
+      throw new NotFoundException('MATCH_NOT_FOUND');
+    return score;
   }
 }
 

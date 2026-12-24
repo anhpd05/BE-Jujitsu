@@ -19,10 +19,15 @@ export function removeClientIdentityHeaders(
   _res: Response,
   next: NextFunction,
 ): void {
+  deleteIdentityHeaders(req);
+  next();
+}
+
+// Dùng chung cho request thường và request nâng cấp WebSocket (score-socket.proxy.ts).
+export function deleteIdentityHeaders(req: IncomingMessage): void {
   for (const name of Object.keys(req.headers)) {
     if (name.startsWith('x-user-')) delete req.headers[name];
   }
-  next();
 }
 
 // Bỏ header của service mà chỉ gateway được quyết: CORS, mã request, X-Powered-By (lộ framework).
@@ -56,7 +61,7 @@ function sendServiceUnreachable(
   logger.warn(
     `${route.name} ${err.code ?? err.message} [${req.headers[REQUEST_ID_HEADER]}]`,
   );
-  // res là Socket khi request là WebSocket; chưa proxy WebSocket nên chỉ đóng kết nối.
+  // res là Socket khi request là WebSocket; đường này không nhận WebSocket (xem ScoreSocketProxy) nên chỉ đóng.
   if (!('locals' in res)) {
     res.destroy();
     return;

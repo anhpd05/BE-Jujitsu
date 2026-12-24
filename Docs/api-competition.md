@@ -1763,11 +1763,15 @@ xác thực.
 
 ### 12.2 Lệnh TCP (scoring writer → competition, cổng 4002)
 
-| Lệnh              | Payload               | Trả về                                                                 |
-| ----------------- | --------------------- | ---------------------------------------------------------------------- |
-| `match.start`     | `{ matchId, openId }` | `{ matchId, status, openId }`: trạng thái và mã đang lưu sau khi xử lý |
-| `match.abort`     | `{ matchId, openId }` | `{ matchId, status, openId }`                                          |
-| `day-package.get` | `{ eventId, day }`    | Gói dữ liệu một ngày đã công bố (bên dưới)                             |
+| Lệnh                 | Payload               | Trả về                                                                 |
+| -------------------- | --------------------- | ---------------------------------------------------------------------- |
+| `match.start`        | `{ matchId, openId }` | `{ matchId, status, openId }`: trạng thái và mã đang lưu sau khi xử lý |
+| `match.abort`        | `{ matchId, openId }` | `{ matchId, status, openId }`                                          |
+| `day-package.get`    | `{ eventId, day }`    | Gói dữ liệu một ngày đã công bố (bên dưới)                             |
+| `match.public-check` | `{ matchId }`         | `{ isPublic }`: khán giả có được xem điểm của trận không               |
+
+`match.public-check` dùng cùng luật với lịch công khai: giải đang hiện, lịch đã công bố, trận đã có sàn. Trận không tồn tại
+cũng trả `false`, không báo lỗi.
 
 `openId` là mã lần bắt đầu trận do laptop sân tạo, dài 1–64 ký tự. `day` từ 1 tới 366.
 

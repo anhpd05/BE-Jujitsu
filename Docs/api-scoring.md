@@ -6,6 +6,8 @@ sang competition (S1), chốt kết quả bằng tin E1, và lưu phiếu thô �
 thẳng competition**. Ví dụ JSON trong file này dựng theo code (DTO, service), chưa lấy từ response thật, trừ khi ghi
 khác. Swagger để tra thêm: `http://localhost:3100/api/docs` → chọn **scoring**.
 
+App khán giả xem **điểm trực tiếp** của một trận qua API và Socket.IO, không cần đăng nhập: mục 8.
+
 Phạm vi đợt 3: **kênh V** (5 lệnh cho laptop sân) và **API tra phiếu** cho CMS. Venue tại sân (Redis, Socket.IO, đồng
 hồ, PIN; đợt 4) là app riêng `apps/scoring-venue`: [api-scoring-venue.md](api-scoring-venue.md). Ngoài phạm vi BTL: vai
 live (cổng 3003), xuất lịch sử điểm, khóa cho cổng S1. Hợp đồng S1/E1 với
@@ -419,3 +421,87 @@ node scripts/scoring-venue-smoke.mjs demo 11 1                # cả kịch bả
   `archive` (`lookup-archive`). Mỗi bước in `PASS` hoặc `FAIL`.
 - **Cảnh báo:** `demo` (và `finish`) **chốt kết quả thật** của một trận trên DB đang nối, không quay lại được. Chỉ chạy với
   giải và ngày đã thống nhất với nhóm; để lại ít nhất 2 trận chờ đấu cho buổi trình bày.
+
+## 8. Điểm trực tiếp cho khán giả (app)
+
+Khán giả xem điểm từng hiệp của một trận, **không cần đăng nhập**. Điểm chỉ đổi khi bàn trọng tài duyệt hoặc sửa một
+hiệp, không theo từng lần giám định bấm.
+
+**Trận nào xem được:** trận có trên lịch công khai, tức giải đang hiện, lịch đã công bố và trận đã có sàn. Competition
+quyết (lệnh TCP `match.public-check`), scoring nhớ câu trả lời 30 giây. BTC ẩn giải thì tối đa 30 giây sau điểm ngừng
+được trả và đẩy.
+
+### 8.1 Lấy điểm hiện tại
+
+```text
+GET /api/scoring/public/matches/:id/score
+```
+
+`:id` là id trận trong `GET /api/competition/public/events/:id/schedule`. Trả 200:
+
+```json
+{
+  "matchId": 38,
+  "status": "live",
+  "match": {
+    "bout": 3,
+    "category": "Nam 62kg",
+    "round": "Tứ kết",
+    "red": { "name": "Nguyễn Văn A", "club": "CLB Hà Nội" },
+    "blue": { "name": "Trần Văn B", "club": "CLB Huế" }
+  },
+  "rounds": [
+    {
+      "round": 1,
+      "judges": [
+        {
+          "judge": "J1",
+          "approved": true,
+          "red": { "tech": 4, "win": 10, "pen": 0, "fin": 0 },
+          "blue": { "tech": 0, "win": 9, "pen": 0, "fin": 0 }
+        }
+      ]
+    }
+  ],
+  "result": null,
+  "updatedAt": "2026-12-24T02:00:00.000Z"
+}
+```
+
+- `status`: `waiting` (chưa mở ở sân hoặc đã hủy mở), `live` (đang đấu), `finished` (đã chốt ở sân).
+- `match`: `null` khi `waiting`; app lấy tên hai góc từ lịch thi đấu.
+- `rounds`: cùng khuôn với API tra phiếu (mục 5), tăng dần theo hiệp. `approved: false` là ghế không nộp phiếu. Không có
+  tên giám định, chỉ có ghế.
+- `result`: `null` khi chưa chốt; đã chốt là `{ winCorner, resultType, finishRound, finishTime }`. Người thắng lấy ở
+  `winCorner`, **không** suy từ tổng điểm (luật xử theo đa số giám định).
+- Trận BTC nhập kết quả tay trên CMS mà không chấm ở sân thì không có điểm ở đây: vẫn `waiting`.
+- Lỗi: 404 `MATCH_NOT_FOUND` (trận không có **hoặc** không công khai, cố ý không phân biệt), 400 `VALIDATION_ERROR` (id
+  sai), 503 `COMPETITION_UNAVAILABLE` / `COMPETITION_CIRCUIT_OPEN`, 504 `COMPETITION_TIMEOUT` (chưa hỏi được, thử lại).
+
+### 8.2 Nhận điểm mới qua Socket.IO
+
+Nối tới tên miền của gateway, đường `/api/scoring/socket.io`, **chỉ transport `websocket`**:
+
+```ts
+const socket = io('https://api.anhpddev.com', {
+  path: '/api/scoring/socket.io',
+  transports: ['websocket'],
+});
+socket.on('connect', () => {
+  socket.emit('watch', { matchId: 38 }, (ack) => {
+    // { ok: true, score } | { ok: false, code }
+  });
+});
+socket.on('score', (score) => {}); // cùng khuôn mục 8.1
+socket.on('hidden', ({ matchId }) => {}); // giải vừa bị ẩn
+```
+
+- **Gọi `watch` trong mỗi lần `connect`**, kể cả lần nối lại: server không nhớ máy đã ngắt. Ack trả luôn điểm hiện tại
+  nên không bỏ sót hiệp nào trong lúc mất mạng.
+- Mỗi máy xem một trận; `watch` trận khác thì tự rời trận cũ.
+- `score` luôn là **trọn bảng điểm**, thay thẳng bản đang hiện. Bỏ bản có `updatedAt` cũ hơn bản đang hiện: response của
+  API, ack và `score` có thể tới lệch thứ tự.
+- Mã lỗi của ack: `MATCH_NOT_FOUND` (không có hoặc không công khai, đừng thử lại), `SCORE_UNAVAILABLE` (thử lại sau),
+  `COMMAND_INVALID` (`matchId` không phải số nguyên dương), `WATCH_REPLACED` (máy đó đã chuyển sang trận khác, bỏ qua).
+- Lúc đẩy mà competition hoặc Mongo lỗi thì scoring tự thử lại (1 giây, gấp đôi dần, tối đa 10 giây) khi còn người xem.
+- Phòng nằm trong bộ nhớ của scoring: chỉ đúng khi chạy **một** bản. Chạy nhiều bản thì phải thêm Redis adapter.

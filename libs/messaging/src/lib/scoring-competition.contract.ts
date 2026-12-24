@@ -10,6 +10,8 @@ export const MATCH_START = 'match.start';
 export const MATCH_ABORT = 'match.abort';
 /** S1: gói dữ liệu một ngày thi đấu đã công bố. */
 export const DAY_PACKAGE_GET = 'day-package.get';
+/** Trận có được cho khán giả xem điểm không (scoring hỏi trước khi trả hoặc đẩy điểm ra app). */
+export const MATCH_PUBLIC_CHECK = 'match.public-check';
 /** E1: pattern của tin "trận đã xong" gửi qua RabbitMQ. */
 export const MATCH_FINISHED = 'match.finished';
 /** Queue E1 competition nghe; tin lỗi vào `${MATCH_FINISHED_QUEUE}.dlq`. */
@@ -46,6 +48,16 @@ export interface IRpcError {
 export interface IDayPackageRequest {
   eventId: number;
   day: number;
+}
+
+/** match.public-check: trận cần hỏi. */
+export interface IMatchPublicCheckRequest {
+  matchId: number;
+}
+
+/** Trả lời match.public-check. Trận không tồn tại cũng là false: bên hỏi không phân biệt được với trận bị ẩn. */
+export interface IMatchPublicCheckReply {
+  isPublic: boolean;
 }
 
 /** Một góc trong gói ngày. `known` false là góc chưa có người (chờ người thắng trận trước). */
