@@ -10,8 +10,18 @@ const API_URL = process.env.API_URL ?? 'http://localhost:3100/api';
 const ENV_FILE = process.env.ENV_FILE ?? 'apps/identity/.env';
 
 const LEAGUES = [
-  { name: 'VJF Pro League', kind: 'PRO_EVENT', season: 'Mùa 2026', is_active: true },
-  { name: 'Road to VJF Pro', kind: 'PRO_ROAD', season: 'Mùa 2026', is_active: true },
+  {
+    name: 'VJF Pro League',
+    kind: 'PRO_EVENT',
+    season: 'Mùa 2026',
+    is_active: true,
+  },
+  {
+    name: 'Road to VJF Pro',
+    kind: 'PRO_ROAD',
+    season: 'Mùa 2026',
+    is_active: true,
+  },
 ];
 
 // Mỗi hạng cân một bảng xếp hạng; `points` là điểm trước khi có hệ thống của võ sĩ theo thứ tự trong `fighters`.
@@ -198,9 +208,14 @@ async function seedLeagues() {
 
 async function seedFighters() {
   const existing = await api('GET', `${PRO}/fighters`);
-  const ids = new Map(existing.map((fighter) => [fighter.full_name, fighter.id]));
+  const ids = new Map(
+    existing.map((fighter) => [fighter.full_name, fighter.id]),
+  );
   for (const { division, fighters } of DIVISIONS) {
-    for (const [index, [fullName, nickname, unit, win, loss, draw]] of fighters.entries()) {
+    for (const [
+      index,
+      [fullName, nickname, unit, win, loss, draw],
+    ] of fighters.entries()) {
       if (ids.has(fullName)) continue;
       const { id } = await api('POST', `${PRO}/fighters`, {
         full_name: fullName,
@@ -222,7 +237,9 @@ async function seedFighters() {
 }
 
 async function seedEvents(leagueIds, fighterIds) {
-  const existing = new Set((await api('GET', `${PRO}/events`)).map((event) => event.name));
+  const existing = new Set(
+    (await api('GET', `${PRO}/events`)).map((event) => event.name),
+  );
   for (const event of EVENTS) {
     if (existing.has(event.name)) continue;
     const body = {
@@ -240,18 +257,30 @@ async function seedEvents(leagueIds, fighterIds) {
         main_event: index === event.bouts.length - 1,
       });
     }
-    const card = (await api('GET', `${PRO}/events`)).find((e) => e.id === id).bouts;
+    const card = (await api('GET', `${PRO}/events`)).find(
+      (e) => e.id === id,
+    ).bouts;
     for (const [red, blue, winner, method] of event.bouts) {
       if (!winner) continue;
       const bout = card.find(
-        (b) => b.red_fighter_id === fighterIds.get(red) && b.blue_fighter_id === fighterIds.get(blue),
+        (b) =>
+          b.red_fighter_id === fighterIds.get(red) &&
+          b.blue_fighter_id === fighterIds.get(blue),
       );
-      await api('PUT', `${PRO}/events/${id}/bouts/${bout.id}/result`, { winner, method });
+      await api('PUT', `${PRO}/events/${id}/bouts/${bout.id}/result`, {
+        winner,
+        method,
+      });
     }
     if (event.status !== body.status) {
-      await api('PATCH', `${PRO}/events/${id}`, { ...body, status: event.status });
+      await api('PATCH', `${PRO}/events/${id}`, {
+        ...body,
+        status: event.status,
+      });
     }
-    console.log(`+ event ${event.name} (${event.status}, ${event.bouts.length} trận)`);
+    console.log(
+      `+ event ${event.name} (${event.status}, ${event.bouts.length} trận)`,
+    );
   }
 }
 
@@ -270,21 +299,34 @@ async function seedRankings(fighterIds) {
     for (const [index, [fullName]] of fighters.entries()) {
       const fighterId = fighterIds.get(fullName);
       if (present.has(fighterId)) continue;
-      await api('POST', `${PRO}/rankings/${table.id}/rows`, { fighter_id: fighterId });
+      await api('POST', `${PRO}/rankings/${table.id}/rows`, {
+        fighter_id: fighterId,
+      });
       added.push([fighterId, points[index]]);
     }
     if (added.length > 0) {
-      const rows = (await api('GET', `${PRO}/rankings`)).find((t) => t.id === table.id).rows;
+      const rows = (await api('GET', `${PRO}/rankings`)).find(
+        (t) => t.id === table.id,
+      ).rows;
       for (const [fighterId, value] of added) {
         const row = rows.find((r) => r.fighter_id === fighterId);
-        await api('PATCH', `${PRO}/rankings/${table.id}/rows/${row.id}`, { points: value });
+        await api('PATCH', `${PRO}/rankings/${table.id}/rows/${row.id}`, {
+          points: value,
+        });
       }
     }
-    const { counted } = await api('POST', `${PRO}/rankings/${table.id}/recalculate`);
+    const { counted } = await api(
+      'POST',
+      `${PRO}/rankings/${table.id}/recalculate`,
+    );
     if (!table.published_at) {
-      await api('POST', `${PRO}/rankings/${table.id}/publish`, { published: true });
+      await api('POST', `${PRO}/rankings/${table.id}/publish`, {
+        published: true,
+      });
     }
-    console.log(`= bảng ${code}: +${added.length} dòng, tính ${counted} trận, đã công khai`);
+    console.log(
+      `= bảng ${code}: +${added.length} dòng, tính ${counted} trận, đã công khai`,
+    );
   }
 }
 
