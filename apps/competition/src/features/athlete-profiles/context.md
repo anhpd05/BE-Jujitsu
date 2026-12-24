@@ -17,6 +17,8 @@ Hồ sơ VĐV công khai cho tab Võ sĩ của app khán giả. Chỉ đọc, kh
 ## Luật
 
 - Chỉ VĐV đang hoạt động có hồ sơ `CONFIRMED` ở giải `is_public`; không có thì 404 `ATHLETE_NOT_FOUND`.
+- Danh sách xếp VĐV có `avatar_url` trước, rồi theo tên, rồi theo id (thứ tự cố định để không lặp, sót giữa hai trang).
+- `search` tìm trong họ tên và tên đoàn, bỏ dấu cả hai phía: `duc anh` ra "Đức Anh". Không cần extension `unaccent`.
 - Sơ đồ chưa công bố (`bracket_state` khác `PUBLISHED`): lần thi vẫn hiện nhưng không có trận, huy chương.
 - Thành viên đội ra sàn bằng hồ sơ trưởng đội (`parent_id`).
 - Huy chương: loại trực tiếp vàng/bạc theo chung kết, đồng cho hai người thua bán kết; vòng tròn trao khi mọi trận đã

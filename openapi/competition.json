@@ -2756,7 +2756,7 @@
             "name": "search",
             "required": false,
             "in": "query",
-            "description": "Tìm trong họ tên, không phân biệt hoa thường",
+            "description": "Tìm trong họ tên và tên đoàn, không phân biệt hoa thường, có dấu hay không dấu",
             "schema": {
               "minLength": 1,
               "maxLength": 255,

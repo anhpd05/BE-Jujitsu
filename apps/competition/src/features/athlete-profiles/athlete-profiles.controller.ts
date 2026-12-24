@@ -25,7 +25,7 @@ const RIVAL_LIMIT = 3;
 export class PublicAthletesController {
   constructor(private readonly profiles: AthleteProfilesService) {}
 
-  // Trả một trang VĐV đã thi giải công khai (theo tên), kèm loại hình, hạng mục gần nhất, số HCV.
+  // Trả một trang VĐV đã thi giải công khai (có ảnh trước, rồi theo tên), kèm loại hình, hạng mục gần nhất, số HCV.
   @Public()
   @Get()
   async listAthletes(@Query() query: ListPublicAthletesQueryDto) {

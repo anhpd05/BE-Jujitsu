@@ -4,7 +4,7 @@ import { InjectRepository } from '@nestjs/typeorm';
 import type { Model } from 'mongoose';
 import { In, Repository } from 'typeorm';
 import type { IPage } from '../../common/types';
-import { escapeLike } from '../../common/utils';
+import { escapeLike, stripDiacritics } from '../../common/utils';
 import { Athlete } from '../athletes/entities/athlete.entity';
 import type { BracketType } from '../categories/entities/category.entity';
 import { Match } from '../matches/entities/match.entity';
@@ -18,6 +18,9 @@ import type {
   Medal,
 } from './types/athlete-profiles.types';
 
+// Họ tên và tên đoàn đã bỏ dấu, để "duc anh" tìm được "Đức Anh". Phải khớp quy tắc của stripDiacritics.
+const SEARCH_TEXT_SQL = `translate(regexp_replace(normalize(athlete.fullName || ' ' || club.name, NFD), '[\\u0300-\\u036f]', '', 'g'), 'đĐ', 'dD')`;
+
 // Hồ sơ VĐV cho khán giả (tab Võ sĩ của app). Chỉ VĐV có hồ sơ CONFIRMED ở giải công khai; không bao giờ đọc ra CCCD,
 // ảnh CCCD, ngày sinh (controller chỉ trả tuổi).
 @Injectable()
@@ -30,7 +33,8 @@ export class AthleteProfilesService {
     @InjectModel(Video.name) private readonly videos: Model<Video>,
   ) {}
 
-  // Trả một trang VĐV (theo tên) kèm các lần thi; search tìm trong họ tên, discipline lọc theo mã loại hình.
+  // Trả một trang VĐV (có ảnh trước, rồi theo tên) kèm các lần thi; search tìm không dấu trong họ tên và tên đoàn,
+  // discipline lọc theo mã loại hình.
   async listProfiles(
     filter: IPublicAthleteFilter,
   ): Promise<IPage<IAthleteProfile>> {
@@ -48,12 +52,18 @@ export class AthleteProfilesService {
         { discipline: filter.discipline ?? null },
       );
     if (filter.search) {
-      query.andWhere('athlete.fullName ILIKE :search', {
-        search: `%${escapeLike(filter.search)}%`,
+      query.andWhere(`${SEARCH_TEXT_SQL} ILIKE :search`, {
+        search: `%${escapeLike(stripDiacritics(filter.search.trim()))}%`,
       });
     }
     const [athletes, total] = await query
-      .orderBy('athlete.fullName', 'ASC')
+      // id ở cuối để thứ tự luôn cố định: thiếu nó thì VĐV trùng tên có thể lặp hoặc sót giữa hai trang.
+      .addSelect(
+        "CASE WHEN COALESCE(athlete.avatar, '') = '' THEN 1 ELSE 0 END",
+        'no_photo',
+      )
+      .orderBy('no_photo', 'ASC')
+      .addOrderBy('athlete.fullName', 'ASC')
       .addOrderBy('athlete.id', 'ASC')
       .skip((filter.page - 1) * filter.limit)
       .take(filter.limit)
