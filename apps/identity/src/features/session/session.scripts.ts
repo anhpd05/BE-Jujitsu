@@ -64,3 +64,15 @@ return {'ROTATED', tostring(gen + 1), ARGV[6], s[6]}   -- trả luôn expiresAt:
 export const END_SESSION_SCRIPT = `
 redis.call('DEL', KEYS[1]); redis.call('ZREM', KEYS[2], ARGV[1]); return 1
 `;
+
+// Xóa mọi phiên của tài khoản trừ phiên đang dùng (sau khi đổi mật khẩu).
+// KEYS: [1] danh sách phiên của tài khoản. ARGV: [1] sid giữ lại, [2] tiền tố khóa phiên. Trả: số phiên đã xóa.
+export const END_OTHER_SESSIONS_SCRIPT = `
+local n = 0
+for _, m in ipairs(redis.call('ZRANGE', KEYS[1], 0, -1)) do
+  if m ~= ARGV[1] then
+    redis.call('DEL', ARGV[2] .. m); redis.call('ZREM', KEYS[1], m); n = n + 1
+  end
+end
+return n
+`;

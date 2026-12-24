@@ -26,6 +26,7 @@ import {
 } from '../../common/constants';
 import { ApiResponse } from '@nestjs/swagger';
 import { AuthService } from './auth.service';
+import { ChangePasswordDto } from './dto/change-password.dto';
 import { LoginDto } from './dto/login.dto';
 import { RefreshDto } from './dto/refresh.dto';
 import { RegisterDto } from './dto/register.dto';
@@ -155,6 +156,18 @@ export class AdminAuthController {
   ) {
     await this.auth.logout(user);
     clearAdminRefreshCookie(res);
+  }
+
+  // Admin đang đăng nhập đổi mật khẩu của mình, trả 204; sai mật khẩu hiện tại hoặc mật khẩu mới trùng cũ thì 400.
+  // Phiên đang dùng giữ nguyên (cookie, access token không đổi), các phiên khác của tài khoản bị xóa.
+  @AdminRoute('ANY_ADMIN')
+  @Post('change-password')
+  @HttpCode(204)
+  async changePassword(
+    @CurrentUser() user: IAuthUser,
+    @Body() dto: ChangePasswordDto,
+  ) {
+    await this.auth.changeAdminPassword(user, dto.current, dto.next);
   }
 }
 
