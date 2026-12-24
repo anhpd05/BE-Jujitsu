@@ -21,7 +21,11 @@ import {
   readUserProfileHash,
   userProfileToHash,
 } from './profile-cache';
-import type { IAdminProfile, IUserProfile } from './types/auth.types';
+import type {
+  IAdminProfile,
+  IUserProfile,
+  IUserProfileChanges,
+} from './types/auth.types';
 
 // Hồ sơ của chính người đang đăng nhập, có cache Redis (cache-aside).
 // Chỉ dùng để hiển thị; làm mới token và kiểm quyền không đọc cache này (Q1).
@@ -54,6 +58,7 @@ export class MeService {
           email: user.email,
           full_name: user.fullName,
           phone: user.phone,
+          avatar_url: user.avatarUrl,
           status: user.status,
         };
       },
@@ -98,10 +103,7 @@ export class MeService {
   }
 
   // Ghi thay đổi hồ sơ fan vào DB, xóa cache rồi trả hồ sơ mới; xóa cache hỏng thì lỗi 503.
-  async updateUserProfile(
-    userId: string,
-    changes: { fullName?: string; phone?: string },
-  ) {
+  async updateUserProfile(userId: string, changes: IUserProfileChanges) {
     // changes chỉ chứa trường có giá trị (controller đã lọc): TypeORM 1.x báo lỗi khi gặp undefined.
     // update() không tự lọc dòng đã xóa mềm: thêm deletedAt IsNull() và status ACTIVE để fan đã xóa hoặc bị khóa
     // (access token còn hạn) không sửa được hồ sơ.
@@ -117,6 +119,32 @@ export class MeService {
       throw new ServiceUnavailableException('PROFILE_CACHE_UNAVAILABLE');
     }
     return this.getUserProfile(userId);
+  }
+
+  // Fan tự xóa tài khoản: thay thông tin cá nhân bằng giá trị vô danh và ghi deleted_at trong cùng một câu UPDATE.
+  // Giữ lại dòng users vì Xu, lượt đổi quà và đơn hàng còn trỏ tới id này để đối soát.
+  // Không cần xóa phiên: login, refresh đọc DB nên từ chối ngay; access token đã cấp hết hạn sau tối đa 15 phút.
+  async deleteUserAccount(userId: string): Promise<void> {
+    const result = await this.users.update(
+      { id: userId, deletedAt: IsNull(), status: 'ACTIVE' },
+      {
+        // Nhả email cũ để đăng ký lại được. Đuôi .invalid (RFC 2606) không bao giờ là hộp thư thật.
+        email: `${userId}@deleted.invalid`,
+        // Không phải chuỗi bcrypt nên không mật khẩu nào khớp, kể cả khi admin khôi phục tài khoản.
+        passwordHash: '!',
+        fullName: 'Tài khoản đã xóa',
+        phone: null,
+        avatarUrl: null,
+        deletedAt: new Date(),
+      },
+    );
+    if (!result.affected) throw new NotFoundException('PROFILE_NOT_FOUND');
+    // DB đã xóa xong: Redis lỗi thì chỉ ghi log. Báo lỗi ở đây làm app tưởng chưa xóa, mà gọi lại thì gặp 404.
+    try {
+      await this.redis.del(REDIS_KEYS.profile('user', userId));
+    } catch {
+      this.logger.warn(`Không xóa được cache hồ sơ của ${userId}`);
+    }
   }
 
   // Có Hash trong Redis thì đọc ra trả luôn; không có thì gọi loadFromDb rồi ghi Hash vào Redis.

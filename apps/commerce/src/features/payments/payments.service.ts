@@ -7,7 +7,7 @@ import {
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { InjectRepository } from '@nestjs/typeorm';
-import { Repository } from 'typeorm';
+import { type EntityManager, Repository } from 'typeorm';
 import { API_GLOBAL_PREFIX } from '../../common/constants';
 import { isUniqueViolation } from '../../common/utils';
 import {
@@ -15,6 +15,12 @@ import {
   ShopOrder,
 } from '../orders/entities/shop-order.entity';
 import { lockOrderByCode, OrdersService } from '../orders/orders.service';
+import { TicketOrder } from '../tickets/entities/ticket-order.entity';
+import { isTicketOrderCode } from '../tickets/ticket-codes';
+import {
+  lockTicketOrderByCode,
+  TicketOrdersService,
+} from '../tickets/ticket-orders.service';
 import { Payment, type PaymentResult } from './entities/payment.entity';
 import {
   type IpnLogOutcome,
@@ -33,6 +39,30 @@ import {
 export const CHECKOUT_RETURN_RESULTS = ['success', 'error', 'cancel'] as const;
 export type CheckoutReturnResult = (typeof CHECKOUT_RETURN_RESULTS)[number];
 
+// Phần của một đơn mà việc thu tiền cần tới; đơn hàng và đơn vé đều có.
+interface IPayableOrder {
+  id: number;
+  code: string;
+  status: OrderStatus;
+  total: number;
+  expiresAt: Date;
+}
+
+// Cách ghi tiền cho một loại đơn: khóa đơn theo mã, cột nối ở bảng payments, service đổi trạng thái.
+interface IPayableOrderKind<Order extends IPayableOrder> {
+  lockOrder: (manager: EntityManager, code: string) => Promise<Order>;
+  paymentLink: (
+    order: Order,
+  ) => Pick<Partial<Payment>, 'orderId' | 'ticketOrderId'>;
+  service: {
+    markPaid(manager: EntityManager, order: Order): Promise<void>;
+    markLatePaymentForRefund(
+      manager: EntityManager,
+      order: Order,
+    ): Promise<void>;
+  };
+}
+
 // Thanh toán qua cổng SePay: dựng form thanh toán đã ký cho đơn của fan, nhận IPN (nguồn sự thật duy nhất về tiền: trang
 // success chỉ để hiển thị), ghi khoản tiền và đổi trạng thái đơn trong cùng một transaction.
 @Injectable()
@@ -46,26 +76,26 @@ export class PaymentsService {
     private readonly orders: OrdersService,
     private readonly gateway: SepayGateway,
     private readonly config: ConfigService,
+    private readonly ticketOrders: TicketOrdersService,
   ) {}
 
-  // Dựng form thanh toán SePay cho đơn của fan; đơn không phải chờ thanh toán hoặc đã quá hạn thì 409.
+  // Dựng form thanh toán SePay cho đơn hàng của fan; đơn không phải chờ thanh toán hoặc đã quá hạn thì 409.
   async createCheckout(userId: string, code: string): Promise<ICheckoutForm> {
-    const order = await this.orders.getMyOrder(userId, code);
-    if (order.status !== 'PENDING_PAYMENT') {
-      throw new ConflictException('ORDER_STATUS_INVALID');
-    }
-    if (order.expiresAt <= new Date()) {
-      throw new ConflictException('ORDER_PAYMENT_EXPIRED');
-    }
-    return this.gateway.buildCheckoutForm({
-      orderCode: order.code,
-      amount: order.total,
-      description: `Thanh toan don hang ${order.code}`,
-      customerId: userId,
-      successUrl: this.buildReturnUrl('success', order.code),
-      errorUrl: this.buildReturnUrl('error', order.code),
-      cancelUrl: this.buildReturnUrl('cancel', order.code),
-    });
+    return this.buildCheckout(
+      userId,
+      await this.orders.getMyOrder(userId, code),
+    );
+  }
+
+  // Dựng form thanh toán SePay cho đơn vé của fan; cùng luật với đơn hàng.
+  async createTicketCheckout(
+    userId: string,
+    code: string,
+  ): Promise<ICheckoutForm> {
+    return this.buildCheckout(
+      userId,
+      await this.ticketOrders.getMyOrder(userId, code),
+    );
   }
 
   // Xử lý một IPN của SePay. Mọi lần gọi đều ghi một dòng payment_ipn_logs trước khi xử lý (ghi không được thì 500 để
@@ -111,12 +141,13 @@ export class PaymentsService {
     return outcome;
   }
 
-  // Trạng thái hiện tại của đơn theo mã, cho trang trả về (công khai nên chỉ trả trạng thái); không có thì 404.
+  // Trạng thái hiện tại của đơn hàng hoặc đơn vé theo mã, cho trang trả về (công khai nên chỉ trả trạng thái); không có
+  // thì 404.
   async getOrderStatus(code: string): Promise<OrderStatus> {
-    const order = await this.payments.manager.findOne(ShopOrder, {
-      where: { code },
-      select: { id: true, status: true },
-    });
+    const order = await this.payments.manager.findOne<ShopOrder | TicketOrder>(
+      isTicketOrderCode(code) ? TicketOrder : ShopOrder,
+      { where: { code }, select: { id: true, status: true } },
+    );
     if (!order) throw new NotFoundException('ORDER_NOT_FOUND');
     return order.status;
   }
@@ -141,15 +172,34 @@ export class PaymentsService {
     notice: ISepayPaidNotice,
     source: { ipn: unknown } | { lookup: unknown },
   ): Promise<IpnOutcome> {
+    return isTicketOrderCode(notice.orderCode)
+      ? this.recordOrderPayment(notice, source, {
+          lockOrder: lockTicketOrderByCode,
+          paymentLink: (order) => ({ ticketOrderId: order.id }),
+          service: this.ticketOrders,
+        })
+      : this.recordOrderPayment(notice, source, {
+          lockOrder: lockOrderByCode,
+          paymentLink: (order) => ({ orderId: order.id }),
+          service: this.orders,
+        });
+  }
+
+  // Phần chung của recordPayment cho đơn hàng và đơn vé; `kind` cho biết khóa, nối và đổi trạng thái loại đơn đó ra sao.
+  private async recordOrderPayment<Order extends IPayableOrder>(
+    notice: ISepayPaidNotice,
+    source: { ipn: unknown } | { lookup: unknown },
+    kind: IPayableOrderKind<Order>,
+  ): Promise<IpnOutcome> {
     try {
       return await this.payments.manager.transaction(async (manager) => {
         // Mã đơn lạ (đơn của môi trường khác, gõ tay trên SePay) là lỗi vĩnh viễn: trả 200 để SePay thôi gửi lại.
-        const order = await lockOrderByCode(manager, notice.orderCode).catch(
-          (err: unknown) => {
+        const order = await kind
+          .lockOrder(manager, notice.orderCode)
+          .catch((err: unknown) => {
             if (err instanceof NotFoundException) return null;
             throw err;
-          },
-        );
+          });
         if (!order) return 'ORDER_NOT_FOUND';
 
         let result: PaymentResult;
@@ -159,7 +209,7 @@ export class PaymentsService {
 
         await manager.save(
           manager.create(Payment, {
-            orderId: order.id,
+            ...kind.paymentLink(order),
             provider: 'SEPAY',
             providerTransactionId: notice.transactionId,
             paymentMethod: notice.paymentMethod,
@@ -168,9 +218,9 @@ export class PaymentsService {
             rawPayload: source,
           }),
         );
-        if (result === 'APPLIED') await this.orders.markPaid(manager, order);
+        if (result === 'APPLIED') await kind.service.markPaid(manager, order);
         if (result === 'LATE_REFUND_REQUIRED' && order.status === 'CANCELLED') {
-          await this.orders.markLatePaymentForRefund(manager, order);
+          await kind.service.markLatePaymentForRefund(manager, order);
         }
         return result;
       });
@@ -179,6 +229,25 @@ export class PaymentsService {
       if (isUniqueViolation(err)) return 'DUPLICATE';
       throw err;
     }
+  }
+
+  // Ký form cho một đơn đang chờ thanh toán và còn hạn.
+  private buildCheckout(userId: string, order: IPayableOrder): ICheckoutForm {
+    if (order.status !== 'PENDING_PAYMENT') {
+      throw new ConflictException('ORDER_STATUS_INVALID');
+    }
+    if (order.expiresAt <= new Date()) {
+      throw new ConflictException('ORDER_PAYMENT_EXPIRED');
+    }
+    return this.gateway.buildCheckoutForm({
+      orderCode: order.code,
+      amount: order.total,
+      description: `Thanh toan don hang ${order.code}`,
+      customerId: userId,
+      successUrl: this.buildReturnUrl('success', order.code),
+      errorUrl: this.buildReturnUrl('error', order.code),
+      cancelUrl: this.buildReturnUrl('cancel', order.code),
+    });
   }
 
   // Địa chỉ trang SePay đưa fan về: {PUBLIC_API_URL}/api/commerce/payments/sepay/return/{kết quả}?order=<mã đơn>.

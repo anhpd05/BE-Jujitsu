@@ -24,10 +24,13 @@ Thông báo của giải do BTC soạn; fan đọc ở app/trang công khai và 
 
 - `EventsModule` (Repository<Event>, Postgres) để kiểm giải tồn tại. Lib: `@org/configuration/push.module`
   (`PushSender`), `@org/guards`.
-- Env: `MONGO_URL`, `PUSH_ENABLED` (false = chỉ ghi log), `FIREBASE_SERVICE_ACCOUNT_PATH` (bắt buộc khi bật).
+- Env: `MONGO_URL`, `PUSH_ENABLED` (false = chỉ ghi log). Bật thì cần khóa service account:
+  `FIREBASE_SERVICE_ACCOUNT_BASE64` (base64 của file JSON, VPS điền trong Coolify) hoặc `FIREBASE_SERVICE_ACCOUNT_PATH`
+  (file, máy dev); có cả hai thì dùng base64.
 
 ## Luật nghiệp vụ chính
 
+- `athlete_id`, `match_id` không bắt buộc: VĐV không có → 404 `ATHLETE_NOT_FOUND`, trận không có → 404 `MATCH_NOT_FOUND`, trận khác giải → 400 `MATCH_EVENT_MISMATCH` (`ContentLinksModule`). Có gắn thì payload đẩy có thêm hai trường này.
 - Phải có nội dung chữ hoặc ảnh → 400 `ANNOUNCEMENT_EMPTY`.
 - Gửi đẩy chỉ khi tin đang hiện và giải công khai → 409 `PUSH_REQUIRES_PUBLIC` (kiểm trước khi lưu).
 - Gửi một lần: `SENT` thì không gửi lại (409 `ANNOUNCEMENT_ALREADY_PUSHED`); sửa tin không tự gửi lại. FCM lỗi thì

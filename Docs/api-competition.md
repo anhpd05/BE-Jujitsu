@@ -145,6 +145,10 @@ quyền ở cột "Cần kèm": thiếu thì identity trả `400 PERMISSION_DEPE
 | `VIDEOS_CREATE`                 | POST   | `/admin/videos`                                        | `VIDEOS_LIST`                                                                                                                                |
 | `VIDEOS_UPDATE`                 | PATCH  | `/admin/videos/:id`                                    | `VIDEOS_LIST`                                                                                                                                |
 | `VIDEOS_DELETE`                 | DELETE | `/admin/videos/:id`                                    | `VIDEOS_LIST`                                                                                                                                |
+| `BANNERS_LIST`                  | GET    | `/admin/banners`                                       | —                                                                                                                                            |
+| `BANNERS_CREATE`                | POST   | `/admin/banners`                                       | `BANNERS_LIST`                                                                                                                               |
+| `BANNERS_UPDATE`                | PATCH  | `/admin/banners/:id`                                   | `BANNERS_LIST`                                                                                                                               |
+| `BANNERS_DELETE`                | DELETE | `/admin/banners/:id`                                   | `BANNERS_LIST`                                                                                                                               |
 
 Các quyền `REFEREES_*`, `EVENT_REFEREES_*`, `VIDEOS_*` thuộc phần trọng tài và video, file này chưa mô tả route của chúng.
 
@@ -1136,7 +1140,7 @@ nguyên ở trên rồi các cảnh báo của bảng nháp như ở `PUT`.
 Thông báo lưu ở Mongo `competition_content_db` (collection `announcements`), nên **`id` là chuỗi ObjectId 24 ký tự hex**,
 không phải số; `/:id` sai dạng → `400 INVALID_ID`.
 
-Body tạo: `{ type?: "SCHEDULE"|"RESULT"|"GENERAL"|"RULE", title, body?, image_url?, is_visible?, position?, send_push? }`.
+Body tạo: `{ type?: "SCHEDULE"|"RESULT"|"GENERAL"|"RULE", title, body?, image_url?, athlete_id?, match_id?, is_visible?, position?, send_push? }`.
 Response (admin):
 
 ```json
@@ -1147,6 +1151,8 @@ Response (admin):
   "title": "Lịch cân ngày 1",
   "body": "Cân từ 7h00\nMang CCCD",
   "image_url": null,
+  "athlete_id": null,
+  "match_id": null,
   "created_at": "2026-12-02T13:48:26.000Z",
   "display_order": 0,
   "is_visible": true,
@@ -1159,6 +1165,8 @@ Response (admin):
 Luật:
 
 - Cần nội dung chữ hoặc ảnh → `400 ANNOUNCEMENT_EMPTY`.
+- `athlete_id`, `match_id` không bắt buộc (`null` là bỏ gắn), có ở cả API công khai: `404 ATHLETE_NOT_FOUND`,
+  `404 MATCH_NOT_FOUND`, trận khác giải → `400 MATCH_EVENT_MISMATCH`.
 - Gửi đẩy chỉ khi tin đang hiện **và** giải `is_public` → `409 PUSH_REQUIRES_PUBLIC` (kiểm trước khi lưu).
 - Gửi một lần: đã `SENT` thì `409 ANNOUNCEMENT_ALREADY_PUSHED`; sửa tin không tự gửi lại.
 - Firebase lỗi thì tin vẫn được lưu, `push_status = FAILED`; BTC bấm gửi lại.
@@ -1168,7 +1176,8 @@ Luật:
 1. App đăng ký topic `event_<id>` khi fan theo dõi một giải (`FirebaseMessaging.instance.subscribeToTopic("event_6")`),
    bỏ theo dõi thì `unsubscribeFromTopic`.
 2. Thông báo đến có `notification.title/body` (hệ điều hành tự hiện) và `data`:
-   `{ "type": "ANNOUNCEMENT", "event_id": "6", "announcement_id": "6b102561011e72bdd560b60e", "announcement_type": "SCHEDULE" }`.
+   `{ "type": "ANNOUNCEMENT", "event_id": "6", "announcement_id": "6b102561011e72bdd560b60e", "announcement_type": "SCHEDULE" }`,
+   thêm `athlete_id`, `match_id` (chuỗi) khi tin có gắn.
 3. Fan bấm vào thông báo → đọc `data.event_id` → gọi `GET /api/competition/public/events/:eventId/announcements`
    và mở tin có `id = data.announcement_id`.
 
@@ -1181,7 +1190,7 @@ BE không nhận file. FE xin chữ ký rồi tải thẳng lên Cloudinary, l�
 | ------ | -------------------------- | ----------- |
 | POST   | `/admin/uploads/signature` | `ANY_ADMIN` |
 
-Body `{ "kind": "event_poster" | "announcement" | "athlete_avatar" | "athlete_cccd" | "product" | "pro_event_poster" | "pro_fighter_photo" }` (kind quyết định thư mục
+Body `{ "kind": "event_poster" | "announcement" | "athlete_avatar" | "athlete_cccd" | "product" | "pro_event_poster" | "pro_fighter_photo" | "banner" }` (kind quyết định thư mục
 `vimma/...` ở Cloudinary). Trả 200:
 
 ```json
@@ -1215,6 +1224,9 @@ Chỉ thấy giải có `is_public = true`. Giải ẩn hoặc không có đều
 | `GET /public/events/:eventId/results`       | Kết quả, tổng sắp: cùng dạng `GET /admin/events/:eventId/results`                      |
 | `GET /public/categories/:id/bracket`        | Sơ đồ cùng dạng route admin; chưa công bố hoặc giải ẩn thì body rỗng, không có thì 404 |
 | `GET /public/home`                          | Dữ liệu gom cho trang chủ app (mục 5.2), luôn 200                                      |
+| `GET /public/banners`                       | Banner đang hiện trên trang chủ (mục 5.3), theo thứ tự hiển thị                        |
+| `GET /public/videos`                        | Thư viện video, phân trang (mục 5.4)                                                   |
+| `POST /public/videos/:id/view`              | Cộng một lượt xem, 204 (mục 5.4)                                                       |
 
 ```json
 {
@@ -1353,6 +1365,8 @@ có header `Cache-Control: public, max-age=60`; BE cũng giữ feed trong proces
       "id": "65f0c0ffee0000000000000b",
       "title": "Chung kết Newaza 62kg",
       "url": "https://youtu.be/…",
+      "youtube_id": "…",
+      "thumbnail_url": "https://i.ytimg.com/vi/…/hqdefault.jpg",
       "view_count": 0,
       "event_id": 9
     }
@@ -1365,6 +1379,8 @@ có header `Cache-Control: public, max-age=60`; BE cũng giữ feed trong proces
       "title": "Kết quả ngày thi đấu",
       "body": "…",
       "image_url": null,
+      "athlete_id": null,
+      "match_id": null,
       "created_at": "2026-12-05T10:00:00.000Z"
     }
   ]
@@ -1382,6 +1398,75 @@ có header `Cache-Control: public, max-age=60`; BE cũng giữ feed trong proces
 Phần nào lỗi riêng (DB, Mongo) thì trả `null` hoặc `[]`, các phần khác vẫn có, HTTP vẫn 200. Không bao giờ trả CCCD,
 ngày sinh của VĐV.
 
+### 5.3 Banner trang chủ (`GET /public/banners`, CMS `/admin/banners`)
+
+`GET /public/banners` trả mảng banner đang bật, đã tới `starts_at` (hoặc không đặt) và chưa tới `ends_at` (hoặc không
+đặt), theo `display_order`. BE không cache, nên tắt trên CMS là mất ngay.
+
+```json
+[
+  {
+    "id": "65f0c0ffee0000000000b001",
+    "title": "Giải vô địch toàn quốc 2027",
+    "image_url": "https://res.cloudinary.com/<cloud>/image/upload/v1/vimma/banners/abc.jpg",
+    "link_url": "/giai/9",
+    "display_order": 0
+  }
+]
+```
+
+`link_url` là `null` (banner không bấm được), link `https://…`, hoặc đường dẫn trong app/web: `/giai/:id`, `/vdv/:id`,
+`/cua-hang`, `/video`. App đổi đường dẫn sang màn tương ứng.
+
+CMS `GET /admin/banners` trả mọi banner (cả banner tắt, hết hạn), thêm `is_active`, `starts_at`, `ends_at`,
+`created_at`, `updated_at`. `POST` nhận `title`, `image_url` (bắt buộc, `https://`, tải lên với `kind=banner`),
+`link_url`, `is_active`, `starts_at`, `ends_at`, `position` (tính từ 1, không gửi thì xếp cuối). `PATCH /:id` nhận các
+trường đó (null ở `link_url`, `starts_at`, `ends_at` là xóa giá trị); `position` dùng để đổi thứ tự. `DELETE /:id` trả 204.
+
+### 5.4 Thư viện video (`GET /public/videos`, `POST /public/videos/:id/view`)
+
+Chỉ có video đang hiện, không gắn giải hoặc gắn giải `is_public`. Sắp: nổi bật trước, rồi thứ tự hiển thị trên CMS, rồi mới
+đăng trước.
+
+| Query           | Ghi chú                                                                                      |
+| --------------- | -------------------------------------------------------------------------------------------- |
+| `page`, `limit` | Mặc định 1 và 20, `limit` tối đa 100                                                         |
+| `event_id`      | Video gắn giải; giải ẩn hoặc không có → danh sách rỗng (không 404)                           |
+| `athlete_id`    | Video gắn VĐV                                                                                |
+| `category`      | Khớp đúng tên nhóm. CMS dùng: `Full fight`, `Highlight`, `Hướng dẫn`, `Phỏng vấn`, `Faceoff` |
+| `featured`      | `true` chỉ video nổi bật, `false` chỉ video thường                                           |
+
+```json
+{
+  "items": [
+    {
+      "id": "65f0c0ffee0000000000000b",
+      "title": "Chung kết nogi nam -56kg",
+      "url": "https://www.youtube.com/watch?v=AvdSXJvzz5Y",
+      "youtube_id": "AvdSXJvzz5Y",
+      "thumbnail_url": "https://i.ytimg.com/vi/AvdSXJvzz5Y/hqdefault.jpg",
+      "category": "Full fight",
+      "is_featured": false,
+      "view_count": 0,
+      "event_id": 41,
+      "athlete_id": null,
+      "match_id": 351,
+      "match_label": "#1 · Jiu-Jitsu NoGi Nam 77kg",
+      "created_at": "2026-12-20T17:00:00.000Z"
+    }
+  ],
+  "total": 5,
+  "page": 1,
+  "limit": 20
+}
+```
+
+Phát bằng player YouTube nhúng: `https://www.youtube-nocookie.com/embed/<youtube_id>`. `match_id` là số như id trận ở các
+API khác. `match_label` là nhãn trận để hiện, `null` khi không gắn trận hoặc trận đã bị xóa. BE không có thời lượng video.
+
+`POST /public/videos/:id/view` không có body, trả 204; gọi một lần mỗi khi fan mở video. `400 INVALID_ID` khi id không phải
+ObjectId, `404 VIDEO_NOT_FOUND` khi fan không xem được video đó. BE không chống bấm lặp.
+
 ## 6. Mã lỗi
 
 FE đổi `message` (chữ hoa) sang câu tiếng Việt. Gợi ý nội dung:
@@ -1390,6 +1475,8 @@ FE đổi `message` (chữ hoa) sang câu tiếng Việt. Gợi ý nội dung:
 | ----------------------------- | ---- | -------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------ |
 | `INVALID_ID`                  | 400  | Id trên đường dẫn không phải số nguyên dương                                                       | Mã không hợp lệ.                                                         |
 | `EMPTY_UPDATE`                | 400  | PATCH không có trường nào                                                                          | Chưa có thay đổi nào để lưu.                                             |
+| `BANNER_INVALID_PERIOD`       | 400  | Banner có `ends_at` không sau `starts_at`                                                          | Thời điểm kết thúc phải sau thời điểm bắt đầu.                           |
+| `BANNER_NOT_FOUND`            | 404  | Banner không có hoặc đã xóa                                                                        | Không tìm thấy banner.                                                   |
 | `REGISTRATION_WINDOW_INVALID` | 400  | Mốc đóng đăng ký không sau mốc mở                                                                  | Thời điểm đóng đăng ký phải sau thời điểm mở.                            |
 | `AGE_RANGE_INVALID`           | 400  | `age_min` lớn hơn `age_max`                                                                        | Tuổi tối thiểu không được lớn hơn tuổi tối đa.                           |
 | `DISCIPLINE_INACTIVE`         | 400  | Chọn loại hình đang tắt                                                                            | Loại hình này đang tắt, chọn loại hình khác.                             |
@@ -1424,6 +1511,7 @@ FE đổi `message` (chữ hoa) sang câu tiếng Việt. Gợi ý nội dung:
 | `REGISTRATION_NOT_FOUND`      | 404  |                                                                                                    | Không tìm thấy hồ sơ đăng ký.                                            |
 | `BRACKET_NOT_FOUND`           | 404  | Bốc lại khi hạng mục chưa có sơ đồ                                                                 | Nội dung này chưa có sơ đồ.                                              |
 | `MATCH_NOT_FOUND`             | 404  |                                                                                                    | Không tìm thấy trận đấu.                                                 |
+| `MATCH_EVENT_MISMATCH`        | 400  | Gắn video, thông báo với trận của giải khác                                                        | Trận này không thuộc giải đã chọn.                                       |
 | `SLOT_NOT_FOUND`              | 404  | `id` sàn không thuộc giải, hoặc gửi hai lần                                                        | Không tìm thấy sàn.                                                      |
 | `ANNOUNCEMENT_NOT_FOUND`      | 404  |                                                                                                    | Không tìm thấy thông báo.                                                |
 | `CLUB_SHORT_NAME_EXISTS`      | 409  | Tên viết tắt trùng CLB khác                                                                        | Tên viết tắt đã có CLB khác dùng.                                        |
@@ -1675,11 +1763,15 @@ xác thực.
 
 ### 12.2 Lệnh TCP (scoring writer → competition, cổng 4002)
 
-| Lệnh              | Payload               | Trả về                                                                 |
-| ----------------- | --------------------- | ---------------------------------------------------------------------- |
-| `match.start`     | `{ matchId, openId }` | `{ matchId, status, openId }`: trạng thái và mã đang lưu sau khi xử lý |
-| `match.abort`     | `{ matchId, openId }` | `{ matchId, status, openId }`                                          |
-| `day-package.get` | `{ eventId, day }`    | Gói dữ liệu một ngày đã công bố (bên dưới)                             |
+| Lệnh                 | Payload               | Trả về                                                                 |
+| -------------------- | --------------------- | ---------------------------------------------------------------------- |
+| `match.start`        | `{ matchId, openId }` | `{ matchId, status, openId }`: trạng thái và mã đang lưu sau khi xử lý |
+| `match.abort`        | `{ matchId, openId }` | `{ matchId, status, openId }`                                          |
+| `day-package.get`    | `{ eventId, day }`    | Gói dữ liệu một ngày đã công bố (bên dưới)                             |
+| `match.public-check` | `{ matchId }`         | `{ isPublic }`: khán giả có được xem điểm của trận không               |
+
+`match.public-check` dùng cùng luật với lịch công khai: giải đang hiện, lịch đã công bố, trận đã có sàn. Trận không tồn tại
+cũng trả `false`, không báo lỗi.
 
 `openId` là mã lần bắt đầu trận do laptop sân tạo, dài 1–64 ký tự. `day` từ 1 tới 366.
 

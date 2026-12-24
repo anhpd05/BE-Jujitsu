@@ -128,6 +128,8 @@ describe('toHomeResponse', () => {
         id: VIDEO_ID.toString(),
         title: 'Chung kết 62kg',
         url: 'https://youtu.be/abc',
+        youtube_id: 'abc',
+        thumbnail_url: 'https://i.ytimg.com/vi/abc/hqdefault.jpg',
         view_count: 12,
         event_id: 9,
       },
@@ -140,6 +142,8 @@ describe('toHomeResponse', () => {
         title: 'Kết quả',
         body: 'Nội dung',
         image_url: null,
+        athlete_id: null,
+        match_id: null,
         created_at: START,
       },
     ]);

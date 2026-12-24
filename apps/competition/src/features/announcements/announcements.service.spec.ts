@@ -3,6 +3,7 @@ import type { PushSender } from '@org/configuration/push.module';
 import { type Model, Types } from 'mongoose';
 import type { Repository } from 'typeorm';
 import { PUSH_BODY_MAX_LENGTH } from '../../common/constants';
+import type { ContentLinksService } from '../content-links/content-links.service';
 import type { Event } from '../events/entities/event.entity';
 import { AnnouncementsService, shortenForPush } from './announcements.service';
 import type {
@@ -29,12 +30,17 @@ function createAnnouncementsServiceWithMocks(options: {
       if (options.pushFails) throw new Error('fcm down');
     }),
   };
+  const links = {
+    assertAthleteExists: jest.fn(async () => undefined),
+    resolveMatchEvent: jest.fn(async () => 5),
+  };
   const service = new AnnouncementsService(
     announcements as unknown as Model<Announcement>,
     events as unknown as Repository<Event>,
     push as unknown as PushSender,
+    links as unknown as ContentLinksService,
   );
-  return { service, announcements, push };
+  return { service, announcements, push, links };
 }
 
 const VISIBLE_ANNOUNCEMENT: Partial<AnnouncementRecord> = {
@@ -115,6 +121,33 @@ describe('AnnouncementsService.pushAnnouncement', () => {
       new ConflictException('PUSH_REQUIRES_PUBLIC'),
     );
     expect(hiddenEvent.push.sendToTopic).not.toHaveBeenCalled();
+  });
+});
+
+describe('AnnouncementsService: gắn VĐV, trận', () => {
+  it('gửi đẩy kèm athlete_id, match_id khi có gắn', async () => {
+    const { service, push } = createAnnouncementsServiceWithMocks({
+      current: { ...VISIBLE_ANNOUNCEMENT, athleteId: 12, matchId: 351 },
+      event: PUBLIC_EVENT,
+    });
+    await service.pushAnnouncement(ID);
+    expect(push.sendToTopic).toHaveBeenCalledWith(
+      'event_5',
+      expect.objectContaining({
+        data: expect.objectContaining({ athlete_id: '12', match_id: '351' }),
+      }),
+    );
+  });
+
+  it('đổi trận thì kiểm trận thuộc giải của thông báo; gửi lại trận cũ thì không kiểm', async () => {
+    const { service, links } = createAnnouncementsServiceWithMocks({
+      current: { ...VISIBLE_ANNOUNCEMENT, matchId: 351 },
+      event: PUBLIC_EVENT,
+    });
+    await service.updateAnnouncement(ID, { title: 'Mới', matchId: 351 });
+    expect(links.resolveMatchEvent).not.toHaveBeenCalled();
+    await service.updateAnnouncement(ID, { matchId: 352 });
+    expect(links.resolveMatchEvent).toHaveBeenCalledWith(352, 5);
   });
 });
 

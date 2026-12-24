@@ -1,7 +1,7 @@
 import { setImmediate as nextTick } from 'node:timers/promises';
 import type { ConfigService } from '@nestjs/config';
 import type { RedisClient } from '@org/configuration/redis.module';
-import { OUTBOX_ERROR_KEY } from '../../common/constants';
+import { OUTBOX_ERROR_KEY, OUTBOX_WARNING_KEY } from '../../common/constants';
 import type { MatchesService } from './matches.service';
 import {
   classifyResponse,
@@ -51,10 +51,10 @@ const abort: OutboxItem = {
   body: { openId: 'open-a' },
 };
 
-type Reply = number | Error;
+type Reply = number | Error | { status: number; code: string };
 
 // Redis giả (chỉ các lệnh vòng gửi dùng), MatchesService giả (onChange / notify như thật), writer giả qua fetch:
-// `replies` là trả lời lần lượt cho từng lần gọi (số = mã HTTP, Error = mất mạng), hết thì trả 200.
+// `replies` là trả lời lần lượt cho từng lần gọi (số = mã HTTP, Error = mất mạng, object = lỗi kèm mã), hết thì trả 200.
 function setup(replies: Reply[] = [], send: 'on' | 'off' = 'on') {
   const strings = new Map<string, string>();
   const list: string[] = [];
@@ -75,6 +75,7 @@ function setup(replies: Reply[] = [], send: 'on' | 'off' = 'on') {
     outboxStatus: async () => ({
       pending: list.length,
       error: strings.get(OUTBOX_ERROR_KEY) ?? null,
+      warning: strings.get(OUTBOX_WARNING_KEY) ?? null,
     }),
   } as unknown as MatchesService;
   const env: Record<string, string> = {
@@ -98,11 +99,14 @@ function setup(replies: Reply[] = [], send: 'on' | 'off' = 'on') {
       });
       const reply = replies.shift() ?? 200;
       if (reply instanceof Error) throw reply;
+      const { status, code } =
+        typeof reply === 'number'
+          ? { status: reply, code: 'MATCH_ALREADY_FINISHED' }
+          : reply;
       // Writer thật: lỗi có `code`, xác nhận có `matchId` của trận trong đường dẫn.
       const matchId = Number(String(url).split('/matches/')[1].split('/')[0]);
-      const body =
-        reply >= 400 ? { code: 'MATCH_ALREADY_FINISHED' } : { matchId };
-      return new Response(JSON.stringify(body), { status: reply });
+      const body = status >= 400 ? { code } : { matchId };
+      return new Response(JSON.stringify(body), { status });
     });
   const service = new OutboxService(redis, matches, config);
   const enqueue = (...items: OutboxItem[]) =>
@@ -208,6 +212,26 @@ describe('OutboxService', () => {
     expect(t.list).toEqual([]);
   });
 
+  it('lệnh rời trận bị 409 STALE_OPEN_ID: bỏ lệnh, ghi cảnh báo, gửi tiếp lệnh sau; bàn bấm Đã xem thì xóa cảnh báo', async () => {
+    const t = setup([{ status: 409, code: 'STALE_OPEN_ID' }]);
+    service = t.service;
+    t.enqueue(abort, open);
+    t.service.onApplicationBootstrap();
+    await settle();
+    expect(t.calls.map((c) => c.url.split('/').pop())).toEqual([
+      'abort',
+      'open',
+    ]);
+    expect(t.list).toEqual([]);
+    expect(t.strings.has(OUTBOX_ERROR_KEY)).toBe(false);
+    expect(t.strings.get(OUTBOX_WARNING_KEY)).toBe(
+      'Rời trận 21 không có tác dụng: trên cloud trận đang do lần mở khác giữ',
+    );
+
+    const status = await t.service.clearWarning();
+    expect(status.warning).toBeNull();
+  });
+
   it('OUTBOX_SEND=off: chỉ xếp hàng, không gửi', async () => {
     const t = setup([], 'off');
     service = t.service;
@@ -248,6 +272,13 @@ describe('retryDelay, classifyResponse', () => {
     expect(refused.kind === 'stop' && refused.message).toContain(
       'Lệnh rời trận 21',
     );
+  });
+
+  it('STALE_OPEN_ID chỉ được bỏ qua với lệnh rời trận; phiếu hiệp, kết quả mang mã cũ vẫn dừng hàng', () => {
+    const stale = { code: 'STALE_OPEN_ID' };
+    expect(classifyResponse(abort, 409, stale).kind).toBe('skip');
+    expect(classifyResponse(round, 409, stale).kind).toBe('stop');
+    expect(classifyResponse(finish, 409, stale).kind).toBe('stop');
   });
 
   it('chờ 1, 2, 4, 8 rồi giữ ở 15 giây', () => {

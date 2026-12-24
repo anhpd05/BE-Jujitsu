@@ -12,16 +12,15 @@ import {
 import { AdminRoute, CurrentUser, UserRoute } from '@org/guards/auth.guard';
 import type { IAuthUser } from '@org/guards/auth.model';
 import { LIST_DEFAULT_PAGE_SIZE } from '../../common/constants';
+import { requireIdempotencyKey } from '../../common/utils';
 import { CreateOrderDto } from './dto/create-order.dto';
 import { ListMyOrdersQueryDto } from './dto/list-my-orders-query.dto';
 import { ListOrdersQueryDto } from './dto/list-orders-query.dto';
 import { OrderNoteDto } from './dto/order-note.dto';
 import type { ShopOrderItem } from './entities/shop-order-item.entity';
 import type { ShopOrder } from './entities/shop-order.entity';
+import { ApiHeader, ApiResponse } from '@nestjs/swagger';
 import { OrdersService } from './orders.service';
-
-// Idempotency-Key: 8–64 ký tự chữ, số, gạch ngang, gạch dưới (app thường gửi UUID).
-const IDEMPOTENCY_KEY_PATTERN = /^[A-Za-z0-9_-]{8,64}$/;
 
 // Đơn hàng của fan đang đăng nhập.
 @Controller('me/orders')
@@ -30,6 +29,21 @@ export class MyOrdersController {
 
   // Đặt đơn từ giỏ (201), trả đơn PENDING_PAYMENT kèm expires_at; cùng Idempotency-Key thì trả lại đơn cũ.
   // Thiếu header → 400 IDEMPOTENCY_KEY_REQUIRED; giỏ trống → 400 CART_EMPTY; thiếu hàng → 409 OUT_OF_STOCK.
+  @ApiHeader({
+    name: 'Idempotency-Key',
+    required: true,
+    description: '8–64 ký tự [A-Za-z0-9_-]; gửi lại cùng key thì trả đơn cũ',
+  })
+  @ApiResponse({
+    status: 400,
+    description:
+      'IDEMPOTENCY_KEY_REQUIRED (thiếu/sai header) hoặc CART_EMPTY (giỏ trống)',
+  })
+  @ApiResponse({
+    status: 409,
+    description:
+      'OUT_OF_STOCK hoặc VARIANT_NOT_FOR_SALE: món hết hàng hoặc ngừng bán',
+  })
   @UserRoute()
   @Post()
   async createOrder(
@@ -37,13 +51,10 @@ export class MyOrdersController {
     @Headers('idempotency-key') idempotencyKey: string | undefined,
     @Body() dto: CreateOrderDto,
   ) {
-    if (!idempotencyKey || !IDEMPOTENCY_KEY_PATTERN.test(idempotencyKey)) {
-      throw new BadRequestException('IDEMPOTENCY_KEY_REQUIRED');
-    }
     return toOrderResponse(
       await this.orders.createOrder(user.id, {
         variantIds: dto.variant_ids,
-        idempotencyKey,
+        idempotencyKey: requireIdempotencyKey(idempotencyKey),
         deliveryInfo: {
           fullName: dto.delivery_info.full_name,
           phone: dto.delivery_info.phone,

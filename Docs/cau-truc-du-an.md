@@ -85,7 +85,6 @@ BE-Jujitsu/
 │   ├── gen-jwt-keys.sh      sinh cặp khóa RSA ký JWT cho máy dev
 │   └── identity-smoke.sh    kiểm nhanh toàn bộ API identity đang chạy
 ├── .github/workflows/ci.yml lint, test, build, build image, gọi Coolify deploy
-├── Dockerfile               một file cho cả 6 service (--build-arg APP=<service>)
 ├── docker-compose.apps.yml  6 service + Redis của venue chạy trên VPS (Coolify đọc file này)
 ├── docker-compose.infra.yml hạ tầng DB trên VPS (Postgres, Mongo, 4 Redis, RabbitMQ, pgAdmin, RedisInsight)
 ├── nx.json                  cấu hình Nx: plugin tự sinh task build/serve/test/lint/typecheck
@@ -187,8 +186,8 @@ message; `libs/contracts` giữ `error-body`, `permissions`. Cách xử lý Rabb
 
 Từ đợt 2, competition nghe:
 
-- **S1** qua TCP 4002: `match.start`, `match.abort`, `day-package.get`. Cổng 4002 không có xác thực nên chỉ mở trong
-  mạng nội bộ (máy dev nghe `127.0.0.1`, Docker không publish cổng ra host).
+- **S1** qua TCP 4002: `match.start`, `match.abort`, `day-package.get`, `match.public-check`. Cổng 4002 không có xác thực
+  nên chỉ mở trong mạng nội bộ (máy dev nghe `127.0.0.1`, Docker không publish cổng ra host).
 - **E1** qua queue `competition.match-finished` (tin lỗi vào `competition.match-finished.dlq`). Luật: kết quả từ sân luôn
   được ghi (đè cả kết quả BTC nhập tay), tin trùng đúng kết quả đang lưu thì bỏ qua, chỉ nhận trận đã nằm trong lịch công
   bố. Chỉ được có **một** competition nghe queue chung.
@@ -260,16 +259,17 @@ Response đi ngược lại; gateway ghi dòng "← 200 POST /api/... identity 1
 
 ### 6.2 API của identity (qua gateway thêm `/api/identity`)
 
-| Method     | Path                                                | Quyền                                    |
-| ---------- | --------------------------------------------------- | ---------------------------------------- |
-| POST       | `/auth/register`, `/auth/login`, `/auth/refresh`    | Public                                   |
-| POST       | `/auth/logout`                                      | Fan đã đăng nhập                         |
-| GET, PATCH | `/me`                                               | Fan                                      |
-| POST       | `/admin/auth/login`, `/admin/auth/refresh`          | Public (refresh đọc cookie)              |
+| Method     | Path                                             | Quyền                                    |
+| ---------- | ------------------------------------------------ | ---------------------------------------- |
+| POST       | `/auth/register`, `/auth/login`, `/auth/refresh` | Public                                   |
+| POST       | `/auth/logout`                                   | Fan đã đăng nhập                         |
+| GET, PATCH | `/me`                                            | Fan                                      |
+| POST       | `/me/avatar/signature`                           | Fan (chữ ký tải ảnh lên Cloudinary)      |
+| POST       | `/admin/auth/login`, `/admin/auth/refresh`       | Public (refresh đọc cookie)              |
 | POST       | `/admin/auth/logout`, `/admin/auth/change-password` | Mọi admin                                |
-| GET        | `/admin/me`                                         | Mọi admin                                |
-| GET        | `/.well-known/jwks.json`                            | Public (service khác tải khóa công khai) |
-| GET        | `/health`                                           | Public (ping DB)                         |
+| GET        | `/admin/me`                                      | Mọi admin                                |
+| GET        | `/.well-known/jwks.json`                         | Public (service khác tải khóa công khai) |
+| GET        | `/health`                                        | Public (ping DB)                         |
 
 ### 6.3 Vòng đời token và phiên
 
@@ -386,14 +386,14 @@ Chỉ tạo file cần dùng.
 
 ### 7.2 Ví dụ: các feature của identity
 
-| Feature        | Việc                                                                   | Gồm                                                                                                                                                                                                                                         |
-| -------------- | ---------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `auth/`        | register, login, refresh, logout, `/me`, `/admin/me`, chặn dò mật khẩu | `auth.controller.ts` (hai class: `AuthController` cho fan, `AdminAuthController` cho admin), `auth.service.ts`, `me.controller.ts`, `me.service.ts`, `login-attempts.service.ts` + `.script.ts` (Lua), `profile-cache.ts`, `dto/`, `types/` |
-| `session/`     | Phiên Redis, ký access token, xoay refresh token, JWKS                 | `session.service.ts`, `token.service.ts` (cũng là `AccessTokenVerifier`), `refresh-token.ts`, `session.scripts.ts` (Lua), `jwks.controller.ts`                                                                                              |
-| `users/`       | Bảng `users`; API admin quản lý fan (`/admin/users`)                   | `users.controller.ts`, `users.service.ts` (cũng dùng cho đăng ký), `entities/user.entity.ts`, `dto/`                                                                                                                                        |
-| `admins/`      | Bảng `admins`; API quản lý tài khoản admin                             | `admins.controller.ts`, `admins.service.ts`, `entities/admin.entity.ts`, `dto/`                                                                                                                                                             |
-| `roles/`       | Bảng `roles`, `role_permissions`; tạo, đổi tên, xóa role, gán quyền    | `roles.controller.ts`, `roles.service.ts`, `entities/role.entity.ts`, `dto/`                                                                                                                                                                |
-| `permissions/` | Bảng `permissions`; ghi danh mục quyền vào DB lúc khởi động            | `permission-sync.service.ts`, `permissions.controller.ts`, `permissions.service.ts`, `entities/permission.entity.ts`                                                                                                                        |
+| Feature        | Việc                                                                   | Gồm                                                                                                                                                                                                                                                              |
+| -------------- | ---------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `auth/`        | register, login, refresh, logout, `/me`, `/admin/me`, chặn dò mật khẩu | `auth.controller.ts` (hai class: `AuthController` cho fan, `AdminAuthController` cho admin), `auth.service.ts`, `me.controller.ts`, `me.service.ts`, `avatar.service.ts`, `login-attempts.service.ts` + `.script.ts` (Lua), `profile-cache.ts`, `dto/`, `types/` |
+| `session/`     | Phiên Redis, ký access token, xoay refresh token, JWKS                 | `session.service.ts`, `token.service.ts` (cũng là `AccessTokenVerifier`), `refresh-token.ts`, `session.scripts.ts` (Lua), `jwks.controller.ts`                                                                                                                   |
+| `users/`       | Bảng `users`; API admin quản lý fan (`/admin/users`)                   | `users.controller.ts`, `users.service.ts` (cũng dùng cho đăng ký), `entities/user.entity.ts`, `dto/`                                                                                                                                                             |
+| `admins/`      | Bảng `admins`; API quản lý tài khoản admin                             | `admins.controller.ts`, `admins.service.ts`, `entities/admin.entity.ts`, `dto/`                                                                                                                                                                                  |
+| `roles/`       | Bảng `roles`, `role_permissions`; tạo, đổi tên, xóa role, gán quyền    | `roles.controller.ts`, `roles.service.ts`, `entities/role.entity.ts`, `dto/`                                                                                                                                                                                     |
+| `permissions/` | Bảng `permissions`; ghi danh mục quyền vào DB lúc khởi động            | `permission-sync.service.ts`, `permissions.controller.ts`, `permissions.service.ts`, `entities/permission.entity.ts`                                                                                                                                             |
 
 Ví dụ khác: `apps/competition/src/features/` có `clubs/`, `athletes/`, `disciplines/`, `events/`, `categories/`; mỗi
 feature một module, một hoặc hai controller (route công khai của fan trước, route admin sau, cùng file), service dùng
@@ -739,14 +739,17 @@ Traefik       https://api... → gateway:3000 → các service trong mạng Dock
 
 PR chỉ chạy job `main`, không build image, không deploy.
 
-### 12.2 Dockerfile (một file cho cả 6 service)
+### 12.2 Dockerfile (`apps/<service>/Dockerfile`, mỗi service một file)
+
+Build từ thư mục gốc: `docker build -f apps/identity/Dockerfile .`. Sáu file cùng khuôn, chỉ khác dòng `ARG APP`;
+`scripts/check-dockerfiles.mjs` báo lỗi nếu chúng lệch nhau.
 
 Hai tầng:
 
 1. **build**: `npm ci`, rồi `nx run $APP:prune`. Task `prune` = build app + ghi `package.json` chỉ chứa thư viện app đó dùng
    - chép các lib `@org/*` nó import vào `dist/workspace_modules/`.
 2. **run**: chỉ nhận `apps/$APP/dist`, `npm install --omit=dev` theo lockfile thu gọn (không dùng `npm ci`: lockfile do
-   Nx prune sinh ra có thể đặt sai gói lồng nhau, xem chú thích trong `Dockerfile`), chạy bằng user `node` (không phải
+   Nx prune sinh ra có thể đặt sai gói lồng nhau, xem chú thích trong Dockerfile), chạy bằng user `node` (không phải
    root): `node main.js`.
 
 Image nền `node:24-bookworm-slim` (Debian, không dùng alpine vì `bcrypt` là module native). Image cuối không có source
@@ -759,7 +762,8 @@ Image nền `node:24-bookworm-slim` (Debian, không dùng alpine vì `bcrypt` l�
   vào `vijj-nw`.** Không container nào publish cổng ra ngoài VPS.
 - Biến bí mật viết dạng `${TÊN:?}`; giá trị thật điền trong Coolify → Environment Variables, **không ghi vào git**.
   Identity cần: `IDENTITY_DATABASE_URL`, `IDENTITY_REDIS_URL`, `IDENTITY_REFRESH_TOKEN_HMAC_KEY`. Cặp khóa JWT nằm ở
-  `/opt/vijj/keys/identity/` trên VPS, mount read-only vào `/run/keys`.
+  `/opt/vijj/keys/identity/` trên VPS, mount read-only vào `/run/keys`. Không bắt buộc: `IDENTITY_CLOUDINARY_CLOUD_NAME`,
+  `IDENTITY_CLOUDINARY_API_KEY`, `IDENTITY_CLOUDINARY_API_SECRET` (thiếu thì fan không đổi được ảnh đại diện).
 - Gateway gọi service bằng tên: `IDENTITY_URL=http://identity:3001`, `COMPETITION_URL=http://competition:3002`,
   `COMMERCE_URL=http://commerce:3004`, `JWKS_URL=http://identity:3001/api/.well-known/jwks.json`.
 

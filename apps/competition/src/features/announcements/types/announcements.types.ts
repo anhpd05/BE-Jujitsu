@@ -6,6 +6,8 @@ export interface IAnnouncementCreateInput {
   title: string;
   body?: string;
   imageUrl?: string | null;
+  athleteId?: number | null;
+  matchId?: number | null;
   isVisible?: boolean;
   // Vị trí tính từ 1; không có thì xếp cuối.
   position?: number;
@@ -18,6 +20,8 @@ export interface IAnnouncementChanges {
   title?: string;
   body?: string;
   imageUrl?: string | null;
+  athleteId?: number | null;
+  matchId?: number | null;
   isVisible?: boolean;
   position?: number;
 }

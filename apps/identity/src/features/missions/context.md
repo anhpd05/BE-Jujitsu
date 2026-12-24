@@ -1,13 +1,14 @@
 # Missions
 
-Nhiệm vụ ngày/tuần, sổ Xu và chuỗi đăng nhập 7 ngày cho app fan; CMS cấu hình nhiệm vụ. Xu chỉ để hiển thị, không đổi
-được gì.
+Nhiệm vụ ngày/tuần, sổ Xu và chuỗi đăng nhập 7 ngày cho app fan; CMS cấu hình nhiệm vụ. Xu dùng để đổi quà
+(`features/rewards`).
 
 ## Dữ liệu sở hữu
 
 - `missions` (mã unique khi chưa xóa), `user_missions` (tiến độ theo `user_id`, `mission_id`, `period_key`),
   `coin_transactions` (sổ Xu, unique `user_id`+`reason`+`ref`), `login_streaks` (một dòng mỗi fan).
-- Số dư = tổng `coin_transactions.amount` (không có cột số dư riêng nên không lệch).
+- Số dư = tổng `coin_transactions.amount` (không có cột số dư riêng nên không lệch). `reason = REWARD` là dòng trừ Xu do
+  `features/rewards` ghi, `amount` âm.
 - Redis: `identity:mission-progress:<user>` đếm số lần báo tiến độ trong 60 giây.
 
 ## API

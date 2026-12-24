@@ -72,4 +72,12 @@ export class MatchesController {
   retryOutbox(): Promise<IOutboxStatus> {
     return this.outboxService.retry();
   }
+
+  // Bàn bấm "Đã xem" cảnh báo lệnh venue đã tự bỏ (lệnh rời trận cloud không nhận): xóa cảnh báo.
+  @Post('outbox/warning/clear')
+  @HttpCode(200)
+  @UseGuards(DeskGuard)
+  clearOutboxWarning(): Promise<IOutboxStatus> {
+    return this.outboxService.clearWarning();
+  }
 }

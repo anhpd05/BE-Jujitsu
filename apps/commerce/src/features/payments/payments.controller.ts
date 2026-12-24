@@ -23,9 +23,10 @@ import {
   type CheckoutReturnResult,
   PaymentsService,
 } from './payments.service';
+import type { ICheckoutForm } from './sepay-gateway';
 
-// Mã đơn hợp lệ: DH + 6 số ngày + 8 ký tự (xem generateOrderCode).
-const ORDER_CODE_PATTERN = /^DH\d{6}[A-Z0-9]{8}$/;
+// Mã đơn hợp lệ: DH (đơn hàng) hoặc VE (đơn vé) + 6 số ngày + 8 ký tự (xem generateOrderCode).
+const ORDER_CODE_PATTERN = /^(?:DH|VE)\d{6}[A-Z0-9]{8}$/;
 
 // Mã đơn trên URL công khai: sai dạng thì 400 INVALID_ORDER_CODE, không chạm DB.
 function requireOrderCode(code: string | undefined): string {
@@ -49,13 +50,38 @@ export class MyCheckoutController {
     @CurrentUser() user: IAuthUser,
     @Param('code') code: string,
   ) {
-    const form = await this.payments.createCheckout(user.id, code);
-    return {
-      action_url: form.actionUrl,
-      fields: form.fields,
-      html: renderAutoSubmitForm(form),
-    };
+    return toCheckoutResponse(
+      await this.payments.createCheckout(user.id, code),
+    );
   }
+}
+
+// Fan mở thanh toán cho đơn vé của mình; cùng response và mã lỗi với đơn hàng.
+@Controller('me/ticket-orders')
+export class MyTicketCheckoutController {
+  constructor(private readonly payments: PaymentsService) {}
+
+  // Trả form thanh toán SePay đã ký cho đơn vé.
+  @UserRoute()
+  @Post(':code/checkout')
+  @HttpCode(200)
+  async createCheckout(
+    @CurrentUser() user: IAuthUser,
+    @Param('code') code: string,
+  ) {
+    return toCheckoutResponse(
+      await this.payments.createTicketCheckout(user.id, code),
+    );
+  }
+}
+
+// Đổi form đã ký sang response, kèm trang HTML tự gửi form.
+function toCheckoutResponse(form: ICheckoutForm) {
+  return {
+    action_url: form.actionUrl,
+    fields: form.fields,
+    html: renderAutoSubmitForm(form),
+  };
 }
 
 // SePay gọi vào (IPN), trang SePay đưa fan về và các route trang đó dùng; không có token nên khai @Public, IPN tự kiểm

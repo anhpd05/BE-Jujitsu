@@ -6,6 +6,8 @@ sang competition (S1), chốt kết quả bằng tin E1, và lưu phiếu thô �
 thẳng competition**. Ví dụ JSON trong file này dựng theo code (DTO, service), chưa lấy từ response thật, trừ khi ghi
 khác. Swagger để tra thêm: `http://localhost:3100/api/docs` → chọn **scoring**.
 
+App khán giả xem **điểm trực tiếp** của một trận qua API và Socket.IO, không cần đăng nhập: mục 8.
+
 Phạm vi đợt 3: **kênh V** (5 lệnh cho laptop sân) và **API tra phiếu** cho CMS. Venue tại sân (Redis, Socket.IO, đồng
 hồ, PIN; đợt 4) là app riêng `apps/scoring-venue`: [api-scoring-venue.md](api-scoring-venue.md). Ngoài phạm vi BTL: vai
 live (cổng 3003), xuất lịch sử điểm, khóa cho cổng S1. Hợp đồng S1/E1 với
@@ -118,8 +120,10 @@ Trả về trả lời của S1: `{ "matchId": 38, "status": "FIGHTING", "openId
 
 Thứ tự: S1 `match.abort` trước, Mongo sau. Competition đưa trận đang đấu (đúng mã) về chờ đấu. Rồi scoring xóa phiếu và
 mã ở Mongo **chỉ khi** hồ sơ mang đúng `openId` này và chưa có kết quả. S1 báo trận đã `FINISHED` (ví dụ BTC nhập kết quả
-tay trên CMS khi đang đấu) → **409** `MATCH_ALREADY_FINISHED`, không xóa gì. Các trường hợp không khớp khác (đã hủy, mã mới
-hơn, chưa có hồ sơ) thì không làm gì và **không báo lỗi**, nên gửi lại lệnh hủy là vô hại. Trả về trả lời của S1.
+tay trên CMS khi đang đấu) → **409** `MATCH_ALREADY_FINISHED`, không xóa gì. S1 báo trận vẫn đang đấu với mã khác (venue
+khác đang giữ trận, hoặc lần mở này chưa lên cloud) → **409** `STALE_OPEN_ID`, không xóa gì: lệnh hủy không có tác dụng và
+sân phải biết điều đó. Trận đã về chờ đấu (đã hủy rồi) thì không làm gì và **không báo lỗi**, nên gửi lại lệnh hủy là vô
+hại. Trả về trả lời của S1.
 
 ### 2.5 Lệnh `rounds` (lưu phiếu một hiệp)
 
@@ -210,19 +214,19 @@ log. Quy ước gửi lại:
 
 Gửi lại luôn an toàn: S1 idempotent theo `openId`; lưu phiếu ghi đè được; lưu kết quả gửi lại y hệt được.
 
-| Mã                              | HTTP | Khi nào                                                                                        |
-| ------------------------------- | ---- | ---------------------------------------------------------------------------------------------- |
-| `VENUE_KEY_INVALID`             | 401  | Thiếu hoặc sai header `x-venue-key`                                                            |
-| `VALIDATION_ERROR`              | 400  | Body hoặc tham số sai khuôn (có `details`)                                                     |
-| `MATCH_NOT_OPENED`              | 404  | `rounds` cho trận chưa có hồ sơ ở scoring (chưa `open`)                                        |
-| `MATCH_ALREADY_FINISHED`        | 409  | `open`/`abort` trận đã `FINISHED`, hoặc hồ sơ ở scoring đã có kết quả                          |
-| `STALE_OPEN_ID`                 | 409  | `openId` không phải mã hiện hành (đã bị mở lại bằng mã mới, hoặc đã hủy)                       |
-| `RESULT_ALREADY_RECORDED`       | 409  | `finish` mang kết quả khác kết quả đã chốt của lần mở này                                      |
-| `COMPETITION_CONTRACT_MISMATCH` | 502  | Competition trả lỗi sai khuôn (`VALIDATION_FAILED` hoặc lỗi dạng chuỗi): hai bên lệch hợp đồng |
-| `COMPETITION_UNAVAILABLE`       | 503  | Không nối được cổng TCP competition, hoặc competition lỗi hạ tầng (5xx)                        |
-| `BROKER_UNAVAILABLE`            | 503  | RabbitMQ chưa xác nhận tin E1 trong 5 giây (`finish`)                                          |
-| `COMPETITION_TIMEOUT`           | 504  | Competition không trả lời S1 trong 3 giây                                                      |
-| `INTERNAL_ERROR`                | 500  | Lỗi lạ, ví dụ Mongo lỗi (đã ghi log)                                                           |
+| Mã                              | HTTP | Khi nào                                                                                                          |
+| ------------------------------- | ---- | ---------------------------------------------------------------------------------------------------------------- |
+| `VENUE_KEY_INVALID`             | 401  | Thiếu hoặc sai header `x-venue-key`                                                                              |
+| `VALIDATION_ERROR`              | 400  | Body hoặc tham số sai khuôn (có `details`)                                                                       |
+| `MATCH_NOT_OPENED`              | 404  | `rounds` cho trận chưa có hồ sơ ở scoring (chưa `open`)                                                          |
+| `MATCH_ALREADY_FINISHED`        | 409  | `open`/`abort` trận đã `FINISHED`, hoặc hồ sơ ở scoring đã có kết quả                                            |
+| `STALE_OPEN_ID`                 | 409  | `openId` không phải mã hiện hành (đã bị mở lại bằng mã mới, hoặc đã hủy); `abort` khi trận đang đấu theo mã khác |
+| `RESULT_ALREADY_RECORDED`       | 409  | `finish` mang kết quả khác kết quả đã chốt của lần mở này                                                        |
+| `COMPETITION_CONTRACT_MISMATCH` | 502  | Competition trả lỗi sai khuôn (`VALIDATION_FAILED` hoặc lỗi dạng chuỗi): hai bên lệch hợp đồng                   |
+| `COMPETITION_UNAVAILABLE`       | 503  | Không nối được cổng TCP competition, hoặc competition lỗi hạ tầng (5xx)                                          |
+| `BROKER_UNAVAILABLE`            | 503  | RabbitMQ chưa xác nhận tin E1 trong 5 giây (`finish`)                                                            |
+| `COMPETITION_TIMEOUT`           | 504  | Competition không trả lời S1 trong 3 giây                                                                        |
+| `INTERNAL_ERROR`                | 500  | Lỗi lạ, ví dụ Mongo lỗi (đã ghi log)                                                                             |
 
 Lỗi nghiệp vụ của competition qua S1 được **giữ nguyên mã và HTTP status** (mọi mã có `status` dưới 500), xem
 [api-competition.md](api-competition.md) mục 12.2: `MATCH_NOT_FOUND` 404, `MATCH_IS_BYE` 409, `MATCH_NOT_PUBLISHED` 409,
@@ -239,10 +243,10 @@ phân biệt lệnh của lần mở hiện hành với lệnh cũ tới muộn.
 
 - **Mở lại bằng mã mới** (laptop sập rồi mở lại): competition lưu mã mới; scoring **xóa phiếu của lần mở cũ**, lưu mã
   mới. Phiếu và kết quả chỉ thuộc về một mã tại một thời điểm.
-- **Lệnh mang mã cũ → 409 `STALE_OPEN_ID`** (`rounds`, `finish`). Riêng `open` không bị chặn vì mã cũ: competition cho
+- **Lệnh mang mã cũ → 409 `STALE_OPEN_ID`** (`rounds`, `finish`, và `abort` khi trận đang đấu theo mã khác). Riêng `open` không bị chặn vì mã cũ: competition cho
   `open` mã mới ghi đè mã đang giữ (laptop sân sập rồi mở lại), nên mã cũ nào tới sau cùng sẽ thắng, xem điều kiện 3 bên dưới.
 - **Hủy chỉ xóa khi chưa có kết quả**: `abort` đúng mã và chưa chốt thì xóa phiếu, xóa mã; trận đã `FINISHED` → 409
-  `MATCH_ALREADY_FINISHED`; còn lại là không làm gì.
+  `MATCH_ALREADY_FINISHED`; trận đang đấu theo mã khác → 409 `STALE_OPEN_ID`; trận đã về chờ đấu thì không làm gì.
 - **Chốt trận chưa mở vẫn nhận**: `finish` cho trận chưa có hồ sơ thì tạo hồ sơ từ `match` rồi gửi E1 (luật "kết quả từ
   sân luôn được ghi" của competition).
 - **Kết quả đầu tiên của một lần mở là cố định**: đã lưu rồi thì gửi lại y hệt (đủ 5 trường: `winCorner`, `resultType`,
@@ -417,3 +421,87 @@ node scripts/scoring-venue-smoke.mjs demo 11 1                # cả kịch bả
   `archive` (`lookup-archive`). Mỗi bước in `PASS` hoặc `FAIL`.
 - **Cảnh báo:** `demo` (và `finish`) **chốt kết quả thật** của một trận trên DB đang nối, không quay lại được. Chỉ chạy với
   giải và ngày đã thống nhất với nhóm; để lại ít nhất 2 trận chờ đấu cho buổi trình bày.
+
+## 8. Điểm trực tiếp cho khán giả (app)
+
+Khán giả xem điểm từng hiệp của một trận, **không cần đăng nhập**. Điểm chỉ đổi khi bàn trọng tài duyệt hoặc sửa một
+hiệp, không theo từng lần giám định bấm.
+
+**Trận nào xem được:** trận có trên lịch công khai, tức giải đang hiện, lịch đã công bố và trận đã có sàn. Competition
+quyết (lệnh TCP `match.public-check`), scoring nhớ câu trả lời 30 giây. BTC ẩn giải thì tối đa 30 giây sau điểm ngừng
+được trả và đẩy.
+
+### 8.1 Lấy điểm hiện tại
+
+```text
+GET /api/scoring/public/matches/:id/score
+```
+
+`:id` là id trận trong `GET /api/competition/public/events/:id/schedule`. Trả 200:
+
+```json
+{
+  "matchId": 38,
+  "status": "live",
+  "match": {
+    "bout": 3,
+    "category": "Nam 62kg",
+    "round": "Tứ kết",
+    "red": { "name": "Nguyễn Văn A", "club": "CLB Hà Nội" },
+    "blue": { "name": "Trần Văn B", "club": "CLB Huế" }
+  },
+  "rounds": [
+    {
+      "round": 1,
+      "judges": [
+        {
+          "judge": "J1",
+          "approved": true,
+          "red": { "tech": 4, "win": 10, "pen": 0, "fin": 0 },
+          "blue": { "tech": 0, "win": 9, "pen": 0, "fin": 0 }
+        }
+      ]
+    }
+  ],
+  "result": null,
+  "updatedAt": "2026-12-24T02:00:00.000Z"
+}
+```
+
+- `status`: `waiting` (chưa mở ở sân hoặc đã hủy mở), `live` (đang đấu), `finished` (đã chốt ở sân).
+- `match`: `null` khi `waiting`; app lấy tên hai góc từ lịch thi đấu.
+- `rounds`: cùng khuôn với API tra phiếu (mục 5), tăng dần theo hiệp. `approved: false` là ghế không nộp phiếu. Không có
+  tên giám định, chỉ có ghế.
+- `result`: `null` khi chưa chốt; đã chốt là `{ winCorner, resultType, finishRound, finishTime }`. Người thắng lấy ở
+  `winCorner`, **không** suy từ tổng điểm (luật xử theo đa số giám định).
+- Trận BTC nhập kết quả tay trên CMS mà không chấm ở sân thì không có điểm ở đây: vẫn `waiting`.
+- Lỗi: 404 `MATCH_NOT_FOUND` (trận không có **hoặc** không công khai, cố ý không phân biệt), 400 `VALIDATION_ERROR` (id
+  sai), 503 `COMPETITION_UNAVAILABLE` / `COMPETITION_CIRCUIT_OPEN`, 504 `COMPETITION_TIMEOUT` (chưa hỏi được, thử lại).
+
+### 8.2 Nhận điểm mới qua Socket.IO
+
+Nối tới tên miền của gateway, đường `/api/scoring/socket.io`, **chỉ transport `websocket`**:
+
+```ts
+const socket = io('https://api.anhpddev.com', {
+  path: '/api/scoring/socket.io',
+  transports: ['websocket'],
+});
+socket.on('connect', () => {
+  socket.emit('watch', { matchId: 38 }, (ack) => {
+    // { ok: true, score } | { ok: false, code }
+  });
+});
+socket.on('score', (score) => {}); // cùng khuôn mục 8.1
+socket.on('hidden', ({ matchId }) => {}); // giải vừa bị ẩn
+```
+
+- **Gọi `watch` trong mỗi lần `connect`**, kể cả lần nối lại: server không nhớ máy đã ngắt. Ack trả luôn điểm hiện tại
+  nên không bỏ sót hiệp nào trong lúc mất mạng.
+- Mỗi máy xem một trận; `watch` trận khác thì tự rời trận cũ.
+- `score` luôn là **trọn bảng điểm**, thay thẳng bản đang hiện. Bỏ bản có `updatedAt` cũ hơn bản đang hiện: response của
+  API, ack và `score` có thể tới lệch thứ tự.
+- Mã lỗi của ack: `MATCH_NOT_FOUND` (không có hoặc không công khai, đừng thử lại), `SCORE_UNAVAILABLE` (thử lại sau),
+  `COMMAND_INVALID` (`matchId` không phải số nguyên dương), `WATCH_REPLACED` (máy đó đã chuyển sang trận khác, bỏ qua).
+- Lúc đẩy mà competition hoặc Mongo lỗi thì scoring tự thử lại (1 giây, gấp đôi dần, tối đa 10 giây) khi còn người xem.
+- Phòng nằm trong bộ nhớ của scoring: chỉ đúng khi chạy **một** bản. Chạy nhiều bản thì phải thêm Redis adapter.

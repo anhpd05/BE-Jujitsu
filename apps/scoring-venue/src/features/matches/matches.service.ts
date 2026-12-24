@@ -26,6 +26,7 @@ import {
   OT_ROUND_SECONDS,
   OUTBOX_ERROR_KEY,
   OUTBOX_KEY,
+  OUTBOX_WARNING_KEY,
   PIN_PENDING_PATTERN,
   RESULT_DESCRIPTION_MAX_LENGTH,
   RESULT_TYPES,
@@ -334,8 +335,9 @@ export class MatchesService {
   }
 
   // Bàn chọn giải (nút "Tải lịch"): kéo lịch mọi ngày rồi ghi đè lịch đang giữ. Từ chối khi đang có lần kéo khác
-  // (EVENT_SWITCH_IN_PROGRESS), còn trận LIVE (ANOTHER_MATCH_OPEN), hàng lên cloud đang dừng vì bị từ chối
-  // (OUTBOX_STOPPED) hoặc còn lệnh chưa gửi (OUTBOX_PENDING). Kiểm trước để báo nhanh; kéo NGOÀI hàng ghi (gọi mạng,
+  // (EVENT_SWITCH_IN_PROGRESS) hoặc còn trận LIVE (ANOTHER_MATCH_OPEN). Hàng lên cloud (còn lệnh hay đang dừng) không
+  // chặn: mỗi lệnh tự mang matchId, openId và thông tin trận, gửi tiếp độc lập với lịch đang giữ; trận đã chốt trên
+  // laptop vẫn hiện đã đấu theo venue:match:ended dù lịch cloud chưa có kết quả. Kiểm trước để báo nhanh; kéo NGOÀI hàng ghi (gọi mạng,
   // không chặn đồng hồ, giám định); kiểm lại rồi ghi trong hàng, một MULTI. Đổi sang giải khác: bỏ trận đã xong còn
   // trên sàn và ghế chờ (judgeId gắn với giải cũ, giám định ghép PIN lại); tải lại cùng giải thì giữ cả hai.
   async switchEvent(eventId: number): Promise<IVenueContext> {
@@ -377,11 +379,12 @@ export class MatchesService {
   }
 
   async outboxStatus(): Promise<IOutboxStatus> {
-    const [pending, error] = await Promise.all([
+    const [pending, error, warning] = await Promise.all([
       this.redis.lLen(OUTBOX_KEY),
       this.redis.get(OUTBOX_ERROR_KEY),
+      this.redis.get(OUTBOX_WARNING_KEY),
     ]);
-    return { pending, error };
+    return { pending, error, warning };
   }
 
   // Các lệnh đang chờ, đầu hàng trước (xem bằng GET /outbox).
@@ -430,16 +433,12 @@ export class MatchesService {
     return toMatchView(records, new Set(this.onlineJudges.keys()));
   }
 
-  // Đổi giải được không: trận trên sàn còn LIVE → 409 ANOTHER_MATCH_OPEN; hàng đang dừng → 409 OUTBOX_STOPPED; còn lệnh
-  // → 409 OUTBOX_PENDING. Trả trận đã có kết quả còn trên sàn (null nếu không có).
+  // Đổi giải được không: trận trên sàn còn LIVE → 409 ANOTHER_MATCH_OPEN. Trả trận đã có kết quả còn trên sàn (null nếu
+  // không có).
   private async assertCanSwitch(): Promise<IMatchRecords | null> {
     const current = await this.readCurrent();
     if (current && current.detail.status !== 'ENDED')
       throw new ConflictException('ANOTHER_MATCH_OPEN');
-    if ((await this.redis.get(OUTBOX_ERROR_KEY)) !== null)
-      throw new ConflictException('OUTBOX_STOPPED');
-    if ((await this.redis.lLen(OUTBOX_KEY)) > 0)
-      throw new ConflictException('OUTBOX_PENDING');
     return current;
   }
 

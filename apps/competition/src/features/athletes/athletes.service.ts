@@ -15,6 +15,7 @@ import {
 import type { IPage } from '../../common/types';
 import { escapeLike } from '../../common/utils';
 import { Club } from '../clubs/entities/club.entity';
+import { stripCccdSignature } from '../uploads/cccd-image.service';
 import type { CreateAthleteDto } from './dto/create-athlete.dto';
 import { Athlete } from './entities/athlete.entity';
 import type {
@@ -75,8 +76,8 @@ export class AthletesService {
         gender: input.gender,
         dob: input.dob ?? null,
         cccd: input.cccd ?? '',
-        cccdFront: input.cccd_front_url ?? null,
-        cccdBack: input.cccd_back_url ?? null,
+        cccdFront: stripCccdSignature(input.cccd_front_url ?? null),
+        cccdBack: stripCccdSignature(input.cccd_back_url ?? null),
         avatar: input.avatar_url ?? null,
         isActive: input.is_active ?? true,
       }),
@@ -92,7 +93,7 @@ export class AthletesService {
     // update() không tự lọc dòng đã xóa: điều kiện deletedAt IsNull() đặt ngay trong câu UPDATE.
     const result = await this.athletes.update(
       { id, deletedAt: IsNull() },
-      changes,
+      withStoredCccdUrls(changes),
     );
     if (!result.affected) throw new NotFoundException('ATHLETE_NOT_FOUND');
     return this.getAthlete(id);
@@ -117,4 +118,16 @@ export class AthletesService {
       await manager.softDelete(Athlete, { id });
     });
   }
+}
+
+// Bỏ chữ ký khỏi link ảnh CCCD có trong changes trước khi lưu; trường không gửi thì không thêm key (giữ giá trị cũ).
+function withStoredCccdUrls(changes: IAthleteChanges): IAthleteChanges {
+  const stored = { ...changes };
+  if (changes.cccdFront !== undefined) {
+    stored.cccdFront = stripCccdSignature(changes.cccdFront);
+  }
+  if (changes.cccdBack !== undefined) {
+    stored.cccdBack = stripCccdSignature(changes.cccdBack);
+  }
+  return stored;
 }

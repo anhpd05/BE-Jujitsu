@@ -22,6 +22,7 @@ import {
   createServiceProxy,
   removeClientIdentityHeaders,
 } from './features/proxy/proxy';
+import { ScoreSocketProxy } from './features/proxy/score-socket.proxy';
 import { SERVICE_ROUTES } from './features/proxy/services';
 
 // Khởi động gateway: gắn log, CORS, kiểm JWT, proxy tới các service, mở /api/health và /api/docs, rồi nghe cổng PORT.
@@ -69,6 +70,9 @@ async function bootstrap() {
       ),
     );
   }
+
+  // WebSocket không qua các bước app.use ở trên: Node bắn sự kiện riêng, chỉ đường điểm trực tiếp được đi tiếp.
+  app.getHttpServer().on('upgrade', app.get(ScoreSocketProxy).handleUpgrade);
 
   app.useGlobalFilters(new GatewayExceptionFilter());
   app.setGlobalPrefix(API_PREFIX);

@@ -10,12 +10,15 @@ import {
   RMQ_CLIENT_SOCKET_OPTIONS,
 } from '../../common/constants';
 import { CompetitionClient } from './competition.client';
+import { MatchVisibilityService } from './match-visibility.service';
 import {
   AdminMatchScoresController,
+  PublicMatchScoresController,
   VenueMatchesController,
 } from './matches.controller';
 import { MatchesService } from './matches.service';
 import { MatchScore, MatchScoreSchema } from './schemas/match-score.schema';
+import { ScoresGateway } from './scores.gateway';
 import { VenueApiKeyGuard } from './venue-api-key.guard';
 
 // Phiếu đã duyệt từng hiệp và kết quả trận, lưu ở Mongo scoring_db; gọi competition qua S1 (TCP) và E1 (RabbitMQ).
@@ -54,8 +57,18 @@ import { VenueApiKeyGuard } from './venue-api-key.guard';
       },
     ]),
   ],
-  controllers: [VenueMatchesController, AdminMatchScoresController],
-  providers: [MatchesService, CompetitionClient, VenueApiKeyGuard],
+  controllers: [
+    VenueMatchesController,
+    AdminMatchScoresController,
+    PublicMatchScoresController,
+  ],
+  providers: [
+    MatchesService,
+    CompetitionClient,
+    VenueApiKeyGuard,
+    MatchVisibilityService,
+    ScoresGateway,
+  ],
   exports: [MatchesService, CompetitionClient],
 })
 export class MatchesModule {}

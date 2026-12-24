@@ -65,3 +65,6 @@ apps/scoring-venue/data/
 /rules/
 /AGENTS.md
 /CLAUDE.md
+
+# Dữ liệu thô của đợt đo lỗi k6 (giữ nội bộ, không commit)
+scripts/fault-k6/results/

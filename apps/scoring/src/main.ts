@@ -2,6 +2,7 @@ import { Logger, ValidationPipe } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { NestFactory } from '@nestjs/core';
 import type { NestExpressApplication } from '@nestjs/platform-express';
+import { IoAdapter } from '@nestjs/platform-socket.io';
 import { setupSwagger } from '@org/configuration/swagger';
 import { ServiceExceptionFilter } from '@org/interceptors/service-exception.filter';
 import { TimeoutInterceptor } from '@org/interceptors/timeout.interceptor';
@@ -34,6 +35,10 @@ async function bootstrap() {
       validationError: { target: false, value: false }, // không trả lại giá trị đã gửi
     }),
   );
+
+  // Socket.IO cho khán giả (scores.gateway.ts), chung cổng HTTP. Filter, interceptor, pipe toàn cục ở trên viết cho HTTP
+  // và Nest không áp vào kênh socket: ScoresGateway tự kiểm lệnh và tự bắt lỗi.
+  app.useWebSocketAdapter(new IoAdapter(app));
 
   app.setGlobalPrefix(API_GLOBAL_PREFIX);
   setupSwagger(app, SERVICE_NAME);

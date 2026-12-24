@@ -24,6 +24,7 @@ import {
   ADMIN_REFRESH_COOKIE,
   ADMIN_REFRESH_COOKIE_OPTIONS,
 } from '../../common/constants';
+import { ApiResponse } from '@nestjs/swagger';
 import { AuthService } from './auth.service';
 import { ChangePasswordDto } from './dto/change-password.dto';
 import { LoginDto } from './dto/login.dto';
@@ -37,6 +38,10 @@ export class AuthController {
   constructor(private readonly auth: AuthService) {}
 
   // Đăng ký tài khoản fan mới, trả id, email, full_name, phone; email đã có thì lỗi 409.
+  @ApiResponse({
+    status: 409,
+    description: 'EMAIL_EXISTS: email đã có tài khoản',
+  })
   @Public()
   @Post('register')
   register(@Body() dto: RegisterDto) {
@@ -44,6 +49,14 @@ export class AuthController {
   }
 
   // Đăng nhập fan: trả access token và refresh token trong body; sai thông tin thì 401, bị khóa thì 429.
+  @ApiResponse({
+    status: 401,
+    description: 'INVALID_CREDENTIALS: sai email hoặc mật khẩu',
+  })
+  @ApiResponse({
+    status: 429,
+    description: 'LOGIN_LOCKED: sai nhiều lần, chờ theo header Retry-After',
+  })
   @Public()
   @Post('login')
   @HttpCode(200)

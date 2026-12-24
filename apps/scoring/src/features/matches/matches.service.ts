@@ -1,6 +1,7 @@
 import {
   ConflictException,
   Injectable,
+  Logger,
   NotFoundException,
 } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
@@ -26,6 +27,7 @@ import type {
   IJudgeSheet,
   IMatchResult,
   IMatchSnapshot,
+  IPublicScore,
   IScoreLine,
   IScoreLookup,
   IScoreRound,
@@ -35,10 +37,26 @@ import type {
 // Luật chung: lệnh mang openId khác mã hiện hành của trận là lệnh cũ, bị từ chối bằng 409.
 @Injectable()
 export class MatchesService {
+  private readonly logger = new Logger(MatchesService.name);
+  private readonly listeners = new Set<(matchId: number) => void>();
+
   constructor(
     @InjectModel(MatchScore.name) private readonly scores: Model<MatchScore>,
     private readonly competition: CompetitionClient,
   ) {}
+
+  // Kênh khán giả đăng ký để đẩy điểm mỗi khi hồ sơ một trận vừa ghi xong; trả hàm hủy đăng ký.
+  // Listener chạy ngay trong lệnh của bàn trọng tài nên không được ném lỗi và không được làm lệnh phải chờ.
+  onChange(listener: (matchId: number) => void): () => void {
+    this.listeners.add(listener);
+    return () => this.listeners.delete(listener);
+  }
+
+  // Điểm của một trận cho khán giả. Chỉ đọc hồ sơ, không kiểm quyền xem: nơi gọi phải hỏi MatchVisibilityService trước.
+  async getPublicScore(matchId: number): Promise<IPublicScore> {
+    const doc = await this.scores.findById(matchId).lean<MatchScoreRecord>();
+    return toPublicScore(matchId, doc);
+  }
 
   // Gói ngày thi đấu cho laptop sân: hỏi competition (S1), trả nguyên gói.
   getDayPackage(eventId: number, day: number): Promise<IDayPackage> {
@@ -91,21 +109,37 @@ export class MatchesService {
     };
   }
 
-  // Mở trận: S1 trước, Mongo sau. Mongo lỗi → 5xx, sân gửi lại (S1 nhận lại cùng openId không đổi gì).
-  // Trận đã xong thì không ghi gì: ghi là xóa mất phiếu và kết quả.
+  // Mở trận (saga 2 bước): S1 trước, Mongo sau. Mongo lỗi hạ tầng → hoàn tác S1 theo thứ tự ngược (abort cùng
+  // openId) rồi trả 5xx để sân gửi lại. Mongo 409 (trận đã xong) thì không hoàn tác: competition đang đúng.
   async open(matchId: number, dto: OpenMatchDto): Promise<IMatchOpeningReply> {
     const reply = await this.competition.start({ matchId, openId: dto.openId });
     const decision = decideOpening(reply, dto.openId);
     if (decision === 'finished')
       throw new ConflictException('MATCH_ALREADY_FINISHED');
     if (decision === 'stale') throw new ConflictException('STALE_OPEN_ID');
-    await this.writeOpening(matchId, dto.openId, dto.match);
+    try {
+      await this.writeOpening(matchId, dto.openId, dto.match);
+    } catch (error) {
+      if (error instanceof ConflictException) throw error;
+      // Abort lỗi (competition cũng sập) chỉ ghi log: sân gửi lại lệnh mở, S1 + Mongo chạy lại từ đầu và tự khớp.
+      await this.competition
+        .abort({ matchId, openId: dto.openId })
+        .catch((abortError: unknown) =>
+          this.logger.warn(
+            `Hoàn tác S1 trận ${matchId} (${dto.openId}) lỗi: ${String(abortError)}`,
+          ),
+        );
+      throw error;
+    }
+    this.notify(matchId);
     return reply;
   }
 
   // Hủy mở trận: S1 trước; hồ sơ chỉ bị xóa phiếu khi đúng mã và chưa có kết quả.
   // Trận đã xong (vd. BTC nhập kết quả tay trên CMS khi đang đấu, competition giữ nguyên openId) thì competition không
   // hủy, nên scoring cũng không được xóa phiếu: trả 409 như `open`.
+  // Trận vẫn đang đấu theo mã khác (venue khác đang giữ trận, hoặc lần mở này chưa lên cloud) thì lệnh hủy không có tác
+  // dụng: 409 STALE_OPEN_ID để sân biết, không trả 200 như đã hủy. Trận đã về chờ đấu (đã hủy rồi) vẫn 200: gửi lại vô hại.
   async abort(
     matchId: number,
     dto: AbortMatchDto,
@@ -116,7 +150,10 @@ export class MatchesService {
     });
     if (reply.status === 'FINISHED')
       throw new ConflictException('MATCH_ALREADY_FINISHED');
+    if (reply.status === 'FIGHTING' && reply.openId !== dto.openId)
+      throw new ConflictException('STALE_OPEN_ID');
     await this.writeAbort(matchId, dto.openId);
+    this.notify(matchId);
     return reply;
   }
 
@@ -127,9 +164,11 @@ export class MatchesService {
     dto: SaveRoundDto,
   ): Promise<void> {
     await this.writeRound(matchId, dto.openId, round, dto.judges);
+    this.notify(matchId);
   }
 
   // Chốt trận: Mongo trước, E1 sau. E1 lỗi → 503, sân gửi lại đúng lệnh này.
+  // Báo khán giả trước E1: kết quả đã nằm ở Mongo, RabbitMQ chậm hay lỗi không làm app thiếu kết quả.
   async finish(matchId: number, dto: FinishMatchDto): Promise<void> {
     const result: IMatchResult = {
       winCorner: dto.winCorner,
@@ -139,11 +178,17 @@ export class MatchesService {
       description: dto.description,
     };
     await this.writeResult(matchId, dto.openId, result, dto.match);
+    this.notify(matchId);
     await this.competition.matchFinished({
       matchId,
       openId: dto.openId,
       ...result,
     });
+  }
+
+  // Báo hồ sơ của trận vừa đổi.
+  private notify(matchId: number): void {
+    this.listeners.forEach((listener) => listener(matchId));
   }
 
   // Ghi hồ sơ lần mở trận. Cùng openId: giữ nguyên (gửi lại). Khác hoặc chưa có: xóa phiếu cũ, lưu mã mới.
@@ -295,6 +340,40 @@ export function toScoreLookup(doc: MatchScoreRecord | null): IScoreLookup {
     source: doc.result ? 'archive' : 'live',
     match,
     rounds,
+  };
+}
+
+// Dựng điểm cho khán giả từ hồ sơ Mongo. Không có tên giám định (chỉ ghế J1, J2…) và mô tả bàn gõ tay.
+// waiting: chưa mở lần nào hoặc đã hủy mở; live: đang đấu; finished: đã chốt kết quả ở sân.
+// Lúc waiting không trả thông tin trận: hồ sơ còn giữ bản của lần mở đã hủy, BTC có thể đã đổi số trận hoặc VĐV.
+export function toPublicScore(
+  matchId: number,
+  doc: MatchScoreRecord | null,
+): IPublicScore {
+  const status = doc?.result ? 'finished' : doc?.openId ? 'live' : 'waiting';
+  return {
+    matchId,
+    status,
+    match:
+      doc?.match && status !== 'waiting'
+        ? {
+            bout: doc.match.bout,
+            category: doc.match.category,
+            round: doc.match.round,
+            red: { name: doc.match.red.name, club: doc.match.red.club },
+            blue: { name: doc.match.blue.name, club: doc.match.blue.club },
+          }
+        : null,
+    rounds: doc ? toScoreRounds(doc) : [],
+    result: doc?.result
+      ? {
+          winCorner: doc.result.winCorner,
+          resultType: doc.result.resultType,
+          finishRound: doc.result.finishRound,
+          finishTime: doc.result.finishTime,
+        }
+      : null,
+    updatedAt: doc?.updatedAt.toISOString() ?? null,
   };
 }
 

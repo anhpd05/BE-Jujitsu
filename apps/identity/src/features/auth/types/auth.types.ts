@@ -17,7 +17,28 @@ export interface IUserProfile {
   email: string;
   full_name: string;
   phone: string | null;
+  avatar_url: string | null;
   status: string;
+}
+
+// Trường fan tự sửa được; chỉ chứa trường có giá trị vì TypeORM 1.x báo lỗi khi gặp undefined. avatarUrl null là xóa ảnh.
+export interface IUserProfileChanges {
+  fullName?: string;
+  phone?: string;
+  avatarUrl?: string | null;
+}
+
+// Mọi thứ app cần để POST multipart lên Cloudinary: file + mọi trường trừ upload_url, max_bytes.
+export interface IAvatarUploadSignature {
+  upload_url: string;
+  api_key: string;
+  allowed_formats: string;
+  folder: string;
+  overwrite: string;
+  public_id: string;
+  timestamp: number;
+  signature: string;
+  max_bytes: number;
 }
 
 export interface IPermissionView {

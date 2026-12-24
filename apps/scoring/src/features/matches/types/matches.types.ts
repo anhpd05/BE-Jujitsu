@@ -86,6 +86,31 @@ export type IScoreLookup =
       rounds: IScoreRound[];
     };
 
+// Điểm một trận cho khán giả: GET public/matches/:id/score, ack của `watch` và sự kiện `score` cùng một khuôn này.
+// Luôn là trọn bảng điểm, không phải phần thay đổi. match null khi waiting: app lấy tên hai góc từ lịch thi đấu.
+export interface IPublicScore {
+  matchId: number;
+  status: 'waiting' | 'live' | 'finished';
+  match: Omit<IMatchSnapshot, 'eventId'> | null;
+  rounds: IScoreRound[];
+  result: Omit<IMatchResult, 'description'> | null;
+  /** Lần đổi gần nhất (ISO), null khi chưa có hồ sơ. App bỏ bản có mốc cũ hơn bản đang hiện. */
+  updatedAt: string | null;
+}
+
+// Trả lời lệnh `watch` của khán giả. MATCH_NOT_FOUND: trận không có hoặc không công khai, thử lại vô ích.
+// SCORE_UNAVAILABLE: tạm chưa hỏi được, app thử lại. WATCH_REPLACED: chính máy đó đã chuyển sang trận khác.
+export type WatchAck =
+  | { ok: true; score: IPublicScore }
+  | {
+      ok: false;
+      code:
+        | 'COMMAND_INVALID'
+        | 'MATCH_NOT_FOUND'
+        | 'SCORE_UNAVAILABLE'
+        | 'WATCH_REPLACED';
+    };
+
 // Một trận trong file lịch sử điểm của một ngày: thông tin từ gói ngày, kết quả và phiếu (rỗng khi chưa đấu).
 export interface IDayScoreMatch {
   slot: string;

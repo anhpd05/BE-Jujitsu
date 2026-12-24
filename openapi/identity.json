@@ -1,0 +1,1466 @@
+{
+  "openapi": "3.0.0",
+  "paths": {
+    "/health": {
+      "get": {
+        "operationId": "HealthController_check",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "The Health Check is successful",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "status": {
+                      "type": "string",
+                      "example": "ok"
+                    },
+                    "info": {
+                      "type": "object",
+                      "example": {
+                        "database": {
+                          "status": "up"
+                        }
+                      },
+                      "additionalProperties": {
+                        "type": "object",
+                        "required": ["status"],
+                        "properties": {
+                          "status": {
+                            "type": "string"
+                          }
+                        },
+                        "additionalProperties": true
+                      },
+                      "nullable": true
+                    },
+                    "error": {
+                      "type": "object",
+                      "example": {},
+                      "additionalProperties": {
+                        "type": "object",
+                        "required": ["status"],
+                        "properties": {
+                          "status": {
+                            "type": "string"
+                          }
+                        },
+                        "additionalProperties": true
+                      },
+                      "nullable": true
+                    },
+                    "details": {
+                      "type": "object",
+                      "example": {
+                        "database": {
+                          "status": "up"
+                        }
+                      },
+                      "additionalProperties": {
+                        "type": "object",
+                        "required": ["status"],
+                        "properties": {
+                          "status": {
+                            "type": "string"
+                          }
+                        },
+                        "additionalProperties": true
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "The Health Check is not successful",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "status": {
+                      "type": "string",
+                      "example": "error"
+                    },
+                    "info": {
+                      "type": "object",
+                      "example": {
+                        "database": {
+                          "status": "up"
+                        }
+                      },
+                      "additionalProperties": {
+                        "type": "object",
+                        "required": ["status"],
+                        "properties": {
+                          "status": {
+                            "type": "string"
+                          }
+                        },
+                        "additionalProperties": true
+                      },
+                      "nullable": true
+                    },
+                    "error": {
+                      "type": "object",
+                      "example": {
+                        "redis": {
+                          "status": "down",
+                          "message": "Could not connect"
+                        }
+                      },
+                      "additionalProperties": {
+                        "type": "object",
+                        "required": ["status"],
+                        "properties": {
+                          "status": {
+                            "type": "string"
+                          }
+                        },
+                        "additionalProperties": true
+                      },
+                      "nullable": true
+                    },
+                    "details": {
+                      "type": "object",
+                      "example": {
+                        "database": {
+                          "status": "up"
+                        },
+                        "redis": {
+                          "status": "down",
+                          "message": "Could not connect"
+                        }
+                      },
+                      "additionalProperties": {
+                        "type": "object",
+                        "required": ["status"],
+                        "properties": {
+                          "status": {
+                            "type": "string"
+                          }
+                        },
+                        "additionalProperties": true
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "tags": ["Health"]
+      }
+    },
+    "/.well-known/jwks.json": {
+      "get": {
+        "operationId": "JwksController_getJwks",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": ["Jwks"]
+      }
+    },
+    "/auth/register": {
+      "post": {
+        "operationId": "AuthController_register",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RegisterDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": ""
+          },
+          "409": {
+            "description": "EMAIL_EXISTS: email đã có tài khoản"
+          }
+        },
+        "tags": ["Auth"]
+      }
+    },
+    "/auth/login": {
+      "post": {
+        "operationId": "AuthController_login",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LoginDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": ""
+          },
+          "401": {
+            "description": "INVALID_CREDENTIALS: sai email hoặc mật khẩu"
+          },
+          "429": {
+            "description": "LOGIN_LOCKED: sai nhiều lần, chờ theo header Retry-After"
+          }
+        },
+        "tags": ["Auth"]
+      }
+    },
+    "/auth/refresh": {
+      "post": {
+        "operationId": "AuthController_refresh",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RefreshDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": ["Auth"]
+      }
+    },
+    "/auth/logout": {
+      "post": {
+        "operationId": "AuthController_logout",
+        "parameters": [],
+        "responses": {
+          "204": {
+            "description": ""
+          }
+        },
+        "tags": ["Auth"]
+      }
+    },
+    "/admin/auth/login": {
+      "post": {
+        "operationId": "AdminAuthController_login",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LoginDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": ["AdminAuth"]
+      }
+    },
+    "/admin/auth/refresh": {
+      "post": {
+        "operationId": "AdminAuthController_refresh",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": ["AdminAuth"]
+      }
+    },
+    "/admin/auth/logout": {
+      "post": {
+        "operationId": "AdminAuthController_logout",
+        "parameters": [],
+        "responses": {
+          "204": {
+            "description": ""
+          }
+        },
+        "tags": ["AdminAuth"]
+      }
+    },
+    "/me": {
+      "get": {
+        "operationId": "MeController_getMyProfile",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          }
+        },
+        "tags": ["Me"]
+      },
+      "patch": {
+        "operationId": "MeController_updateMyProfile",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateMeDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          }
+        },
+        "tags": ["Me"]
+      },
+      "delete": {
+        "operationId": "MeController_deleteMyAccount",
+        "parameters": [],
+        "responses": {
+          "204": {
+            "description": ""
+          }
+        },
+        "tags": ["Me"]
+      }
+    },
+    "/me/avatar/signature": {
+      "post": {
+        "operationId": "MeController_signAvatarUpload",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          }
+        },
+        "tags": ["Me"]
+      }
+    },
+    "/admin/me": {
+      "get": {
+        "operationId": "AdminMeController_getMyProfile",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          }
+        },
+        "tags": ["AdminMe"]
+      }
+    },
+    "/admin/users": {
+      "get": {
+        "operationId": "AdminUsersController_listUsers",
+        "parameters": [
+          {
+            "name": "page",
+            "required": false,
+            "in": "query",
+            "description": "Trang, từ 1 (mặc định 1, tối đa 10000)",
+            "schema": {
+              "minimum": 1,
+              "maximum": 10000,
+              "type": "number"
+            }
+          },
+          {
+            "name": "limit",
+            "required": false,
+            "in": "query",
+            "description": "Số dòng mỗi trang, 1–100 (mặc định 20)",
+            "schema": {
+              "minimum": 1,
+              "maximum": 100,
+              "type": "number"
+            }
+          },
+          {
+            "name": "search",
+            "required": false,
+            "in": "query",
+            "description": "Tìm trong email hoặc tên, không phân biệt hoa thường",
+            "schema": {
+              "minLength": 1,
+              "maxLength": 254,
+              "type": "string"
+            }
+          },
+          {
+            "name": "status",
+            "required": false,
+            "in": "query",
+            "description": "Lọc theo trạng thái: ACTIVE hoặc LOCKED",
+            "schema": {
+              "type": "string",
+              "enum": ["ACTIVE", "LOCKED"]
+            }
+          },
+          {
+            "name": "include_deleted",
+            "required": false,
+            "in": "query",
+            "description": "true thì lấy cả fan đã xóa mềm",
+            "schema": {
+              "type": "boolean"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": ["AdminUsers"]
+      },
+      "post": {
+        "operationId": "AdminUsersController_createUser",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateUserDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": ""
+          }
+        },
+        "tags": ["AdminUsers"]
+      }
+    },
+    "/admin/users/{id}": {
+      "get": {
+        "operationId": "AdminUsersController_getUser",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "description": "Id fan, dạng us_...",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": ["AdminUsers"]
+      },
+      "patch": {
+        "operationId": "AdminUsersController_updateUser",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "description": "Id fan, dạng us_...",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateUserDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": ["AdminUsers"]
+      },
+      "delete": {
+        "operationId": "AdminUsersController_deleteUser",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "description": "Id fan, dạng us_...",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": ""
+          }
+        },
+        "tags": ["AdminUsers"]
+      }
+    },
+    "/admin/users/{id}/restore": {
+      "post": {
+        "operationId": "AdminUsersController_restoreUser",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "description": "Id fan, dạng us_...",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": ["AdminUsers"]
+      }
+    },
+    "/admin/admins": {
+      "get": {
+        "operationId": "AdminAccountsController_listAdmins",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": ["AdminAccounts"]
+      },
+      "post": {
+        "operationId": "AdminAccountsController_createAdmin",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateAdminDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": ""
+          }
+        },
+        "tags": ["AdminAccounts"]
+      }
+    },
+    "/admin/admins/{id}": {
+      "patch": {
+        "operationId": "AdminAccountsController_updateAdmin",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "description": "Id admin, dạng ad_...",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateAdminDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": ["AdminAccounts"]
+      }
+    },
+    "/admin/roles": {
+      "get": {
+        "operationId": "AdminRolesController_listRoles",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": ["AdminRoles"]
+      },
+      "post": {
+        "operationId": "AdminRolesController_createRole",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateRoleDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": ""
+          }
+        },
+        "tags": ["AdminRoles"]
+      }
+    },
+    "/admin/roles/{id}": {
+      "patch": {
+        "operationId": "AdminRolesController_renameRole",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "description": "Id vai trò (số)",
+            "schema": {
+              "type": "number"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateRoleDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": ["AdminRoles"]
+      },
+      "delete": {
+        "operationId": "AdminRolesController_deleteRole",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "description": "Id vai trò (số)",
+            "schema": {
+              "type": "number"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": ""
+          }
+        },
+        "tags": ["AdminRoles"]
+      }
+    },
+    "/admin/roles/{id}/permissions": {
+      "put": {
+        "operationId": "AdminRolesController_setRolePermissions",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "description": "Id vai trò (số)",
+            "schema": {
+              "type": "number"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SetRolePermissionsDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": ["AdminRoles"]
+      }
+    },
+    "/admin/permissions": {
+      "get": {
+        "operationId": "AdminPermissionsController_listPermissions",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": ["AdminPermissions"]
+      }
+    },
+    "/admin/missions": {
+      "get": {
+        "operationId": "AdminMissionsController_listMissions",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": ["AdminMissions"]
+      },
+      "post": {
+        "operationId": "AdminMissionsController_createMission",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SaveMissionDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": ""
+          }
+        },
+        "tags": ["AdminMissions"]
+      }
+    },
+    "/admin/missions/{id}": {
+      "patch": {
+        "operationId": "AdminMissionsController_updateMission",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "number"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SaveMissionDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": ["AdminMissions"]
+      },
+      "delete": {
+        "operationId": "AdminMissionsController_deleteMission",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "number"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": ""
+          }
+        },
+        "tags": ["AdminMissions"]
+      }
+    },
+    "/admin/users/{id}/wallet": {
+      "get": {
+        "operationId": "AdminUserWalletController_getWallet",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": ["AdminUserWallet"]
+      }
+    },
+    "/me/missions": {
+      "get": {
+        "operationId": "MeMissionsController_listMyMissions",
+        "parameters": [
+          {
+            "name": "period",
+            "required": false,
+            "in": "query",
+            "description": "DAILY (mặc định) hoặc WEEKLY",
+            "schema": {
+              "type": "string",
+              "enum": ["DAILY", "WEEKLY"]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": ["MeMissions"]
+      }
+    },
+    "/me/missions/{code}/progress": {
+      "post": {
+        "operationId": "MeMissionsController_reportProgress",
+        "parameters": [
+          {
+            "name": "code",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MissionProgressDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": ""
+          }
+        },
+        "tags": ["MeMissions"]
+      }
+    },
+    "/me/missions/{code}/claim": {
+      "post": {
+        "operationId": "MeMissionsController_claimMission",
+        "parameters": [
+          {
+            "name": "code",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": ""
+          }
+        },
+        "tags": ["MeMissions"]
+      }
+    },
+    "/me/wallet": {
+      "get": {
+        "operationId": "MeMissionsController_getWallet",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": ["MeMissions"]
+      }
+    },
+    "/me/streak": {
+      "get": {
+        "operationId": "MeMissionsController_getStreak",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": ["MeMissions"]
+      }
+    },
+    "/me/streak/claim": {
+      "post": {
+        "operationId": "MeMissionsController_claimStreak",
+        "parameters": [],
+        "responses": {
+          "201": {
+            "description": ""
+          }
+        },
+        "tags": ["MeMissions"]
+      }
+    },
+    "/public/rewards": {
+      "get": {
+        "operationId": "RewardsController_listRewards",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": ["Rewards"]
+      }
+    },
+    "/me/rewards/{id}/redeem": {
+      "post": {
+        "operationId": "RewardsController_redeem",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "number"
+            }
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": ""
+          }
+        },
+        "tags": ["Rewards"]
+      }
+    },
+    "/me/redemptions": {
+      "get": {
+        "operationId": "RewardsController_listMyRedemptions",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": ["Rewards"]
+      }
+    },
+    "/admin/redemptions": {
+      "get": {
+        "operationId": "AdminRedemptionsController_listRedemptions",
+        "parameters": [
+          {
+            "name": "code",
+            "required": false,
+            "in": "query",
+            "description": "Mã đổi quà fan đưa, vd. GQ-7KM2XPQA (không phân biệt hoa thường)",
+            "schema": {
+              "minLength": 1,
+              "maxLength": 20,
+              "type": "string"
+            }
+          },
+          {
+            "name": "page",
+            "required": false,
+            "in": "query",
+            "description": "Trang, từ 1 (mặc định 1, tối đa 10000)",
+            "schema": {
+              "minimum": 1,
+              "maximum": 10000,
+              "type": "number"
+            }
+          },
+          {
+            "name": "limit",
+            "required": false,
+            "in": "query",
+            "description": "Số dòng mỗi trang, 1–100 (mặc định 20)",
+            "schema": {
+              "minimum": 1,
+              "maximum": 100,
+              "type": "number"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": ["AdminRedemptions"]
+      }
+    },
+    "/admin/redemptions/{code}/deliver": {
+      "post": {
+        "operationId": "AdminRedemptionsController_deliver",
+        "parameters": [
+          {
+            "name": "code",
+            "required": true,
+            "in": "path",
+            "description": "Mã đổi quà, dạng GQ-XXXXXXXX",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": ["AdminRedemptions"]
+      }
+    }
+  },
+  "info": {
+    "title": "ViJJ identity API",
+    "description": "",
+    "version": "1.0.0",
+    "contact": {}
+  },
+  "tags": [],
+  "servers": [
+    {
+      "url": "/api/identity"
+    }
+  ],
+  "components": {
+    "securitySchemes": {
+      "bearer": {
+        "scheme": "bearer",
+        "bearerFormat": "JWT",
+        "type": "http"
+      }
+    },
+    "schemas": {
+      "RegisterDto": {
+        "type": "object",
+        "properties": {
+          "email": {
+            "type": "string",
+            "description": "Email đăng nhập, tối đa 254 ký tự",
+            "example": "user3@gmail.com",
+            "maxLength": 254,
+            "format": "email"
+          },
+          "password": {
+            "type": "string",
+            "description": "Mật khẩu, ít nhất 8 ký tự, tối đa 72 byte",
+            "example": "12345678",
+            "minLength": 8
+          },
+          "full_name": {
+            "type": "string",
+            "description": "Họ tên, 1–100 ký tự",
+            "example": "Nguyễn Văn A",
+            "minLength": 1,
+            "maxLength": 100
+          },
+          "phone": {
+            "type": "string",
+            "description": "Số điện thoại, không bắt buộc: 8–15 chữ số, có thể có dấu + ở đầu",
+            "example": "0912345678",
+            "pattern": "^\\+?[0-9]{8,15}$"
+          }
+        },
+        "required": ["email", "password", "full_name"]
+      },
+      "LoginDto": {
+        "type": "object",
+        "properties": {
+          "email": {
+            "type": "string",
+            "description": "Email đã đăng ký",
+            "example": "user@gmail.com",
+            "maxLength": 254,
+            "format": "email"
+          },
+          "password": {
+            "type": "string",
+            "description": "Mật khẩu",
+            "example": "12345678",
+            "minLength": 1,
+            "maxLength": 200
+          }
+        },
+        "required": ["email", "password"]
+      },
+      "RefreshDto": {
+        "type": "object",
+        "properties": {
+          "refresh_token": {
+            "type": "string",
+            "description": "refresh_token lấy từ response của POST /auth/login hoặc POST /auth/refresh",
+            "minLength": 1,
+            "maxLength": 200
+          }
+        },
+        "required": ["refresh_token"]
+      },
+      "UpdateMeDto": {
+        "type": "object",
+        "properties": {
+          "full_name": {
+            "type": "string",
+            "description": "Họ tên mới, 1–100 ký tự",
+            "example": "Nguyễn Văn B",
+            "minLength": 1,
+            "maxLength": 100
+          },
+          "phone": {
+            "type": "string",
+            "description": "Số điện thoại mới: 8–15 chữ số, có thể có dấu + ở đầu",
+            "example": "0987654321",
+            "pattern": "^\\+?[0-9]{8,15}$"
+          },
+          "avatar_url": {
+            "type": "string",
+            "nullable": true,
+            "description": "secure_url Cloudinary trả sau khi tải ảnh bằng chữ ký của POST /me/avatar/signature; null là xóa ảnh",
+            "example": "https://res.cloudinary.com/demo/image/upload/v1700000000/vimma/users/avatar/us_1.jpg",
+            "maxLength": 500
+          }
+        }
+      },
+      "CreateUserDto": {
+        "type": "object",
+        "properties": {
+          "email": {
+            "type": "string",
+            "description": "Email đăng nhập, tối đa 254 ký tự",
+            "example": "user3@gmail.com",
+            "maxLength": 254,
+            "format": "email"
+          },
+          "password": {
+            "type": "string",
+            "description": "Mật khẩu, ít nhất 8 ký tự, tối đa 72 byte",
+            "example": "12345678",
+            "minLength": 8
+          },
+          "full_name": {
+            "type": "string",
+            "description": "Họ tên, 1–100 ký tự",
+            "example": "Nguyễn Văn A",
+            "minLength": 1,
+            "maxLength": 100
+          },
+          "phone": {
+            "type": "string",
+            "description": "Số điện thoại, không bắt buộc: 8–15 chữ số, có thể có dấu + ở đầu",
+            "example": "0912345678",
+            "pattern": "^\\+?[0-9]{8,15}$"
+          }
+        },
+        "required": ["email", "password", "full_name"]
+      },
+      "UpdateUserDto": {
+        "type": "object",
+        "properties": {
+          "full_name": {
+            "type": "string",
+            "description": "Họ tên mới, 1–100 ký tự",
+            "example": "Nguyễn Văn B",
+            "minLength": 1,
+            "maxLength": 100
+          },
+          "phone": {
+            "type": "string",
+            "description": "Số điện thoại mới: 8–15 chữ số, có thể có dấu + ở đầu",
+            "example": "0987654321",
+            "pattern": "^\\+?[0-9]{8,15}$"
+          },
+          "status": {
+            "type": "string",
+            "description": "Trạng thái mới: ACTIVE (mở khóa) hoặc LOCKED (khóa)",
+            "enum": ["ACTIVE", "LOCKED"]
+          }
+        }
+      },
+      "CreateAdminDto": {
+        "type": "object",
+        "properties": {
+          "email": {
+            "type": "string",
+            "description": "Email đăng nhập, tối đa 254 ký tự",
+            "example": "rbac.staff@gmail.com",
+            "maxLength": 254,
+            "format": "email"
+          },
+          "password": {
+            "type": "string",
+            "description": "Mật khẩu tạm, ít nhất 8 ký tự, tối đa 72 byte",
+            "example": "12345678",
+            "minLength": 8
+          },
+          "full_name": {
+            "type": "string",
+            "description": "Họ tên, 1–100 ký tự",
+            "example": "Nhân viên cân",
+            "minLength": 1,
+            "maxLength": 100
+          },
+          "role_id": {
+            "type": "number",
+            "description": "Id role gán cho tài khoản; không nhận role SUPER_ADMIN",
+            "example": 2,
+            "minimum": 1,
+            "maximum": 2147483647
+          }
+        },
+        "required": ["email", "password", "full_name", "role_id"]
+      },
+      "UpdateAdminDto": {
+        "type": "object",
+        "properties": {
+          "role_id": {
+            "type": "number",
+            "description": "Id role mới gán cho tài khoản; không nhận role SUPER_ADMIN",
+            "example": 2,
+            "minimum": 1,
+            "maximum": 2147483647
+          },
+          "status": {
+            "type": "string",
+            "description": "ACTIVE hoặc LOCKED; LOCKED thì không đăng nhập, không làm mới token được",
+            "enum": ["ACTIVE", "LOCKED"]
+          }
+        }
+      },
+      "CreateRoleDto": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "string",
+            "description": "Mã role, không đổi được sau khi tạo",
+            "example": "CAN_DO",
+            "minLength": 2,
+            "maxLength": 32,
+            "pattern": "^[A-Z][A-Z0-9_]*$"
+          },
+          "name": {
+            "type": "string",
+            "description": "Tên hiển thị của role, 1–100 ký tự",
+            "example": "Nhân viên cân",
+            "minLength": 1,
+            "maxLength": 100
+          }
+        },
+        "required": ["code", "name"]
+      },
+      "UpdateRoleDto": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "description": "Tên hiển thị mới của role, 1–100 ký tự",
+            "example": "Nhân viên cân",
+            "minLength": 1,
+            "maxLength": 100
+          }
+        },
+        "required": ["name"]
+      },
+      "SetRolePermissionsDto": {
+        "type": "object",
+        "properties": {
+          "permission_ids": {
+            "description": "Id mọi quyền của role sau khi lưu (thay toàn bộ); thiếu quyền phụ thuộc thì 400",
+            "example": [1, 2],
+            "uniqueItems": true,
+            "maxItems": 500,
+            "type": "array",
+            "items": {
+              "type": "number",
+              "maximum": 2147483647,
+              "minimum": 1
+            }
+          }
+        },
+        "required": ["permission_ids"]
+      },
+      "SaveMissionDto": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "string",
+            "description": "Mã nhiệm vụ app dùng, chữ hoa, số, gạch dưới",
+            "example": "WATCH_VIDEO_3",
+            "pattern": "^[A-Z0-9_]{2,50}$"
+          },
+          "title": {
+            "type": "string",
+            "description": "Tên hiển thị",
+            "example": "Xem 3 video",
+            "minLength": 1,
+            "maxLength": 100
+          },
+          "icon": {
+            "type": "string",
+            "description": "Tên icon của app",
+            "example": "play-circle",
+            "minLength": 1,
+            "maxLength": 50
+          },
+          "reward": {
+            "type": "number",
+            "description": "Số Xu thưởng",
+            "example": 20,
+            "minimum": 1,
+            "maximum": 100000
+          },
+          "target": {
+            "type": "number",
+            "description": "Số lần phải làm trong kỳ",
+            "example": 3,
+            "minimum": 1,
+            "maximum": 1000
+          },
+          "period": {
+            "description": "Kỳ: DAILY hoặc WEEKLY",
+            "enum": ["DAILY", "WEEKLY"],
+            "type": "string"
+          },
+          "action": {
+            "description": "Việc phải làm",
+            "enum": [
+              "LOGIN",
+              "WATCH_VIDEO",
+              "WATCH_LIVE",
+              "READ_RULES",
+              "VIEW_ATHLETE",
+              "BUY_PRODUCT"
+            ],
+            "type": "string"
+          },
+          "tracking": {
+            "description": "CLIENT = app báo tiến độ, SYSTEM = server tự cộng",
+            "enum": ["CLIENT", "SYSTEM"],
+            "type": "string"
+          },
+          "display_order": {
+            "type": "number",
+            "description": "Thứ tự hiển thị, nhỏ trước",
+            "example": 1,
+            "minimum": 0,
+            "maximum": 999
+          },
+          "is_active": {
+            "type": "boolean",
+            "description": "Đang bật"
+          }
+        },
+        "required": [
+          "code",
+          "title",
+          "icon",
+          "reward",
+          "target",
+          "period",
+          "action",
+          "tracking",
+          "display_order",
+          "is_active"
+        ]
+      },
+      "MissionProgressDto": {
+        "type": "object",
+        "properties": {
+          "ref": {
+            "type": "string",
+            "description": "Id thứ vừa làm, 1–64 ký tự chữ, số, - _ : .",
+            "example": "video_6650f1c2",
+            "pattern": "^[A-Za-z0-9_.:-]{1,64}$"
+          }
+        },
+        "required": ["ref"]
+      }
+    }
+  },
+  "security": [
+    {
+      "bearer": []
+    }
+  ]
+}

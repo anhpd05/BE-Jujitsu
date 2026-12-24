@@ -1,0 +1,1906 @@
+{
+  "openapi": "3.0.0",
+  "paths": {
+    "/health": {
+      "get": {
+        "operationId": "HealthController_check",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "The Health Check is successful",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "status": {
+                      "type": "string",
+                      "example": "ok"
+                    },
+                    "info": {
+                      "type": "object",
+                      "example": {
+                        "database": {
+                          "status": "up"
+                        }
+                      },
+                      "additionalProperties": {
+                        "type": "object",
+                        "required": ["status"],
+                        "properties": {
+                          "status": {
+                            "type": "string"
+                          }
+                        },
+                        "additionalProperties": true
+                      },
+                      "nullable": true
+                    },
+                    "error": {
+                      "type": "object",
+                      "example": {},
+                      "additionalProperties": {
+                        "type": "object",
+                        "required": ["status"],
+                        "properties": {
+                          "status": {
+                            "type": "string"
+                          }
+                        },
+                        "additionalProperties": true
+                      },
+                      "nullable": true
+                    },
+                    "details": {
+                      "type": "object",
+                      "example": {
+                        "database": {
+                          "status": "up"
+                        }
+                      },
+                      "additionalProperties": {
+                        "type": "object",
+                        "required": ["status"],
+                        "properties": {
+                          "status": {
+                            "type": "string"
+                          }
+                        },
+                        "additionalProperties": true
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "The Health Check is not successful",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "status": {
+                      "type": "string",
+                      "example": "error"
+                    },
+                    "info": {
+                      "type": "object",
+                      "example": {
+                        "database": {
+                          "status": "up"
+                        }
+                      },
+                      "additionalProperties": {
+                        "type": "object",
+                        "required": ["status"],
+                        "properties": {
+                          "status": {
+                            "type": "string"
+                          }
+                        },
+                        "additionalProperties": true
+                      },
+                      "nullable": true
+                    },
+                    "error": {
+                      "type": "object",
+                      "example": {
+                        "redis": {
+                          "status": "down",
+                          "message": "Could not connect"
+                        }
+                      },
+                      "additionalProperties": {
+                        "type": "object",
+                        "required": ["status"],
+                        "properties": {
+                          "status": {
+                            "type": "string"
+                          }
+                        },
+                        "additionalProperties": true
+                      },
+                      "nullable": true
+                    },
+                    "details": {
+                      "type": "object",
+                      "example": {
+                        "database": {
+                          "status": "up"
+                        },
+                        "redis": {
+                          "status": "down",
+                          "message": "Could not connect"
+                        }
+                      },
+                      "additionalProperties": {
+                        "type": "object",
+                        "required": ["status"],
+                        "properties": {
+                          "status": {
+                            "type": "string"
+                          }
+                        },
+                        "additionalProperties": true
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "tags": ["Health"]
+      }
+    },
+    "/public/products": {
+      "get": {
+        "operationId": "PublicProductsController_listProducts",
+        "parameters": [
+          {
+            "name": "search",
+            "required": false,
+            "in": "query",
+            "description": "Tìm trong tên sản phẩm, không phân biệt hoa thường",
+            "schema": {
+              "minLength": 1,
+              "maxLength": 255,
+              "type": "string"
+            }
+          },
+          {
+            "name": "tag",
+            "required": false,
+            "in": "query",
+            "description": "Chỉ lấy sản phẩm có nhãn này",
+            "schema": {
+              "type": "string",
+              "enum": ["HOT", "POPULAR", "NEW"]
+            }
+          },
+          {
+            "name": "is_active",
+            "required": false,
+            "in": "query",
+            "description": "(admin) true chỉ lấy sản phẩm đang bán, false chỉ lấy sản phẩm ngừng bán",
+            "schema": {
+              "type": "boolean"
+            }
+          },
+          {
+            "name": "page",
+            "required": false,
+            "in": "query",
+            "description": "Trang, từ 1 (mặc định 1, tối đa 10000)",
+            "schema": {
+              "minimum": 1,
+              "maximum": 10000,
+              "type": "number"
+            }
+          },
+          {
+            "name": "limit",
+            "required": false,
+            "in": "query",
+            "description": "Số dòng mỗi trang, 1–100 (mặc định 20)",
+            "schema": {
+              "minimum": 1,
+              "maximum": 100,
+              "type": "number"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": ["PublicProducts"]
+      }
+    },
+    "/public/products/{id}": {
+      "get": {
+        "operationId": "PublicProductsController_getProduct",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "number"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": ["PublicProducts"]
+      }
+    },
+    "/admin/products": {
+      "get": {
+        "operationId": "AdminProductsController_listProducts",
+        "parameters": [
+          {
+            "name": "search",
+            "required": false,
+            "in": "query",
+            "description": "Tìm trong tên sản phẩm, không phân biệt hoa thường",
+            "schema": {
+              "minLength": 1,
+              "maxLength": 255,
+              "type": "string"
+            }
+          },
+          {
+            "name": "tag",
+            "required": false,
+            "in": "query",
+            "description": "Chỉ lấy sản phẩm có nhãn này",
+            "schema": {
+              "type": "string",
+              "enum": ["HOT", "POPULAR", "NEW"]
+            }
+          },
+          {
+            "name": "is_active",
+            "required": false,
+            "in": "query",
+            "description": "(admin) true chỉ lấy sản phẩm đang bán, false chỉ lấy sản phẩm ngừng bán",
+            "schema": {
+              "type": "boolean"
+            }
+          },
+          {
+            "name": "page",
+            "required": false,
+            "in": "query",
+            "description": "Trang, từ 1 (mặc định 1, tối đa 10000)",
+            "schema": {
+              "minimum": 1,
+              "maximum": 10000,
+              "type": "number"
+            }
+          },
+          {
+            "name": "limit",
+            "required": false,
+            "in": "query",
+            "description": "Số dòng mỗi trang, 1–100 (mặc định 20)",
+            "schema": {
+              "minimum": 1,
+              "maximum": 100,
+              "type": "number"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": ["AdminProducts"]
+      },
+      "post": {
+        "operationId": "AdminProductsController_createProduct",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateProductDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": ""
+          }
+        },
+        "tags": ["AdminProducts"]
+      }
+    },
+    "/admin/products/{id}": {
+      "get": {
+        "operationId": "AdminProductsController_getProduct",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "number"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": ["AdminProducts"]
+      },
+      "patch": {
+        "operationId": "AdminProductsController_updateProduct",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "number"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateProductDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": ["AdminProducts"]
+      },
+      "delete": {
+        "operationId": "AdminProductsController_deleteProduct",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "number"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": ""
+          }
+        },
+        "tags": ["AdminProducts"]
+      }
+    },
+    "/admin/products/{id}/variants": {
+      "post": {
+        "operationId": "AdminProductsController_addVariant",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "number"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/VariantInputDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": ""
+          }
+        },
+        "tags": ["AdminProducts"]
+      }
+    },
+    "/admin/variants/{id}": {
+      "patch": {
+        "operationId": "AdminVariantsController_updateVariant",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "number"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateVariantDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": ["AdminVariants"]
+      },
+      "delete": {
+        "operationId": "AdminVariantsController_deleteVariant",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "number"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": ["AdminVariants"]
+      }
+    },
+    "/me/cart": {
+      "get": {
+        "operationId": "CartController_getCart",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": ["Cart"]
+      },
+      "delete": {
+        "operationId": "CartController_clearCart",
+        "parameters": [],
+        "responses": {
+          "204": {
+            "description": ""
+          }
+        },
+        "tags": ["Cart"]
+      }
+    },
+    "/me/cart/items/{variantId}": {
+      "put": {
+        "operationId": "CartController_setItemQuantity",
+        "parameters": [
+          {
+            "name": "variantId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "number"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SetCartItemDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": ["Cart"]
+      }
+    },
+    "/me/orders": {
+      "post": {
+        "operationId": "MyOrdersController_createOrder",
+        "parameters": [
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "description": "8–64 ký tự [A-Za-z0-9_-]; gửi lại cùng key thì trả đơn cũ",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateOrderDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": ""
+          },
+          "400": {
+            "description": "IDEMPOTENCY_KEY_REQUIRED (thiếu/sai header) hoặc CART_EMPTY (giỏ trống)"
+          },
+          "409": {
+            "description": "OUT_OF_STOCK hoặc VARIANT_NOT_FOR_SALE: món hết hàng hoặc ngừng bán"
+          }
+        },
+        "tags": ["MyOrders"]
+      },
+      "get": {
+        "operationId": "MyOrdersController_listMyOrders",
+        "parameters": [
+          {
+            "name": "page",
+            "required": false,
+            "in": "query",
+            "description": "Trang, từ 1 (mặc định 1, tối đa 10000)",
+            "schema": {
+              "minimum": 1,
+              "maximum": 10000,
+              "type": "number"
+            }
+          },
+          {
+            "name": "limit",
+            "required": false,
+            "in": "query",
+            "description": "Số dòng mỗi trang, 1–100 (mặc định 20)",
+            "schema": {
+              "minimum": 1,
+              "maximum": 100,
+              "type": "number"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": ["MyOrders"]
+      }
+    },
+    "/me/orders/{code}": {
+      "get": {
+        "operationId": "MyOrdersController_getMyOrder",
+        "parameters": [
+          {
+            "name": "code",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": ["MyOrders"]
+      }
+    },
+    "/me/orders/{code}/cancel": {
+      "post": {
+        "operationId": "MyOrdersController_cancelMyOrder",
+        "parameters": [
+          {
+            "name": "code",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OrderNoteDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": ["MyOrders"]
+      }
+    },
+    "/me/orders/{code}/complete": {
+      "post": {
+        "operationId": "MyOrdersController_completeMyOrder",
+        "parameters": [
+          {
+            "name": "code",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": ["MyOrders"]
+      }
+    },
+    "/admin/orders": {
+      "get": {
+        "operationId": "AdminOrdersController_listOrders",
+        "parameters": [
+          {
+            "name": "status",
+            "required": false,
+            "in": "query",
+            "description": "Chỉ lấy đơn ở trạng thái này",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "PENDING_PAYMENT",
+                "PAID",
+                "APPROVED",
+                "SHIPPING",
+                "DELIVERED",
+                "COMPLETED",
+                "CANCELLED",
+                "REFUND_PENDING",
+                "REFUNDED"
+              ]
+            }
+          },
+          {
+            "name": "search",
+            "required": false,
+            "in": "query",
+            "description": "Tìm trong mã đơn, tên hoặc số điện thoại người nhận, không phân biệt hoa thường",
+            "schema": {
+              "minLength": 1,
+              "maxLength": 255,
+              "type": "string"
+            }
+          },
+          {
+            "name": "page",
+            "required": false,
+            "in": "query",
+            "description": "Trang, từ 1 (mặc định 1, tối đa 10000)",
+            "schema": {
+              "minimum": 1,
+              "maximum": 10000,
+              "type": "number"
+            }
+          },
+          {
+            "name": "limit",
+            "required": false,
+            "in": "query",
+            "description": "Số dòng mỗi trang, 1–100 (mặc định 20)",
+            "schema": {
+              "minimum": 1,
+              "maximum": 100,
+              "type": "number"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": ["AdminOrders"]
+      }
+    },
+    "/admin/orders/{code}": {
+      "get": {
+        "operationId": "AdminOrdersController_getOrder",
+        "parameters": [
+          {
+            "name": "code",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": ["AdminOrders"]
+      }
+    },
+    "/admin/orders/{code}/approve": {
+      "post": {
+        "operationId": "AdminOrdersController_approveOrder",
+        "parameters": [
+          {
+            "name": "code",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": ["AdminOrders"]
+      }
+    },
+    "/admin/orders/{code}/ship": {
+      "post": {
+        "operationId": "AdminOrdersController_shipOrder",
+        "parameters": [
+          {
+            "name": "code",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OrderNoteDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": ["AdminOrders"]
+      }
+    },
+    "/admin/orders/{code}/deliver": {
+      "post": {
+        "operationId": "AdminOrdersController_deliverOrder",
+        "parameters": [
+          {
+            "name": "code",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": ["AdminOrders"]
+      }
+    },
+    "/admin/orders/{code}/complete": {
+      "post": {
+        "operationId": "AdminOrdersController_completeOrder",
+        "parameters": [
+          {
+            "name": "code",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": ["AdminOrders"]
+      }
+    },
+    "/admin/orders/{code}/cancel": {
+      "post": {
+        "operationId": "AdminOrdersController_cancelOrder",
+        "parameters": [
+          {
+            "name": "code",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OrderNoteDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": ["AdminOrders"]
+      }
+    },
+    "/admin/orders/{code}/refund": {
+      "post": {
+        "operationId": "AdminOrdersController_confirmRefund",
+        "parameters": [
+          {
+            "name": "code",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OrderNoteDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": ["AdminOrders"]
+      }
+    },
+    "/public/ticket-sessions": {
+      "get": {
+        "operationId": "PublicTicketSessionsController_listSessions",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": ["PublicTicketSessions"]
+      }
+    },
+    "/me/ticket-orders": {
+      "post": {
+        "operationId": "MyTicketOrdersController_createOrder",
+        "parameters": [
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "description": "8–64 ký tự [A-Za-z0-9_-]; gửi lại cùng key thì trả đơn cũ",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateTicketOrderDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": ""
+          },
+          "400": {
+            "description": "IDEMPOTENCY_KEY_REQUIRED hoặc TICKET_SELECTION_INVALID"
+          },
+          "409": {
+            "description": "SEAT_TAKEN, TICKET_SOLD_OUT, TICKET_NOT_ON_SALE, hoặc TICKET_ORDER_PENDING (đang có đơn vé chờ thanh toán)"
+          }
+        },
+        "tags": ["MyTicketOrders"]
+      },
+      "get": {
+        "operationId": "MyTicketOrdersController_listMyOrders",
+        "parameters": [
+          {
+            "name": "page",
+            "required": false,
+            "in": "query",
+            "description": "Trang, từ 1 (mặc định 1, tối đa 10000)",
+            "schema": {
+              "minimum": 1,
+              "maximum": 10000,
+              "type": "number"
+            }
+          },
+          {
+            "name": "limit",
+            "required": false,
+            "in": "query",
+            "description": "Số dòng mỗi trang, 1–100 (mặc định 20)",
+            "schema": {
+              "minimum": 1,
+              "maximum": 100,
+              "type": "number"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": ["MyTicketOrders"]
+      }
+    },
+    "/me/ticket-orders/{code}": {
+      "get": {
+        "operationId": "MyTicketOrdersController_getMyOrder",
+        "parameters": [
+          {
+            "name": "code",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": ["MyTicketOrders"]
+      }
+    },
+    "/me/ticket-orders/{code}/cancel": {
+      "post": {
+        "operationId": "MyTicketOrdersController_cancelMyOrder",
+        "parameters": [
+          {
+            "name": "code",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": ["MyTicketOrders"]
+      }
+    },
+    "/admin/ticket-sessions": {
+      "get": {
+        "operationId": "AdminTicketSessionsController_listSessions",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": ["AdminTicketSessions"]
+      },
+      "post": {
+        "operationId": "AdminTicketSessionsController_createSession",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateTicketSessionDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": ""
+          }
+        },
+        "tags": ["AdminTicketSessions"]
+      }
+    },
+    "/admin/ticket-sessions/{id}": {
+      "patch": {
+        "operationId": "AdminTicketSessionsController_updateSession",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "number"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateTicketSessionDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": ["AdminTicketSessions"]
+      }
+    },
+    "/admin/ticket-orders": {
+      "get": {
+        "operationId": "AdminTicketOrdersController_listOrders",
+        "parameters": [
+          {
+            "name": "status",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "PENDING_PAYMENT",
+                "PAID",
+                "CANCELLED",
+                "REFUND_PENDING",
+                "REFUNDED"
+              ]
+            }
+          },
+          {
+            "name": "search",
+            "required": false,
+            "in": "query",
+            "description": "Tìm trong mã đơn vé",
+            "schema": {
+              "minLength": 1,
+              "maxLength": 50,
+              "type": "string"
+            }
+          },
+          {
+            "name": "page",
+            "required": false,
+            "in": "query",
+            "description": "Trang, từ 1 (mặc định 1, tối đa 10000)",
+            "schema": {
+              "minimum": 1,
+              "maximum": 10000,
+              "type": "number"
+            }
+          },
+          {
+            "name": "limit",
+            "required": false,
+            "in": "query",
+            "description": "Số dòng mỗi trang, 1–100 (mặc định 20)",
+            "schema": {
+              "minimum": 1,
+              "maximum": 100,
+              "type": "number"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": ["AdminTicketOrders"]
+      }
+    },
+    "/admin/ticket-orders/{code}/cancel": {
+      "post": {
+        "operationId": "AdminTicketOrdersController_cancelOrder",
+        "parameters": [
+          {
+            "name": "code",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OrderNoteDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": ["AdminTicketOrders"]
+      }
+    },
+    "/admin/ticket-orders/{code}/refund": {
+      "post": {
+        "operationId": "AdminTicketOrdersController_confirmRefund",
+        "parameters": [
+          {
+            "name": "code",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OrderNoteDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": ["AdminTicketOrders"]
+      }
+    },
+    "/admin/tickets/check-in": {
+      "post": {
+        "operationId": "AdminTicketsController_checkIn",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CheckInTicketDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": ["AdminTickets"]
+      }
+    },
+    "/me/orders/{code}/checkout": {
+      "post": {
+        "operationId": "MyCheckoutController_createCheckout",
+        "parameters": [
+          {
+            "name": "code",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": ["MyCheckout"]
+      }
+    },
+    "/me/ticket-orders/{code}/checkout": {
+      "post": {
+        "operationId": "MyTicketCheckoutController_createCheckout",
+        "parameters": [
+          {
+            "name": "code",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": ["MyTicketCheckout"]
+      }
+    },
+    "/payments/sepay/ipn": {
+      "post": {
+        "operationId": "SepayController_receiveIpn",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": ["Sepay"]
+      }
+    },
+    "/payments/sepay/return/{result}": {
+      "get": {
+        "operationId": "SepayController_showReturnPage",
+        "parameters": [
+          {
+            "name": "result",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "enum": ["error", "success", "cancel"],
+              "type": "string"
+            }
+          },
+          {
+            "name": "order",
+            "required": false,
+            "in": "query",
+            "schema": {}
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        },
+        "tags": ["Sepay"]
+      }
+    },
+    "/payments/sepay/status/{code}": {
+      "get": {
+        "operationId": "SepayController_getStatus",
+        "parameters": [
+          {
+            "name": "code",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": ["Sepay"]
+      }
+    },
+    "/payments/sepay/done": {
+      "get": {
+        "operationId": "SepayController_showDonePage",
+        "parameters": [
+          {
+            "name": "result",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "order",
+            "required": false,
+            "in": "query",
+            "schema": {}
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        },
+        "tags": ["Sepay"]
+      }
+    }
+  },
+  "info": {
+    "title": "ViJJ commerce API",
+    "description": "",
+    "version": "1.0.0",
+    "contact": {}
+  },
+  "tags": [],
+  "servers": [
+    {
+      "url": "/api/commerce"
+    }
+  ],
+  "components": {
+    "securitySchemes": {
+      "bearer": {
+        "scheme": "bearer",
+        "bearerFormat": "JWT",
+        "type": "http"
+      }
+    },
+    "schemas": {
+      "ProductSpecDto": {
+        "type": "object",
+        "properties": {
+          "label": {
+            "type": "string",
+            "description": "Tên thông số",
+            "example": "Chất liệu",
+            "minLength": 1,
+            "maxLength": 100
+          },
+          "value": {
+            "type": "string",
+            "description": "Giá trị",
+            "example": "Cotton 100%",
+            "minLength": 1,
+            "maxLength": 500
+          }
+        },
+        "required": ["label", "value"]
+      },
+      "VariantInputDto": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "description": "Tên biến thể, 1–100 ký tự, không trùng trong cùng sản phẩm (không phân biệt hoa thường)",
+            "example": "M",
+            "minLength": 1,
+            "maxLength": 100
+          },
+          "price": {
+            "type": "number",
+            "description": "Giá bán (VND); không gửi thì bằng default_price của sản phẩm",
+            "example": 450000,
+            "minimum": 0,
+            "maximum": 1000000000
+          },
+          "display_price": {
+            "type": "number",
+            "nullable": true,
+            "description": "Giá gạch ngang hiển thị (VND); null là không giảm giá",
+            "example": 520000,
+            "minimum": 0,
+            "maximum": 1000000000
+          },
+          "stock": {
+            "type": "number",
+            "description": "Tồn kho ban đầu",
+            "example": 20,
+            "minimum": 0,
+            "maximum": 2147483647
+          }
+        },
+        "required": ["name", "stock"]
+      },
+      "CreateProductDto": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "description": "Tên sản phẩm, 1–255 ký tự",
+            "example": "Võ phục Jujitsu trắng",
+            "minLength": 1,
+            "maxLength": 255
+          },
+          "description": {
+            "type": "string",
+            "description": "Mô tả dài hiện ở trang chi tiết"
+          },
+          "specs": {
+            "description": "Bảng thông số kỹ thuật, tối đa 30 dòng",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ProductSpecDto"
+            }
+          },
+          "image_url": {
+            "type": "string",
+            "nullable": true,
+            "description": "Ảnh bìa; null là không có ảnh",
+            "example": "https://example.vn/vo-phuc.jpg",
+            "maxLength": 500
+          },
+          "images": {
+            "description": "Thư viện ảnh, tối đa 10 đường dẫn",
+            "type": "array",
+            "items": {
+              "type": "string",
+              "maxLength": 500
+            }
+          },
+          "default_price": {
+            "type": "number",
+            "description": "Giá mặc định (VND), dùng cho biến thể không gửi giá",
+            "example": 450000,
+            "minimum": 0,
+            "maximum": 1000000000
+          },
+          "display_price": {
+            "type": "number",
+            "nullable": true,
+            "description": "Giá gạch ngang hiển thị (VND); null là không giảm giá",
+            "minimum": 0,
+            "maximum": 1000000000
+          },
+          "option_label": {
+            "type": "string",
+            "description": "Tên nhóm biến thể hiện trên app (mặc định \"Size\")",
+            "example": "Size",
+            "minLength": 1,
+            "maxLength": 50
+          },
+          "tag": {
+            "type": "string",
+            "nullable": true,
+            "description": "Nhãn nổi bật: HOT, POPULAR, NEW; null là không gắn",
+            "enum": ["HOT", "POPULAR", "NEW"]
+          },
+          "is_active": {
+            "type": "boolean",
+            "description": "Đang bán (mặc định true)"
+          },
+          "variants": {
+            "description": "Các biến thể tạo cùng, 1–50 dòng; tên trùng nhau thì 400 VARIANT_NAME_DUPLICATE",
+            "minItems": 1,
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/VariantInputDto"
+            }
+          }
+        },
+        "required": ["name", "default_price", "variants"]
+      },
+      "UpdateProductDto": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "description": "Tên sản phẩm, 1–255 ký tự",
+            "example": "Võ phục Jujitsu trắng",
+            "minLength": 1,
+            "maxLength": 255
+          },
+          "description": {
+            "type": "string",
+            "description": "Mô tả dài hiện ở trang chi tiết"
+          },
+          "specs": {
+            "description": "Bảng thông số kỹ thuật, tối đa 30 dòng",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ProductSpecDto"
+            }
+          },
+          "image_url": {
+            "type": "string",
+            "nullable": true,
+            "description": "Ảnh bìa; null là không có ảnh",
+            "example": "https://example.vn/vo-phuc.jpg",
+            "maxLength": 500
+          },
+          "images": {
+            "description": "Thư viện ảnh, tối đa 10 đường dẫn",
+            "type": "array",
+            "items": {
+              "type": "string",
+              "maxLength": 500
+            }
+          },
+          "default_price": {
+            "type": "number",
+            "description": "Giá mặc định mới (VND); không đổi giá các biến thể đã có",
+            "example": 450000,
+            "minimum": 0,
+            "maximum": 1000000000
+          },
+          "display_price": {
+            "type": "number",
+            "nullable": true,
+            "description": "Giá gạch ngang hiển thị (VND); null là không giảm giá",
+            "minimum": 0,
+            "maximum": 1000000000
+          },
+          "option_label": {
+            "type": "string",
+            "description": "Tên nhóm biến thể hiện trên app (mặc định \"Size\")",
+            "example": "Size",
+            "minLength": 1,
+            "maxLength": 50
+          },
+          "tag": {
+            "type": "string",
+            "nullable": true,
+            "description": "Nhãn nổi bật: HOT, POPULAR, NEW; null là không gắn",
+            "enum": ["HOT", "POPULAR", "NEW"]
+          },
+          "is_active": {
+            "type": "boolean",
+            "description": "Đang bán (mặc định true)"
+          }
+        }
+      },
+      "UpdateVariantDto": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "description": "Tên biến thể, 1–100 ký tự, không trùng trong cùng sản phẩm (không phân biệt hoa thường)",
+            "example": "M",
+            "minLength": 1,
+            "maxLength": 100
+          },
+          "price": {
+            "type": "number",
+            "description": "Giá bán mới (VND)",
+            "example": 450000,
+            "minimum": 0,
+            "maximum": 1000000000
+          },
+          "display_price": {
+            "type": "number",
+            "nullable": true,
+            "description": "Giá gạch ngang hiển thị (VND); null là không giảm giá",
+            "example": 520000,
+            "minimum": 0,
+            "maximum": 1000000000
+          },
+          "stock": {
+            "type": "number",
+            "description": "Tồn kho mới",
+            "example": 20,
+            "minimum": 0,
+            "maximum": 2147483647
+          },
+          "is_active": {
+            "type": "boolean",
+            "description": "Đang bán; false là ngừng bán (fan không thấy, không thêm vào giỏ được)"
+          }
+        }
+      },
+      "SetCartItemDto": {
+        "type": "object",
+        "properties": {
+          "quantity": {
+            "type": "number",
+            "description": "Số lượng, 0–99; 0 là bỏ khỏi giỏ",
+            "example": 2,
+            "minimum": 0,
+            "maximum": 99
+          }
+        },
+        "required": ["quantity"]
+      },
+      "DeliveryInfoDto": {
+        "type": "object",
+        "properties": {
+          "full_name": {
+            "type": "string",
+            "description": "Họ tên người nhận",
+            "example": "Nguyễn Văn A",
+            "minLength": 1,
+            "maxLength": 255
+          },
+          "phone": {
+            "type": "string",
+            "description": "Số điện thoại người nhận",
+            "example": "0912345678"
+          },
+          "address": {
+            "type": "string",
+            "description": "Địa chỉ giao hàng đầy đủ",
+            "example": "12 Lý Thường Kiệt, Hoàn Kiếm, Hà Nội",
+            "minLength": 1,
+            "maxLength": 500
+          },
+          "note": {
+            "type": "string",
+            "description": "Ghi chú cho người giao",
+            "maxLength": 500
+          }
+        },
+        "required": ["full_name", "phone", "address"]
+      },
+      "CreateOrderDto": {
+        "type": "object",
+        "properties": {
+          "variant_ids": {
+            "description": "Chỉ đặt các biến thể này trong giỏ; không gửi thì đặt cả giỏ (bỏ qua món hết hàng thì 409)",
+            "uniqueItems": true,
+            "minItems": 1,
+            "type": "array",
+            "items": {
+              "type": "number",
+              "maximum": 2147483647,
+              "minimum": 1
+            }
+          },
+          "delivery_info": {
+            "description": "Người nhận hàng",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/DeliveryInfoDto"
+              }
+            ]
+          }
+        },
+        "required": ["delivery_info"]
+      },
+      "OrderNoteDto": {
+        "type": "object",
+        "properties": {
+          "note": {
+            "type": "string",
+            "description": "Nội dung ghi chú, tối đa 500 ký tự",
+            "example": "Khách đổi ý",
+            "minLength": 1,
+            "maxLength": 500
+          }
+        }
+      },
+      "CreateTicketOrderDto": {
+        "type": "object",
+        "properties": {
+          "zone_id": {
+            "type": "number",
+            "description": "Id khu trong GET /public/ticket-sessions",
+            "minimum": 1,
+            "maximum": 2147483647
+          },
+          "seats": {
+            "description": "Mã ghế muốn mua, 1–4 ghế (khu có số ghế)",
+            "example": ["A1", "A2"],
+            "minItems": 1,
+            "type": "array",
+            "items": {
+              "type": "string",
+              "maxLength": 4
+            }
+          },
+          "quantity": {
+            "type": "number",
+            "description": "Số vé, 1–6 (khu ghế tự do)",
+            "minimum": 1,
+            "maximum": 6
+          }
+        },
+        "required": ["zone_id"]
+      },
+      "TicketZoneInputDto": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "string",
+            "description": "Vị trí trên sơ đồ khán đài: VIP, A, B, C",
+            "enum": ["VIP", "A", "B", "C"]
+          },
+          "name": {
+            "type": "string",
+            "example": "Khán đài A",
+            "minLength": 1,
+            "maxLength": 50
+          },
+          "note": {
+            "type": "string",
+            "example": "Chính diện thảm 1",
+            "maxLength": 255
+          },
+          "price": {
+            "type": "number",
+            "description": "Giá một vé (VND)",
+            "example": 250000,
+            "minimum": 0,
+            "maximum": 1000000000
+          },
+          "seat_rows": {
+            "type": "number",
+            "description": "Số hàng ghế, mỗi hàng 8 ghế",
+            "minimum": 1,
+            "maximum": 10
+          },
+          "capacity": {
+            "type": "number",
+            "description": "Số chỗ của khu ghế tự do",
+            "minimum": 1,
+            "maximum": 10000
+          }
+        },
+        "required": ["code", "name", "price"]
+      },
+      "CreateTicketSessionDto": {
+        "type": "object",
+        "properties": {
+          "event_name": {
+            "type": "string",
+            "example": "Giải vô địch Jujitsu Quốc gia 2026",
+            "minLength": 1,
+            "maxLength": 255
+          },
+          "name": {
+            "type": "string",
+            "example": "Chung kết Newaza NoGi",
+            "minLength": 1,
+            "maxLength": 255
+          },
+          "short_name": {
+            "type": "string",
+            "example": "Chung kết NoGi",
+            "minLength": 1,
+            "maxLength": 50
+          },
+          "venue": {
+            "type": "string",
+            "example": "Cung thể thao Tiên Sơn · Đà Nẵng",
+            "minLength": 1,
+            "maxLength": 255
+          },
+          "gate": {
+            "type": "string",
+            "example": "Cổng 3",
+            "minLength": 1,
+            "maxLength": 50
+          },
+          "doors_open_at": {
+            "type": "string",
+            "description": "Giờ mở cửa, không sau giờ bắt đầu",
+            "example": "2026-12-26T18:45:00+07:00"
+          },
+          "starts_at": {
+            "type": "string",
+            "description": "Giờ bắt đầu, phải ở tương lai; tới giờ này thì ngừng bán",
+            "example": "2026-12-26T19:30:00+07:00"
+          },
+          "zones": {
+            "description": "Các khu, mỗi mã khu một lần",
+            "uniqueItems": true,
+            "minItems": 1,
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/TicketZoneInputDto"
+            }
+          }
+        },
+        "required": [
+          "event_name",
+          "name",
+          "short_name",
+          "venue",
+          "gate",
+          "doors_open_at",
+          "starts_at",
+          "zones"
+        ]
+      },
+      "UpdateTicketSessionDto": {
+        "type": "object",
+        "properties": {
+          "is_on_sale": {
+            "type": "boolean"
+          }
+        },
+        "required": ["is_on_sale"]
+      },
+      "CheckInTicketDto": {
+        "type": "object",
+        "properties": {
+          "session_id": {
+            "type": "number",
+            "description": "Buổi đang soát vé; vé của buổi khác bị từ chối",
+            "minimum": 1,
+            "maximum": 2147483647
+          },
+          "code": {
+            "type": "string",
+            "description": "Nội dung quét được từ QR",
+            "example": "VJ-ABCDEFGH23456789",
+            "minLength": 1,
+            "maxLength": 32
+          }
+        },
+        "required": ["session_id", "code"]
+      }
+    }
+  },
+  "security": [
+    {
+      "bearer": []
+    }
+  ]
+}

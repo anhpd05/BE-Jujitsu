@@ -139,6 +139,16 @@ export class SchedulesService {
     });
   }
 
+  // Trận có nằm trên lịch công khai không: cùng luật với getPublicSchedule (giải đang hiện, lịch đã công bố, trận đã có
+  // sàn). Đổi luật ở một chỗ thì phải đổi chỗ kia, nếu không app xem được điểm của trận không có trên lịch.
+  isMatchPublic(matchId: number): Promise<boolean> {
+    return this.matches.existsBy({
+      id: matchId,
+      slotId: Not(IsNull()),
+      event: { isPublic: true, schedulePublishedAt: Not(IsNull()) },
+    });
+  }
+
   // Lưu bảng xếp sàn nháp rồi trả bảng đã lưu kèm cảnh báo (không chặn).
   async saveSchedule(
     eventId: number,

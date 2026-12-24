@@ -11,6 +11,7 @@ import { PushSender } from '@org/configuration/push.module';
 import type { AnyBulkWriteOperation, Model } from 'mongoose';
 import type { Repository } from 'typeorm';
 import { PUSH_BODY_MAX_LENGTH, eventPushTopic } from '../../common/constants';
+import { ContentLinksService } from '../content-links/content-links.service';
 import { Event } from '../events/entities/event.entity';
 import {
   Announcement,
@@ -36,6 +37,7 @@ export class AnnouncementsService {
     private readonly announcements: Model<Announcement>,
     @InjectRepository(Event) private readonly events: Repository<Event>,
     private readonly push: PushSender,
+    private readonly links: ContentLinksService,
   ) {}
 
   // Trả mọi thông báo của giải (cả thông báo ẩn) theo thứ tự hiển thị; giải không có thì 404 EVENT_NOT_FOUND.
@@ -68,6 +70,9 @@ export class AnnouncementsService {
     const isVisible = input.isVisible ?? true;
     assertHasContent(body, imageUrl);
     if (input.sendPush) assertCanPush(isVisible, event);
+    await this.links.assertAthleteExists(input.athleteId);
+    if (input.matchId != null)
+      await this.links.resolveMatchEvent(input.matchId, eventId);
 
     const created = await this.announcements.create({
       eventId,
@@ -75,6 +80,8 @@ export class AnnouncementsService {
       title: input.title,
       body,
       imageUrl,
+      athleteId: input.athleteId ?? null,
+      matchId: input.matchId ?? null,
       isVisible,
       displayOrder: 0,
     });
@@ -99,6 +106,11 @@ export class AnnouncementsService {
       fields.body ?? current.body,
       fields.imageUrl !== undefined ? fields.imageUrl : current.imageUrl,
     );
+    await this.links.assertAthleteExists(fields.athleteId);
+    // Trận cũ có thể đã bị xóa do bốc thăm lại: gửi lại đúng trận đó thì không kiểm, để BTC vẫn sửa được nội dung.
+    if (fields.matchId != null && fields.matchId !== current.matchId) {
+      await this.links.resolveMatchEvent(fields.matchId, current.eventId);
+    }
     if (Object.keys(fields).length > 0) {
       await this.announcements.updateOne({ _id: id, ...NOT_DELETED }, fields);
     }
@@ -150,6 +162,12 @@ export class AnnouncementsService {
           event_id: String(event.id),
           announcement_id: id,
           announcement_type: announcement.type,
+          ...(announcement.athleteId != null && {
+            athlete_id: String(announcement.athleteId),
+          }),
+          ...(announcement.matchId != null && {
+            match_id: String(announcement.matchId),
+          }),
         },
       });
     } catch (err) {

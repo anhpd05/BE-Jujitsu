@@ -88,7 +88,18 @@ Cách xử lý 401 gợi ý: bắt `401` → gọi `refresh` một lần → g�
 
 ### 1.4 Hồ sơ và đăng xuất
 
-- `GET /api/identity/me` → `{ id, email, full_name, phone, status }` (dùng điền sẵn form giao hàng).
+- `GET /api/identity/me` → `{ id, email, full_name, phone, avatar_url, status }` (dùng điền sẵn form giao hàng);
+  `avatar_url` là `null` khi chưa có ảnh.
+- `PATCH /api/identity/me` với một hoặc nhiều trường `full_name`, `phone`, `avatar_url` → hồ sơ mới. `avatar_url: null` là
+  xóa ảnh. Không gửi trường nào → `400 EMPTY_UPDATE`.
+- Đổi ảnh đại diện (BE không nhận file):
+  1. `POST /api/identity/me/avatar/signature` (không cần body) → `upload_url`, `api_key`, `allowed_formats`, `folder`,
+     `overwrite`, `public_id`, `timestamp`, `signature`, `max_bytes`. BE chưa cấu hình Cloudinary →
+     `503 UPLOAD_NOT_CONFIGURED`.
+  2. `POST` multipart tới `upload_url`: `file` + mọi trường trên trừ `upload_url`, `max_bytes`. **Không gửi access token
+     sang Cloudinary.** Nhận `secure_url`.
+  3. `PATCH /api/identity/me` với `{ "avatar_url": "<secure_url>" }`. Link không phải ảnh vừa tải của chính fan →
+     `400 INVALID_AVATAR_URL`.
 - `POST /api/identity/auth/logout` (có token) → `204`, kết thúc phiên hiện tại; xóa token ở máy.
 
 ## 2. Xem sản phẩm (không cần đăng nhập)

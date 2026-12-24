@@ -20,7 +20,11 @@ function createGatewayWithMocks(
     exclusive: <T>(task: () => Promise<T>) => task(),
     stateEvent: async (): Promise<IStateEvent> => {
       if (redisDown.state) throw REDIS_RESET;
-      return { state: null, serverNow: 0, outbox: { pending: 0, error: null } };
+      return {
+        state: null,
+        serverNow: 0,
+        outbox: { pending: 0, error: null, warning: null },
+      };
     },
     judgeConnected,
     judgeDisconnected,

@@ -1,11 +1,20 @@
-# Redis của scoring-venue khi chạy trên laptop sân. Venue trên VPS dùng service venue-redis trong
-# docker-compose.apps.yml, không dùng file này.
-# Ngoại lệ của quy tắc "test thẳng trên VPS": venue phải chấm tiếp khi mất Internet, nên Redis nằm ngay trên
+# Chấm điểm tại sân trên laptop: web (bàn, giám định, màn chiếu) + scoring-venue + Redis của nó, chạy bằng một lệnh.
+# Venue trên VPS dùng service scoring-venue, venue-redis trong docker-compose.apps.yml, không dùng file này.
+# web build từ repo FE nằm cạnh repo này (../BaseWeb-Jujitsu, như trong thư mục BTL-vijj).
+# Ngoại lệ của quy tắc "test thẳng trên VPS": venue phải chấm tiếp khi mất Internet, nên venue và Redis nằm ngay trên
 # laptop. AOF (--appendonly yes) ghi mọi lệnh xuống đĩa: tắt Docker hay khởi động lại máy vẫn còn gói ngày, trận đang
 # chấm, outbox.
-# Bật:  docker compose -f docker-compose.venue.yml up -d
+#
+# Trước lần đầu: chép apps/scoring-venue/.env.example thành apps/scoring-venue/.env rồi điền (Docs/api-scoring-venue.md mục 1).
+# Bật cả ba (build image từ code):   docker compose -f docker-compose.venue.yml up -d --build
+# Mở bàn trọng tài: http://localhost:3010/headjudge/scoreSystem
+# iPad, điện thoại chấm qua router: chỉ cần IP LAN của laptop (ipconfig), đổi Wi-Fi thì chạy lại với IP mới:
+#   $env:VENUE_LAN_IP="192.168.1.11"; docker compose -f docker-compose.venue.yml up -d --build
+#   rồi mọi máy mở http://192.168.1.11:3010/...
+# Xem log venue (outbox gửi lên writer): docker compose -f docker-compose.venue.yml logs -f scoring-venue
 # Tắt:  docker compose -f docker-compose.venue.yml down       (giữ dữ liệu trong volume)
 # Xóa sạch dữ liệu: docker compose -f docker-compose.venue.yml down -v
+# Chỉ bật Redis (venue chạy bằng npx nx serve scoring-venue khi dev): docker compose -f docker-compose.venue.yml up -d venue-redis
 name: vijj-venue
 
 services:
@@ -14,9 +23,91 @@ services:
     command: redis-server --appendonly yes
     restart: unless-stopped # máy khởi động lại thì tự bật; tắt hẳn bằng docker compose down
     ports:
-      - '127.0.0.1:6390:6379' # chỉ máy này vào được (Redis không đặt mật khẩu); 6390 để không đụng Redis khác
+      # Chỉ máy này vào được (Redis không đặt mật khẩu); 6390 để không đụng Redis khác. Cổng này cho nx serve và
+      # scripts/scoring-venue-local.mjs (reset, outbox); venue trong Docker gọi thẳng venue-redis:6379.
+      - '127.0.0.1:6390:6379'
     volumes:
       - venue-redis-data:/data # file AOF nằm trong volume, xóa container không mất dữ liệu
+    healthcheck:
+      test: ['CMD', 'redis-cli', 'ping']
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  scoring-venue:
+    # Một Dockerfile cho mọi service, chọn service bằng APP; build từ code đang có trên máy.
+    build:
+      context: .
+      args:
+        APP: scoring-venue
+    image: vijj/scoring-venue:local
+    restart: unless-stopped
+    init: true # tini làm tiến trình số 1, chuyển tín hiệu tắt cho node: docker compose stop tắt ngay, không chờ 10 giây
+    # Biến của venue (WRITER_URL, VENUE_API_KEY, VENUE_DESK_CODE, OUTBOX_SEND, CORS_ORIGIN…) đọc từ file .env sẵn có,
+    # không ghi khóa vào file này. Khối environment dưới đây ghi đè những biến phải khác khi chạy trong container.
+    env_file: apps/scoring-venue/.env
+    environment:
+      PORT: 3006
+      # Trong container, localhost là chính container: gọi Redis bằng tên service.
+      REDIS_URL: redis://venue-redis:6379
+      # Nghe mọi địa chỉ trong container thì Docker mới chuyển cổng vào được. Ai vào được từ ngoài do ports quyết.
+      HOST: 0.0.0.0
+      # Origin của web được gọi venue (CORS, socket): web của gói này, mở bằng localhost hoặc IP LAN của laptop. Không đọc
+      # từ .env (IP LAN ghi cứng trong .env làm trình duyệt chặn web). Không đặt VENUE_LAN_IP thì hai mục trùng nhau.
+      CORS_ORIGIN: http://localhost:3010,http://${VENUE_LAN_IP:-localhost}:3010
+      TZ: Asia/Ho_Chi_Minh # log hiện giờ Việt Nam (mặc định container là UTC)
+      NO_COLOR: '1'
+    ports:
+      # Mở trên mọi địa chỉ của laptop: iPad, điện thoại cùng Wi-Fi vào được (vào bàn cần mã bàn, giám định cần PIN).
+      # Windows hỏi lần đầu thì cho Docker nhận kết nối ở mạng Private.
+      - '3006:3006'
+    volumes:
+      # Gói ngày dạng file (DAY_PACKAGE_FILE=apps/scoring-venue/data/...): cùng đường dẫn tương đối như khi nx serve.
+      - ./apps/scoring-venue/data:/app/apps/scoring-venue/data:ro
+    depends_on:
+      venue-redis:
+        condition: service_healthy
+    healthcheck:
+      # Node 24 có sẵn fetch, image không cần curl
+      test:
+        [
+          'CMD',
+          'node',
+          '-e',
+          "fetch('http://localhost:3006/api/venue/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))",
+        ]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 20s
+
+  # Web chấm điểm (Next.js, BaseWeb-Jujitsu/Dockerfile). Trình duyệt gọi venue ở NEXT_PUBLIC_VENUE_URL (cổng 3006 của
+  # laptop) và gọi /api/* của chính web; máy chủ Next chuyển /api/* tới gateway production (rewrites trong next.config.ts)
+  # để đăng nhập, cookie refresh và danh sách giải chạy trên localhost như khi npm run dev.
+  web:
+    build:
+      context: ../BaseWeb-Jujitsu
+      args:
+        # Để trống: trình duyệt gọi /api/* cùng origin, không gọi thẳng gateway (gateway không mở CORS cho localhost:3010).
+        NEXT_PUBLIC_API_URL: ''
+        NEXT_PUBLIC_REAL_SERVICES: identity,venue,scoring
+        # Địa chỉ venue mà trình duyệt gọi, nhúng lúc build: iPad gọi localhost là gọi chính nó, nên chấm qua Wi-Fi phải
+        # là IP LAN của laptop. Đổi VENUE_LAN_IP thì chạy lại lệnh có --build.
+        NEXT_PUBLIC_VENUE_URL: http://${VENUE_LAN_IP:-localhost}:3006/api/venue
+        DEV_API_PROXY_TARGET: https://api.anhpddev.com
+    image: vijj/web:venue-local
+    restart: unless-stopped
+    init: true
+    environment:
+      # Đặt lại lúc chạy: proxy.ts (kiểm JWT ở /headjudge) và trang công khai render phía server đọc biến này khi chạy.
+      DEV_API_PROXY_TARGET: https://api.anhpddev.com
+      TZ: Asia/Ho_Chi_Minh
+    ports:
+      # 3010 trùng CORS_ORIGIN của venue ở trên, container nghe 3100. Mở trên mọi địa chỉ như cổng 3006.
+      - '3010:3100'
+    depends_on:
+      scoring-venue:
+        condition: service_healthy
 
 volumes:
   venue-redis-data:

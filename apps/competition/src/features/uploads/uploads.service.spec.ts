@@ -1,6 +1,7 @@
 import { ServiceUnavailableException } from '@nestjs/common';
 import type { ConfigService } from '@nestjs/config';
-import { signCloudinaryParams, UploadsService } from './uploads.service';
+import { signCloudinaryParams } from '@org/configuration/cloudinary';
+import { UploadsService } from './uploads.service';
 
 const fakeConfig = (values: Record<string, string>) =>
   ({ get: (key: string) => values[key] }) as unknown as ConfigService;
@@ -42,6 +43,35 @@ describe('UploadsService', () => {
           allowed_formats: 'jpg,jpeg,png,webp',
           folder: 'vimma/athletes/avatar',
           timestamp: 1_700_000_000,
+        },
+        'abcd',
+      ),
+    );
+  });
+
+  it('ảnh khác CCCD không có type (ảnh công khai như cũ)', () => {
+    const result = new UploadsService(fakeConfig(FULL_ENV)).signImageUpload(
+      'event_poster',
+    );
+    expect(result).not.toHaveProperty('type');
+  });
+
+  it('ảnh CCCD ký thêm type=authenticated (ảnh riêng tư)', () => {
+    const result = new UploadsService(fakeConfig(FULL_ENV)).signImageUpload(
+      'athlete_cccd',
+      1_700_000_000_500,
+    );
+    expect(result).toMatchObject({
+      folder: 'vimma/athletes/cccd',
+      type: 'authenticated',
+    });
+    expect(result.signature).toBe(
+      signCloudinaryParams(
+        {
+          allowed_formats: 'jpg,jpeg,png,webp',
+          folder: 'vimma/athletes/cccd',
+          timestamp: 1_700_000_000,
+          type: 'authenticated',
         },
         'abcd',
       ),
