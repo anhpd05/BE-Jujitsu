@@ -94,11 +94,11 @@ export class VenueMatchesController {
     description:
       'BROKER_UNAVAILABLE: RabbitMQ chưa xác nhận tin E1, sân gửi lại',
   })
-  @Post('matches/:id/finish')
+  @Post('matches/:id/finish') //
   @HttpCode(200)
   async finish(@Param() params: MatchParamsDto, @Body() dto: FinishMatchDto) {
     await this.matches.finish(params.id, dto);
-    return { matchId: params.id, openId: dto.openId };
+    return { matchId: params.id, openId: dto.openId }; // venue sẽ dựa vào đây kiểm matchId và openId để xác nhận trận vừa chốt là đúng trận đang mở trên màn hình.
   }
 }
 

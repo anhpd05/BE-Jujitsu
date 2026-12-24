@@ -195,6 +195,7 @@ export class MatchesService {
         input.winCorner === 'RED'
           ? match.redRegistration
           : match.blueRegistration;
+      // tính người thắng vào góc nào
       const { nextCornerValue, notices } = planResultChanges(
         match,
         nextState,

@@ -78,9 +78,11 @@ export class CompetitionClient {
     // `timeout` do amqp-connection-manager đọc lúc gửi, nhưng kiểu RmqRecordOptions của Nest chưa khai báo nó, nên
     // đặt options vào biến riêng (không phải object literal) để qua được kiểm tra kiểu mà không cần ép kiểu.
     const options = { persistent: true, timeout: E1_CONFIRM_TIMEOUT_MS };
+
     const record = new RmqRecordBuilder(event).setOptions(options).build();
     try {
       await lastValueFrom(
+        // lastValueFrom để chờ RabbitMQ xác nhận tin, timeout() bọc cả lần gửi.
         this.rmq
           .emit(MATCH_FINISHED, record)
           .pipe(timeout(E1_CONFIRM_TIMEOUT_MS)),
@@ -102,7 +104,7 @@ export class CompetitionClient {
       return await this.breaker.run(
         () =>
           lastValueFrom(
-            this.tcp.send<T>(pattern, data).pipe(timeout(S1_TIMEOUT_MS)),
+            this.tcp.send<T>(pattern, data).pipe(timeout(S1_TIMEOUT_MS)), //
           ).catch((error: unknown) => {
             throw toHttpError(error);
           }),

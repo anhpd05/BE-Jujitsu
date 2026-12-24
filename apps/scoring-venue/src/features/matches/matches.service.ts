@@ -130,13 +130,14 @@ export class MatchesService {
       const seats = await this.liveSeats(
         current ? current.detail.judges : await this.carriedSeats(),
       );
+      // Ghi dữ liệu trận mới vào Redis, xếp lệnh open lên outbox để competition chuyển sang FIGHTING, phát `state` mới.
       const records = await this.writeOpenedMatch(
         dayPackage,
         match,
         openId,
         seats,
       );
-      this.notify();
+      this.notify(); // phát `state` mới cho gateway
       return this.view(records);
     });
   }
@@ -232,11 +233,15 @@ export class MatchesService {
   updateResult(target: number, result: IMatchResult): Promise<RoundAck> {
     return this.exclusive(async () => {
       const current = await this.readCurrent();
+      // kiểm tra xem có trận mở , nếu k thì NO_MATCH_OPEN
       if (!current) return { ok: false, code: 'NO_MATCH_OPEN' };
       if (current.matchId !== target)
+        // đúng trân màn hình iện
         return { ok: false, code: 'STALE_COMMAND' };
       const { matchId, detail } = current;
+      //trận chưa kết thúc thì mới update kết quả
       if (detail.status === 'ENDED') return { ok: false, code: 'MATCH_ENDED' };
+      // ktra xem trận có gói trong ngày k, nếu k thì 404
       const dayPackage = await this.dayPackageStore.dayOf(matchId);
       const match = dayPackage && findPackageMatch(dayPackage, matchId);
       if (!match) throw new NotFoundException('MATCH_NOT_IN_DAY_PACKAGE');
@@ -250,6 +255,7 @@ export class MatchesService {
       );
       const medical = stopAllMedical(current.medical, now);
       if (medical) tx.set(matchMedicalKey(matchId), JSON.stringify(medical));
+      // Ghi kết quả trận, xếp lệnh finish lên outbox để competition chuyển sang ENDED, phát `state` mới.
       tx.hSet(matchDetailKey(matchId), {
         status: 'ENDED',
         result: JSON.stringify(result),
@@ -268,7 +274,7 @@ export class MatchesService {
         );
       appendAudit(tx, matchId, resultMessage(result));
       await tx.exec();
-      this.notify();
+      this.notify(); // phát `state` mới cho gateway
       return { ok: true };
     });
   }

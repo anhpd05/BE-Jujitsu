@@ -64,10 +64,10 @@ export class OutboxService implements OnApplicationBootstrap, OnModuleDestroy {
   // Khởi động: gửi các lệnh còn tồn từ lần chạy trước, rồi gửi mỗi khi trận đổi (lệnh mới được xếp trong cùng lần ghi).
   // Thêm nhịp tự kiểm hàng: lệnh đã ghi vào Redis mà venue không kịp báo (Redis rớt ngay sau EXEC) vẫn được gửi.
   onApplicationBootstrap() {
-    if (!this.enabled) return;
-    this.unsubscribe = this.matchesService.onChange(() => this.kick());
-    this.idleTimer = setInterval(() => this.kick(), OUTBOX_IDLE_CHECK_MS);
-    this.kick();
+    if (!this.enabled) return; // OUTBOX_SEND=off thì không chạy gì
+    this.unsubscribe = this.matchesService.onChange(() => this.kick()); // (1) có thay đổi thì gửi ngay
+    this.idleTimer = setInterval(() => this.kick(), OUTBOX_IDLE_CHECK_MS); // (2) tự kiểm hàng mỗi 15 giây
+    this.kick(); // (3) vừa khởi động thì gửi lệnh còn tồn
   }
 
   onModuleDestroy() {
@@ -120,11 +120,15 @@ export class OutboxService implements OnApplicationBootstrap, OnModuleDestroy {
   // Gửi lệnh đầu hàng. true: đã gửi xong, gửi tiếp; false: hàng rỗng, đang dừng vì lỗi, hoặc đã hẹn gửi lại.
   private async sendHead(): Promise<boolean> {
     try {
+      // nếu có lỗi đang dừng hàng thì không gửi gì, để bàn bấm "Gửi lại" trước khi gửi tiếp.
       if (await this.redis.get(OUTBOX_ERROR_KEY)) return false;
+
+      // đọc lệnh đầu hàng (lệnh mới xếp vào cuối hàng, Redis lpush → lindex 0). Nếu không có lệnh thì vòng gửi xong.
       const raw = await this.redis.lIndex(OUTBOX_KEY, 0);
       if (raw === null) return false;
       const item = JSON.parse(raw) as OutboxItem;
-      const outcome = await this.deliver(item);
+      // hàm call 4 in 1
+      const outcome = await this.deliver(item); ////
       if (outcome.kind === 'retry') {
         this.scheduleRetry(outcome.reason);
         return false;
@@ -197,6 +201,11 @@ export type SendOutcome =
   | { kind: 'retry'; reason: string }
   | { kind: 'skip'; warning: string }
   | { kind: 'stop'; message: string };
+
+// ```json
+// {"openId":"next-285-...","winCorner":"RED","resultType":"TKO","finishRound":2,
+//  "finishTime":"00:28","description":null,"match":{"eventId":...,"bout":...,"red":{...},"blue":{...}}}
+// ```
 
 // Đường writer của từng loại lệnh (controller `venue` của apps/scoring); bỏ dấu / cuối WRITER_URL.
 export function outboxRequest(
