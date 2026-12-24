@@ -12,6 +12,7 @@ import { AdminsModule } from '../features/admins/admins.module';
 import { AuthModule } from '../features/auth/auth.module';
 import { MissionsModule } from '../features/missions/missions.module';
 import { PermissionsModule } from '../features/permissions/permissions.module';
+import { RewardsModule } from '../features/rewards/rewards.module';
 import { RolesModule } from '../features/roles/roles.module';
 import { SessionModule } from '../features/session/session.module';
 import { TokenService } from '../features/session/token.service';
@@ -41,6 +42,7 @@ import { UsersModule } from '../features/users/users.module';
     RolesModule,
     PermissionsModule,
     MissionsModule,
+    RewardsModule,
   ],
   controllers: [HealthController],
   providers: [

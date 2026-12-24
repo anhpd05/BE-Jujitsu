@@ -968,6 +968,119 @@
         },
         "tags": ["MeMissions"]
       }
+    },
+    "/public/rewards": {
+      "get": {
+        "operationId": "RewardsController_listRewards",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": ["Rewards"]
+      }
+    },
+    "/me/rewards/{id}/redeem": {
+      "post": {
+        "operationId": "RewardsController_redeem",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "number"
+            }
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": ""
+          }
+        },
+        "tags": ["Rewards"]
+      }
+    },
+    "/me/redemptions": {
+      "get": {
+        "operationId": "RewardsController_listMyRedemptions",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": ["Rewards"]
+      }
+    },
+    "/admin/redemptions": {
+      "get": {
+        "operationId": "AdminRedemptionsController_listRedemptions",
+        "parameters": [
+          {
+            "name": "code",
+            "required": false,
+            "in": "query",
+            "description": "Mã đổi quà fan đưa, vd. GQ-7KM2XPQA (không phân biệt hoa thường)",
+            "schema": {
+              "minLength": 1,
+              "maxLength": 20,
+              "type": "string"
+            }
+          },
+          {
+            "name": "page",
+            "required": false,
+            "in": "query",
+            "description": "Trang, từ 1 (mặc định 1, tối đa 10000)",
+            "schema": {
+              "minimum": 1,
+              "maximum": 10000,
+              "type": "number"
+            }
+          },
+          {
+            "name": "limit",
+            "required": false,
+            "in": "query",
+            "description": "Số dòng mỗi trang, 1–100 (mặc định 20)",
+            "schema": {
+              "minimum": 1,
+              "maximum": 100,
+              "type": "number"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": ["AdminRedemptions"]
+      }
+    },
+    "/admin/redemptions/{code}/deliver": {
+      "post": {
+        "operationId": "AdminRedemptionsController_deliver",
+        "parameters": [
+          {
+            "name": "code",
+            "required": true,
+            "in": "path",
+            "description": "Mã đổi quà, dạng GQ-XXXXXXXX",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": ["AdminRedemptions"]
+      }
     }
   },
   "info": {

@@ -80,6 +80,15 @@
           "command": "node apps/identity/dist/cli.js seed"
         }
       },
+      "seed-rewards": {
+        "executor": "nx:run-commands",
+        "dependsOn": [
+          "build"
+        ],
+        "options": {
+          "command": "node apps/identity/dist/cli.js seed-rewards"
+        }
+      },
       "migration-generate": {
         "executor": "nx:run-commands",
         "options": {

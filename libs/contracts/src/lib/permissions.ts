@@ -120,6 +120,21 @@ export const ALL_PERMISSIONS = {
     name: 'Xóa nhiệm vụ',
     requires: ['MISSIONS_LIST'],
   },
+  REDEMPTIONS_LIST: {
+    appService: 'identity',
+    module: 'rewards',
+    method: 'GET',
+    path: '/admin/redemptions',
+    name: 'Xem lượt đổi quà',
+  },
+  REDEMPTIONS_DELIVER: {
+    appService: 'identity',
+    module: 'rewards',
+    method: 'POST',
+    path: '/admin/redemptions/:code/deliver',
+    name: 'Đánh dấu đã trao quà',
+    requires: ['REDEMPTIONS_LIST'],
+  },
   PERMISSIONS_LIST: {
     appService: 'identity',
     module: 'permissions',

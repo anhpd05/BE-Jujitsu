@@ -39,7 +39,7 @@ export const DB_PING_TIMEOUT_MS = 1500;
 
 // Postgres
 export const POSTGRES_UNIQUE_VIOLATION = '23505'; // mã lỗi Postgres khi trùng unique index
-export const PG_INT_MAX = 2_147_483_647; // id SERIAL của roles, permissions là integer: số lớn hơn làm Postgres lỗi 500
+export const PG_INT_MAX = 2_147_483_647; // id SERIAL của roles, permissions, rewards là integer: số lớn hơn làm Postgres lỗi 500
 
 // Cookie chứa refresh token của admin CMS (Q4).
 // path là đường dẫn trình duyệt thấy qua gateway (/api/identity/...), không phải đường dẫn trong identity.
@@ -82,3 +82,11 @@ export const MISSION_PROGRESS_WINDOW_SECONDS = 60;
 export const WALLET_RECENT_LIMIT = 20; // số giao dịch Xu gần nhất trả kèm số dư
 export const MISSION_MAX_REWARD = 100_000;
 export const MISSION_MAX_TARGET = 1000;
+
+// Đổi Xu lấy quà
+export const REDEMPTION_CODE_PREFIX = 'GQ-';
+export const REDEMPTION_CODE_RANDOM_LENGTH = 8;
+export const REDEMPTION_CODE_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'; // bỏ I, O, 0, 1 để đọc mã không nhầm
+export const ADMIN_REDEMPTIONS_DEFAULT_PAGE_SIZE = 20;
+export const ADMIN_REDEMPTIONS_MAX_PAGE_SIZE = 100;
+export const ADMIN_REDEMPTIONS_MAX_PAGE = 10_000; // page quá lớn làm OFFSET vượt bigint của Postgres → lỗi 500

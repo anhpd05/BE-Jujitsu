@@ -27,8 +27,8 @@ export const USER_MISSION_STATUSES = [
 ] as const;
 export type UserMissionStatus = (typeof USER_MISSION_STATUSES)[number];
 
-// Lý do cộng Xu trong sổ.
-export const COIN_REASONS = ['MISSION', 'STREAK'] as const;
+// Lý do cộng (MISSION, STREAK) hoặc trừ (REWARD: đổi quà) Xu trong sổ.
+export const COIN_REASONS = ['MISSION', 'STREAK', 'REWARD'] as const;
 export type CoinReason = (typeof COIN_REASONS)[number];
 
 // Nhiệm vụ kèm tiến độ của fan trong kỳ hiện tại.

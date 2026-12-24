@@ -1,4 +1,4 @@
-// Chạy: npx nx run identity:migrate | identity:seed (Nx nạp apps/identity/.env). DB dùng chung với production: hỏi nhóm trước khi chạy.
+// Chạy: npx nx run identity:migrate | identity:seed | identity:seed-rewards (Nx nạp apps/identity/.env). DB dùng chung với production: hỏi nhóm trước khi chạy.
 import 'reflect-metadata';
 import { SUPER_ADMIN, type RoleCode } from '@org/guards/auth.model';
 import * as bcrypt from 'bcrypt';
@@ -6,6 +6,7 @@ import { BCRYPT_COST } from '../../common/constants';
 import { generateId, normalizeEmail } from '../../common/utils';
 import { validateSeedEnv } from '../../config/env.validation';
 import { Admin } from '../../features/admins/entities/admin.entity';
+import { Reward } from '../../features/rewards/entities/reward.entity';
 import { Role } from '../../features/roles/entities/role.entity';
 import { createIdentityDataSource } from './data-source';
 
@@ -15,6 +16,39 @@ const ROLES: { code: RoleCode; name: string; isSystem: boolean }[] = [
   { code: 'ADMIN', name: 'Quản trị', isSystem: true },
   { code: 'STAFF', name: 'Nhân viên', isSystem: true },
 ];
+
+// Quà mẫu cho màn Đổi quà. Ảnh minh họa của Pexels (miễn phí, không cần ghi nguồn).
+const REWARDS = [
+  {
+    code: 'BANG_QUAN_TAY',
+    name: 'Băng quấn tay',
+    price: 50,
+    stock: 50,
+    photo: 9944009,
+  },
+  {
+    code: 'MOC_KHOA_DAI_VO',
+    name: 'Móc khóa đai võ',
+    price: 100,
+    stock: 30,
+    photo: 6253308,
+  },
+  {
+    code: 'KHAN_TAP_VO',
+    name: 'Khăn tập võ',
+    price: 200,
+    stock: 20,
+    photo: 7992072,
+  },
+  {
+    code: 'DAI_VO_LUU_NIEM',
+    name: 'Đai võ lưu niệm',
+    price: 300,
+    stock: 10,
+    photo: 17292077,
+  },
+];
+const REWARDS_EXPIRE_AT = new Date('2027-01-31T23:59:59+07:00');
 
 // Chạy các migration chưa áp lên DB (DATABASE_URL), in số migration đã áp và số bảng; thiếu DATABASE_URL thì lỗi.
 async function runMigrations() {
@@ -77,15 +111,43 @@ async function seedRolesAndSuperAdmin() {
   }
 }
 
-// Tên lệnh trên dòng lệnh (node cli.js migrate|seed) → hàm chạy.
+// Thêm các quà mẫu chưa có (theo code); quà đã có thì giữ nguyên để không ghi đè số lượng còn lại.
+async function seedRewards() {
+  const databaseUrl = process.env.DATABASE_URL;
+  if (!databaseUrl) throw new Error('Thiếu DATABASE_URL');
+  const dataSource = await createIdentityDataSource(databaseUrl).initialize();
+  try {
+    const values = REWARDS.map(({ photo, ...reward }, index) => ({
+      ...reward,
+      imageUrl: `https://images.pexels.com/photos/${photo}/pexels-photo-${photo}.jpeg?auto=compress&cs=tinysrgb&fit=crop&w=400&h=400`,
+      expiresAt: REWARDS_EXPIRE_AT,
+      displayOrder: index,
+    }));
+    await dataSource
+      .createQueryBuilder()
+      .insert()
+      .into(Reward)
+      .values(values)
+      .orIgnore()
+      .execute();
+    console.log(
+      `Quà trong DB: ${await dataSource.getRepository(Reward).count()}`,
+    );
+  } finally {
+    await dataSource.destroy();
+  }
+}
+
+// Tên lệnh trên dòng lệnh (node cli.js migrate|seed|seed-rewards) → hàm chạy.
 const commandHandlers: Record<string, () => Promise<void>> = {
   migrate: runMigrations,
   seed: seedRolesAndSuperAdmin,
+  'seed-rewards': seedRewards,
 };
 const runCommand = commandHandlers[process.argv[2] ?? ''];
 
 if (!runCommand) {
-  console.error('Cách dùng: node cli.js migrate|seed');
+  console.error('Cách dùng: node cli.js migrate|seed|seed-rewards');
   process.exitCode = 1;
 } else {
   // Chỉ in message: lỗi kết nối có thể kèm chuỗi DATABASE_URL trong stack.
