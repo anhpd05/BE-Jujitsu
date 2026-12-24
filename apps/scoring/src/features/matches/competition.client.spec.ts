@@ -119,6 +119,23 @@ describe('CompetitionClient', () => {
       expect(Logger.prototype.warn).toHaveBeenCalledTimes(1);
     });
 
+    it('câu hỏi của khán giả mở mạch → lệnh của bàn trọng tài vẫn gọi được', async () => {
+      jest.spyOn(Logger.prototype, 'warn').mockImplementation(() => undefined);
+      const c = fresh();
+      tcp.send.mockImplementation(refused);
+      for (let i = 0; i < 5; i++)
+        await c.matchPublicCheck({ matchId: 1 }).catch(() => undefined);
+      await expect(c.matchPublicCheck({ matchId: 1 })).rejects.toMatchObject({
+        message: 'COMPETITION_CIRCUIT_OPEN',
+      });
+
+      const reply = { matchId: 1, status: 'FIGHTING', openId: 'a' };
+      tcp.send.mockReturnValue(of(reply));
+      await expect(c.start({ matchId: 1, openId: 'a' })).resolves.toEqual(
+        reply,
+      );
+    });
+
     it('S1_CIRCUIT_BREAKER=false → không bao giờ mở mạch, lần nào cũng gọi TCP', async () => {
       const c = new CompetitionClient(
         tcp as unknown as ClientProxy,

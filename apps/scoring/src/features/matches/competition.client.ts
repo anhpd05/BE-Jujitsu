@@ -15,6 +15,7 @@ import {
   DAY_PACKAGE_GET,
   MATCH_ABORT,
   MATCH_FINISHED,
+  MATCH_PUBLIC_CHECK,
   MATCH_START,
 } from '@org/messaging/scoring-competition.contract';
 import type {
@@ -23,6 +24,8 @@ import type {
   IMatchFinishedEvent,
   IMatchOpeningReply,
   IMatchOpeningRequest,
+  IMatchPublicCheckReply,
+  IMatchPublicCheckRequest,
 } from '@org/messaging/scoring-competition.contract';
 import { lastValueFrom, timeout, TimeoutError } from 'rxjs';
 import { CircuitBreaker, CircuitOpenError } from '../../common/circuit-breaker';
@@ -40,6 +43,8 @@ import {
 export class CompetitionClient {
   private readonly logger = new Logger(CompetitionClient.name);
   private readonly breaker: CircuitBreaker;
+  // Breaker riêng cho câu hỏi của khán giả: khán giả đông làm mở mạch thì lệnh của bàn trọng tài vẫn đi được.
+  private readonly viewerBreaker: CircuitBreaker;
 
   constructor(
     @Inject(COMPETITION_TCP) private readonly tcp: ClientProxy,
@@ -48,10 +53,9 @@ export class CompetitionClient {
   ) {
     // S1_CIRCUIT_BREAKER=false: ngưỡng vô cực, mạch không bao giờ mở (chỉ để đo so sánh khi thử lỗi).
     const enabled = config?.get<boolean>('S1_CIRCUIT_BREAKER') ?? true;
-    this.breaker = new CircuitBreaker(
-      enabled ? S1_BREAKER_THRESHOLD : Infinity,
-      S1_BREAKER_OPEN_MS,
-    );
+    const threshold = enabled ? S1_BREAKER_THRESHOLD : Infinity;
+    this.breaker = new CircuitBreaker(threshold, S1_BREAKER_OPEN_MS);
+    this.viewerBreaker = new CircuitBreaker(threshold, S1_BREAKER_OPEN_MS);
   }
 
   // S1 mở trận: competition chuyển trận sang FIGHTING theo openId.
@@ -67,6 +71,15 @@ export class CompetitionClient {
   // S1 lấy gói ngày thi đấu cho laptop sân.
   dayPackage(request: IDayPackageRequest) {
     return this.call<IDayPackage>(DAY_PACKAGE_GET, request);
+  }
+
+  // Trận có được cho khán giả xem không (chỉ đọc).
+  matchPublicCheck(request: IMatchPublicCheckRequest) {
+    return this.call<IMatchPublicCheckReply>(
+      MATCH_PUBLIC_CHECK,
+      request,
+      this.viewerBreaker,
+    );
   }
 
   // E1: chỉ xong khi RabbitMQ đã xác nhận nhận tin. Lỗi nào cũng thành 503 để sân gửi lại.
@@ -96,10 +109,14 @@ export class CompetitionClient {
 
   // Gửi một lệnh S1 qua circuit breaker, chờ tối đa S1_TIMEOUT_MS; lỗi nào cũng đổi sang lỗi HTTP cho sân.
   // Mạch mở → 503 COMPETITION_CIRCUIT_OPEN ngay, không gọi competition; sân gửi lại như mọi 503 khác.
-  private async call<T>(pattern: string, data: object): Promise<T> {
-    const wasOpen = this.breaker.isOpen();
+  private async call<T>(
+    pattern: string,
+    data: object,
+    breaker = this.breaker,
+  ): Promise<T> {
+    const wasOpen = breaker.isOpen();
     try {
-      return await this.breaker.run(
+      return await breaker.run(
         () =>
           lastValueFrom(
             this.tcp.send<T>(pattern, data).pipe(timeout(S1_TIMEOUT_MS)),
@@ -111,9 +128,9 @@ export class CompetitionClient {
     } catch (error) {
       if (error instanceof CircuitOpenError)
         throw new ServiceUnavailableException('COMPETITION_CIRCUIT_OPEN');
-      if (!wasOpen && this.breaker.isOpen())
+      if (!wasOpen && breaker.isOpen())
         this.logger.warn(
-          `S1: competition lỗi ${S1_BREAKER_THRESHOLD} lần liên tiếp, mở mạch ${S1_BREAKER_OPEN_MS / 1000} giây`,
+          `S1 ${pattern}: competition lỗi ${S1_BREAKER_THRESHOLD} lần liên tiếp, mở mạch ${S1_BREAKER_OPEN_MS / 1000} giây`,
         );
       throw error;
     }

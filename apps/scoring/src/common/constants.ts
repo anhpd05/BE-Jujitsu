@@ -33,6 +33,19 @@ export const S1_TIMEOUT_MS = 3000;
 // thay vì để mỗi lệnh của sân chờ đủ 3 giây timeout.
 export const S1_BREAKER_THRESHOLD = 5;
 export const S1_BREAKER_OPEN_MS = 10_000;
+// Điểm trực tiếp cho khán giả. Đường Socket.IO nằm dưới /api/scoring để đi chung tên miền với gateway; gateway chỉ cho
+// đúng đường này nâng cấp lên WebSocket (gateway/features/proxy/score-socket.proxy.ts), đổi thì đổi cả hai.
+export const SCORE_SOCKET_PATH = `/${API_GLOBAL_PREFIX}/socket.io`;
+// Lệnh của khán giả chỉ có mã trận: chặn gói tin lớn ngay ở Socket.IO.
+export const SCORE_SOCKET_MAX_MESSAGE_BYTES = 1024;
+// Nhớ kết quả "trận này có được xem không" để mỗi khán giả vào xem không thành một câu hỏi sang competition. BTC ẩn giải
+// thì tối đa sau chừng này điểm mới ngừng đẩy.
+export const VISIBILITY_TTL_MS = 30_000;
+export const VISIBILITY_CACHE_MAX = 1000; // số trận nhớ cùng lúc, chặn việc dò mã trận làm đầy bộ nhớ
+// Đẩy điểm lỗi (competition hoặc Mongo chập chờn): thử lại sau 1 giây, mỗi lần gấp đôi, tối đa 10 giây.
+export const SCORE_PUSH_RETRY_MIN_MS = 1000;
+export const SCORE_PUSH_RETRY_MAX_MS = 10_000;
+
 // E1 (RabbitMQ): chờ broker xác nhận đã nhận tin tối đa 5 giây, quá thì trả 503 cho sân gửi lại.
 export const E1_CONFIRM_TIMEOUT_MS = 5000;
 // Token Nest của hai client gọi competition.
