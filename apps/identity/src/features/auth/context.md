@@ -14,13 +14,15 @@ khẩu. Fan nhận refresh token trong body, admin nhận trong cookie HttpOnly 
 | ---------- | --------------------------------------------------------------------------------------------- | --------- |
 | POST       | `/auth/register`, `/auth/login`, `/auth/refresh` (Public); `/auth/logout` (Fan)               | App fan   |
 | GET, PATCH | `/me`                                                                                         | Fan       |
+| POST       | `/me/avatar/signature`                                                                        | Fan       |
 | POST       | `/admin/auth/login`, `/admin/auth/refresh` (Public, cookie); `/admin/auth/logout` (mọi admin) | CMS       |
 | GET        | `/admin/me`                                                                                   | Mọi admin |
 
 ## Phụ thuộc
 
 - Feature trong app: `users` (`UsersService.createUser` khi đăng ký), `admins`, `session` (quản lý phiên và ký access token)
-- Lib: `@org/guards` (`@Public`, `@UserRoute`, `@AdminRoute`), `@org/configuration` (Redis)
+- Lib: `@org/guards` (`@Public`, `@UserRoute`, `@AdminRoute`), `@org/configuration` (Redis, `signCloudinaryParams`)
+- Ngoài: Cloudinary (chỉ ký, không gọi API); thiếu một trong 3 biến `CLOUDINARY_*` → 503 `UPLOAD_NOT_CONFIGURED`, service vẫn chạy
 
 ## Luật nghiệp vụ chính
 
@@ -28,3 +30,4 @@ khẩu. Fan nhận refresh token trong body, admin nhận trong cookie HttpOnly 
 - Sai email, sai mật khẩu, tài khoản `LOCKED` cùng trả `INVALID_CREDENTIALS`; luôn đúng 1 lần bcrypt để không lộ email có hay không.
 - Làm mới token đọc Postgres: fan bị khóa hoặc xóa mềm không lấy được token mới. `GET /me`, `PATCH /me` trả 404 cho fan đã xóa mềm hoặc bị khóa (access token còn hạn).
 - Lỗi DB/Redis trả 503 `AUTH_UNAVAILABLE`; sửa hồ sơ xong xóa cache, xóa hỏng thì 503. `/admin/me` trả mỗi quyền kèm `code`, `app_service`.
+- Ảnh đại diện: app xin chữ ký, tải thẳng lên Cloudinary rồi gửi `secure_url` vào `avatar_url` của `PATCH /me` (`null` là xóa khỏi hồ sơ, file vẫn ở Cloudinary). `public_id` cố định là id fan nên ảnh mới đè ảnh cũ ngay khi tải xong. Link không phải ảnh của chính fan đó → 400 `INVALID_AVATAR_URL`.

@@ -18,6 +18,7 @@ import { DropPermissionMethodCheck1795427075146 } from './1795427075146-DropPerm
 import { AddTimestampsAndSoftDelete1795442432445 } from './1795442432445-AddTimestampsAndSoftDelete';
 import { AddPermissionCodeAndRoleSystem1795462692795 } from './1795462692795-AddPermissionCodeAndRoleSystem';
 import { AddMissionsAndCoinLedger1796788974827 } from './1796788974827-AddMissionsAndCoinLedger';
+import { AddUserAvatarUrl1798133160000 } from './1798133160000-AddUserAvatarUrl';
 
 export const IDENTITY_ENTITIES = [
   User,
@@ -39,6 +40,7 @@ export const IDENTITY_MIGRATIONS = [
   AddTimestampsAndSoftDelete1795442432445,
   AddPermissionCodeAndRoleSystem1795462692795,
   AddMissionsAndCoinLedger1796788974827,
+  AddUserAvatarUrl1798133160000,
 ];
 
 // Tạo DataSource (kết nối TypeORM) tới `databaseUrl`, chỉ nạp entity và migration của identity.

@@ -4,6 +4,7 @@ import { SessionModule } from '../session/session.module';
 import { UsersModule } from '../users/users.module';
 import { AdminAuthController, AuthController } from './auth.controller';
 import { AuthService } from './auth.service';
+import { AvatarService } from './avatar.service';
 import { LoginAttemptsService } from './login-attempts.service';
 import { AdminMeController, MeController } from './me.controller';
 import { MeService } from './me.service';
@@ -17,6 +18,6 @@ import { MeService } from './me.service';
     MeController,
     AdminMeController,
   ],
-  providers: [AuthService, MeService, LoginAttemptsService],
+  providers: [AuthService, AvatarService, MeService, LoginAttemptsService],
 })
 export class AuthModule {}

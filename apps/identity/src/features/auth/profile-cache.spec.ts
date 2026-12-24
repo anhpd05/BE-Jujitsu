@@ -6,11 +6,12 @@ import {
 } from './profile-cache';
 import type { IAdminProfile, IUserProfile } from './types/auth.types';
 
-const userWithoutPhone: IUserProfile = {
+const userWithoutOptionals: IUserProfile = {
   id: 'us_1',
   email: 'user@gmail.com',
   full_name: 'User',
   phone: null,
+  avatar_url: null,
   status: 'ACTIVE',
 };
 
@@ -34,16 +35,20 @@ const admin: IAdminProfile = {
 };
 
 describe('profile-cache', () => {
-  it('phone null không ghi field, đọc lại vẫn là null (không thành chuỗi "null")', () => {
-    const hash = userProfileToHash(userWithoutPhone);
+  it('phone, avatar_url null không ghi field, đọc lại vẫn là null (không thành chuỗi "null")', () => {
+    const hash = userProfileToHash(userWithoutOptionals);
     expect(hash).not.toHaveProperty('phone');
-    expect(readUserProfileHash(hash)).toEqual(userWithoutPhone);
+    expect(hash).not.toHaveProperty('avatar_url');
+    expect(readUserProfileHash(hash)).toEqual(userWithoutOptionals);
   });
 
-  it('phone có giá trị đọc lại đúng', () => {
-    const user = { ...userWithoutPhone, phone: '0912345678' };
-    expect(readUserProfileHash(userProfileToHash(user))).toEqual(user);
-  });
+  it.each([{ phone: '0912345678' }, { avatar_url: 'https://x.test/a.jpg' }])(
+    'chỉ có %o thì đọc lại đúng',
+    (optional) => {
+      const user = { ...userWithoutOptionals, ...optional };
+      expect(readUserProfileHash(userProfileToHash(user))).toEqual(user);
+    },
+  );
 
   it('admin: permissions ghi JSON, đọc lại đúng danh sách', () => {
     const hash = adminProfileToHash(admin);

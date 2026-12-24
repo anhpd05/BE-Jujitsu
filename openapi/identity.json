@@ -346,6 +346,25 @@
         "tags": ["Me"]
       }
     },
+    "/me/avatar/signature": {
+      "post": {
+        "operationId": "MeController_signAvatarUpload",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          }
+        },
+        "tags": ["Me"]
+      }
+    },
     "/admin/me": {
       "get": {
         "operationId": "AdminMeController_getMyProfile",
@@ -1051,6 +1070,13 @@
             "description": "Số điện thoại mới: 8–15 chữ số, có thể có dấu + ở đầu",
             "example": "0987654321",
             "pattern": "^\\+?[0-9]{8,15}$"
+          },
+          "avatar_url": {
+            "type": "string",
+            "nullable": true,
+            "description": "secure_url Cloudinary trả sau khi tải ảnh bằng chữ ký của POST /me/avatar/signature; null là xóa ảnh",
+            "example": "https://res.cloudinary.com/demo/image/upload/v1700000000/vimma/users/avatar/us_1.jpg",
+            "maxLength": 500
           }
         }
       },

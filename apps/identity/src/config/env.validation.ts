@@ -10,6 +10,8 @@ import {
   IsByteLength,
   IsInt,
   IsNotEmpty,
+  IsOptional,
+  IsString,
   Matches,
   Max,
   Min,
@@ -51,6 +53,12 @@ class AppEnv extends DbEnv {
   @Min(0)
   @Max(MAX_TRUST_PROXY_HOPS)
   TRUST_PROXY_HOPS!: number;
+
+  // Cloudinary lưu ảnh đại diện của fan (cloudinary.com → Settings → API Keys). Không bắt buộc: thiếu thì service vẫn
+  // chạy, chỉ xin chữ ký tải ảnh và lưu ảnh mới trả 503 UPLOAD_NOT_CONFIGURED.
+  @IsOptional() @IsString() CLOUDINARY_CLOUD_NAME?: string;
+  @IsOptional() @IsString() CLOUDINARY_API_KEY?: string;
+  @IsOptional() @IsString() CLOUDINARY_API_SECRET?: string;
 }
 
 // Biến cho lệnh seed: chỉ cần DB và tài khoản SUPER_ADMIN, không cần JWT/Redis.

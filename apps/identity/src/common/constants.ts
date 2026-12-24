@@ -22,6 +22,13 @@ export const LOGIN_LOCK_SECONDS = 10 * 60;
 // Cache hồ sơ /me
 export const PROFILE_CACHE_TTL_SECONDS = 60 * 60;
 
+// Ảnh đại diện của fan: app xin chữ ký rồi tải thẳng lên Cloudinary. Cloudinary từ chối file ngoài các đuôi này (tham số
+// được ký); dung lượng tối đa chỉ để app báo sớm.
+export const AVATAR_FOLDER = 'vimma/users/avatar';
+export const AVATAR_ALLOWED_FORMATS = 'jpg,jpeg,png,webp';
+export const AVATAR_MAX_BYTES = 4 * 1024 * 1024;
+export const AVATAR_URL_MAX_LENGTH = 500; // khớp cột users.avatar_url
+
 // Danh sách fan cho admin (GET /admin/users)
 export const ADMIN_USERS_DEFAULT_PAGE_SIZE = 20;
 export const ADMIN_USERS_MAX_PAGE_SIZE = 100;

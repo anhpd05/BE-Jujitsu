@@ -8,12 +8,16 @@ import type {
   IUserProfile,
 } from './types/auth.types';
 
-// Đổi hồ sơ fan thành các field của Hash; phone null thì bỏ field phone.
+// Đổi hồ sơ fan thành các field của Hash; phone, avatar_url null thì bỏ field đó.
 export function userProfileToHash(
   profile: IUserProfile,
 ): Record<string, string> {
-  const { phone, ...requiredFields } = profile;
-  return phone === null ? requiredFields : { ...requiredFields, phone };
+  const { phone, avatar_url, ...requiredFields } = profile;
+  return {
+    ...requiredFields,
+    ...(phone === null ? {} : { phone }),
+    ...(avatar_url === null ? {} : { avatar_url }),
+  };
 }
 
 // Đổi hồ sơ admin thành các field của Hash; permissions ghi thành chuỗi JSON.
@@ -27,9 +31,16 @@ export function adminProfileToHash(
 export function readUserProfileHash(
   hash: Record<string, string>,
 ): IUserProfile | null {
-  const { id, email, full_name, phone, status } = hash;
+  const { id, email, full_name, phone, avatar_url, status } = hash;
   if (!id || !email || !full_name || !status) return null;
-  return { id, email, full_name, phone: phone ?? null, status };
+  return {
+    id,
+    email,
+    full_name,
+    phone: phone ?? null,
+    avatar_url: avatar_url ?? null,
+    status,
+  };
 }
 
 // Đọc hồ sơ admin từ Hash; thiếu field bắt buộc hoặc permissions không phải danh sách quyền thì trả null.
